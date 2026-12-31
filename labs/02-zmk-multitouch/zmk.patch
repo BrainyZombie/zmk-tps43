@@ -1,0 +1,62 @@
+diff --git a/app/CMakeLists.txt b/app/CMakeLists.txt
+index c41153c..55261cb 100644
+--- a/app/CMakeLists.txt
++++ b/app/CMakeLists.txt
+@@ -84,7 +84,15 @@ if ((NOT CONFIG_ZMK_SPLIT) OR CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+     target_sources(app PRIVATE src/events/ble_active_profile_changed.c)
+     target_sources(app PRIVATE src/behaviors/behavior_bt.c)
+     target_sources(app PRIVATE src/ble.c)
+-    target_sources(app PRIVATE src/hog.c)
++    if(LAB)
++        target_compile_definitions(app PRIVATE LAB_BUILD=1)
++        target_sources(app PRIVATE ${LAB}/hog.c ${LAB}/protocol.c ${LAB}/console.c)
++        if(LAB_STAGE STREQUAL "combo")
++            target_compile_definitions(app PRIVATE LAB_COMBO=1)
++        endif()
++    else()
++        target_sources(app PRIVATE src/hog.c)
++    endif()
+   endif()
+ endif()
+
+diff --git a/app/src/ble.c b/app/src/ble.c
+index 51b172b..a194d2f 100644
+--- a/app/src/ble.c
++++ b/app/src/ble.c
+@@ -174,6 +174,10 @@ bool zmk_ble_profile_is_connected(uint8_t index) {
+     }                                                                                              \
+     advertising_status = ZMK_ADV_CONN;
+
++#ifdef LAB_BUILD
++extern bool lab_pairing_open(void);
++#endif
++
+ int update_advertising(void) {
+     int err = 0;
+     bt_addr_le_t *addr;
+@@ -181,7 +185,12 @@ int update_advertising(void) {
+     enum advertising_type desired_adv = ZMK_ADV_NONE;
+
+     if (zmk_ble_active_profile_is_open()) {
+-        desired_adv = ZMK_ADV_CONN;
++#ifdef LAB_BUILD
++        if (lab_pairing_open())
++#endif
++        {
++            desired_adv = ZMK_ADV_CONN;
++        }
+     } else if (!zmk_ble_active_profile_is_connected()) {
+         desired_adv = ZMK_ADV_CONN;
+         // Need to fix directed advertising for privacy centrals. See
+@@ -634,6 +643,11 @@ static enum bt_security_err auth_pairing_accept(struct bt_conn *conn,
+     bt_conn_get_info(conn, &info);
+
+     LOG_DBG("role %d, open? %s", info.role, zmk_ble_active_profile_is_open() ? "yes" : "no");
++#ifdef LAB_BUILD
++    if (!lab_pairing_open()) {
++        return BT_SECURITY_ERR_PAIR_NOT_ALLOWED;
++    }
++#endif
+     if (info.role == BT_CONN_ROLE_PERIPHERAL && !pairing_allowed_for_current_profile(conn)) {
+         LOG_WRN("Rejecting pairing request to taken profile %d", active_profile);
+         return BT_SECURITY_ERR_PAIR_NOT_ALLOWED;

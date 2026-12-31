@@ -1,0 +1,20 @@
+pad
+  scroll 47 events, sum +250.0000, active median 16.66 ms, max 29.13 ms
+  scroll 47 events, sum -254.0000, active median 16.68 ms, max 28.90 ms
+  magnify 45 events, sum +2.1612, active median 16.67 ms, max 29.28 ms
+  magnify 45 events, sum -2.1591, active median 16.67 ms, max 29.34 ms
+  partial exposure 0.975 s, two switches B to A to B
+combo
+  scroll 47 events, sum +256.0000, active median 16.67 ms, max 29.54 ms
+  scroll 47 events, sum -253.0000, active median 16.66 ms, max 29.00 ms
+  magnify 45 events, sum +2.1611, active median 16.67 ms, max 29.35 ms
+  magnify 45 events, sum -2.1591, active median 16.67 ms, max 29.29 ms
+  K held 34.17 ms, moving before/during/after (13, 3, 29)
+  partial exposure 0.975 s, two switches B to A to B
+reconnected
+  scroll 47 events, sum +254.0000, active median 16.66 ms, max 29.14 ms
+  scroll 47 events, sum -253.0000, active median 16.67 ms, max 28.80 ms
+  magnify 45 events, sum +2.1611, active median 16.67 ms, max 29.13 ms
+  magnify 45 events, sum -2.1591, active median 16.66 ms, max 29.30 ms
+  K held 58.07 ms, moving before/during/after (12, 4, 29)
+  partial exposure 0.950 s, two switches B to A to B

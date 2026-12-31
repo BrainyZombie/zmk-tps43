@@ -1,0 +1,11 @@
+[package]
+name = "lab-oracle"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+personality-magic-trackpad = { path = "../../../01-usb-multitouch/vendor/ble-elan/crates/personality-magic-trackpad" }
+touch = { path = "../../../01-usb-multitouch/vendor/ble-elan/crates/touch" }
+critical-section = { version = "1", features = ["std"] }
+embassy-time = { version = "0.5", features = ["generic-queue-8","mock-driver"] }

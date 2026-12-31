@@ -1,0 +1,2 @@
+#define LAB_COMBO
+#include "lab.keymap"
