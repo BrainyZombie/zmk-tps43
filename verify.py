@@ -52,6 +52,8 @@ def verify():
     for key in disabled.split():
         check(key not in cfg, key)
     for k, n in {
+        "TPS43_APPLE_WIDTH_MM": 43,
+        "TPS43_APPLE_HEIGHT_MM": 40,
         "BT_MAX_PAIRED": 1,
         "BT_MAX_CONN": 1,
         "BT_DEVICE_APPEARANCE": 969,

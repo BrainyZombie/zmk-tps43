@@ -61,6 +61,20 @@ config TPS43_LP1_SECONDS
 
 endmenu
 
+menu "Apple contact mapping"
+
+config TPS43_APPLE_WIDTH_MM
+    int "Centered contact region width (mm)"
+    range 1 150
+    default 150
+
+config TPS43_APPLE_HEIGHT_MM
+    int "Centered contact region height (mm)"
+    range 1 90
+    default 90
+
+endmenu
+
 menu "Acquisition"
 
 config TPS43_CONTACT_TIMEOUT_MS

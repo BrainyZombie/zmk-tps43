@@ -36,6 +36,14 @@ static void contact_shape(uint8_t *out, const struct point *p) {
     out[3] = 25 + (strength + 100) / 200;      // relative pressure
 }
 
+// Scale about the advertised surface center. For a validated 0..1024 input,
+// the largest intermediate is 1024 * 150 * 7612 + 512 * 150 (fits in 32 bits).
+// Round once so a full-sized region reproduces the original mapping exactly.
+static int centered_axis(int raw, int region_mm, int surface_mm, int span) {
+    int position = 512 * surface_mm + (512 - raw) * region_mm;
+    return (position * span + 512 * surface_mm) / (1024 * surface_mm);
+}
+
 bool apple_frame(struct encoder *e, const struct frame *f, struct report *r) {
     if (f->error || f->n > SLOTS)
         return false;
@@ -63,8 +71,8 @@ bool apple_frame(struct encoder *e, const struct frame *f, struct report *r) {
         else
             active++;
         // Same 180 degree projection as the wired viewer, then Y positive up.
-        int x = -3678 + ((1024 - p->x) * 7612 + 512) / 1024;
-        int y = 2478 - ((1024 - p->y) * 5065 + 512) / 1024;
+        int x = -3678 + centered_axis(p->x, CONFIG_TPS43_APPLE_WIDTH_MM, 150, 7612);
+        int y = 2478 - centered_axis(p->y, CONFIG_TPS43_APPLE_HEIGHT_MM, 90, 5065);
         uint32_t state = lift ? 7 : p->phase == DOWN ? 3 : 4;
         uint32_t packed =
             (x & 8191u) | ((y & 8191u) << 13) | ((2u + p->slot) << 26) | (state << 29);

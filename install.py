@@ -193,6 +193,9 @@ if __name__ == "__main__":
     mode.add_argument(
         "--from-5a2", dest="predecessor", action="store_const", const="5A2"
     )
+    mode.add_argument(
+        "--from-5a3", dest="predecessor", action="store_const", const="5A3"
+    )
     mode.add_argument("--from-4b4", action="store_true")
     mode.add_argument(
         "--resume",

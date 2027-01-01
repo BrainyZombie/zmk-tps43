@@ -12,3 +12,9 @@ clang "${flags[@]}" tests/track.c src/sensor/track.c -o build/test-track
 clang "${flags[@]}" -include build/right/zephyr/include/generated/zephyr/autoconf.h \
     tests/live.c src/apple/{encoder,features}.c -o build/test-live
 ./build/test-live
+clang "${flags[@]}" -include build/right/zephyr/include/generated/zephyr/autoconf.h \
+    tests/geometry.c src/apple/encoder.c -o build/test-region
+./build/test-region
+clang "${flags[@]}" -DCONFIG_TPS43_APPLE_WIDTH_MM=150 -DCONFIG_TPS43_APPLE_HEIGHT_MM=90 \
+    tests/geometry.c src/apple/encoder.c -o build/test-full
+./build/test-full

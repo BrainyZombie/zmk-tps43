@@ -34,6 +34,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 "clang",
                 "-dynamiclib",
                 "-fshort-enums",
+                # Keep full geometry here to isolate the 5A2 shape comparison.
+                "-DCONFIG_TPS43_APPLE_WIDTH_MM=150",
+                "-DCONFIG_TPS43_APPLE_HEIGHT_MM=90",
                 "-Isrc/sensor",
                 "-Isrc/apple",
                 str(src),

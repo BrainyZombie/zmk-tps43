@@ -1,0 +1,16 @@
+Right application 0x26000..0x58dff, NVS 0x80000..0x83fff, USB CDC + HID, 4 HIDs over BLE
+f10b6af851a3b9cae99c94e845f033228522a1eb335033c8e644da2fc9a05fba
+Linked ARM simulated armed=0 bootloader -> UF2 + CRC, 250 ms, GPREGRET[0]=0x57, sys_reboot(WARM)
+Linked ARM simulated armed=0 restart -> RESTART + CRC, 250 ms, GPREGRET[0]=0x00, sys_reboot(WARM)
+Linked ARM simulated armed=1 bootloader -> UF2 + CRC, 250 ms, GPREGRET[0]=0x57, sys_reboot(WARM)
+Linked ARM simulated armed=1 restart -> RESTART + CRC, 250 ms, GPREGRET[0]=0x00, sys_reboot(WARM)
+Linked per-finger shape, HOLD updates, saturation, IDs and partial lift passed
+Linked ARM simulated gates, MTU, retry, partial lift, CANCEL disconnect, re-sync, end tail, endpoint switch, stale and overflow passed
+Linked state 1 then 3, stable IDs, retries, one-scan tap, staggered landing and interstage cancellation passed
+Linked 43 x 40 mm centered corners, midpoint, approach, down and lift passed
+100 palm samples cancelled once, a short bus gap retained identity, repeated stale setup reset only once
+Linked watchdog during a stalled read, recovery, reset races, legacy mode and unknown identity passed
+All 1024 transitions, calibration health, one-shot cancellation, timeout and fresh IDs passed
+Apple live contacts, mixed five records, cancellation, tail, ID wrap, feature queries and queue pressure passed
+All 1025 positions per axis passed at 43 x 40 mm
+All 1025 positions per axis passed at 150 x 90 mm

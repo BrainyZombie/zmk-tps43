@@ -80,20 +80,21 @@ hook("k_work_submit", lambda *_: 0)
 hook("later", lambda *_: 0)
 
 
-def publish(*phases, error=0, measurements=None):
+def publish(*phases, error=0, measurements=None, positions=None):
     global now
     now += 8000
     data = bytearray(112)
     struct.pack_into("<QB3xI", data, 0, now - 50, error, len(phases))
     for slot, phase in enumerate(phases):
         strength, area = measurements[slot] if measurements else (100, 4)
+        x, y = positions[slot] if positions else (512, 512)
         struct.pack_into(
             "<IHHHBBB",
             data,
             16 + slot * 16,
             slot + 1,
-            512,
-            512,
+            x,
+            y,
             strength,
             area,
             slot,
@@ -233,3 +234,24 @@ assert not pump()
 print(
     "Linked state 1 then 3, stable IDs, retries, one-scan tap, staggered landing and interstage cancellation passed"
 )
+
+
+def coords(report):
+    def signed(v):
+        return ((v & 8191) ^ 4096) - 4096
+
+    result = []
+    for offset in range(11, len(report), 9):
+        word = int.from_bytes(report[offset : offset + 4], "little")
+        result.append((signed(word), signed(word >> 13)))
+    return result
+
+
+corners = [(0, 0), (1024, 1024), (512, 512)]
+expected = [(1219, -1180), (-963, 1071), (128, -55)]
+publish(0, 0, 0, positions=corners)
+assert coords(pump()) == expected
+assert coords(pump()) == expected
+publish(3, 3, 3, positions=corners)
+assert coords(pump()) == expected
+print("Linked 43 x 40 mm centered corners, midpoint, approach, down and lift passed")
