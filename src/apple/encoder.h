@@ -24,4 +24,7 @@ struct report {
 
 // Returns false on discontinuity or CANCEL. Caller must abandon the session.
 bool apple_frame(struct encoder *e, const struct frame *f, struct report *out);
+// 5A3 splits one measured DOWN into two host reports. No additional scan.
+bool apple_approach(struct report *r, uint32_t ms);
+void apple_make(struct report *r, uint32_t ms);
 void apple_tail(struct report *r, unsigned stage, uint32_t ms);

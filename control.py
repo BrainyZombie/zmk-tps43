@@ -15,7 +15,7 @@ from serial.tools import list_ports
 ROOT = Path(__file__).resolve().parent
 PIN = ROOT / ".work/right.sha256"
 PRODUCT = "Corne TPS43 E5"
-VERSION = "TPS43/5A2"
+VERSION = "TPS43/5A3"
 
 
 def require(condition, message):
@@ -94,7 +94,7 @@ def exchange(port, command):
 
 
 @contextlib.contextmanager
-def opened(previous=False, *, from_5a1=False):
+def opened(previous=False, *, predecessor=None):
     name, location = identify(previous)
     with serial.Serial(
         name, 115200, timeout=1, write_timeout=0.5, exclusive=True
@@ -103,7 +103,12 @@ def opened(previous=False, *, from_5a1=False):
         time.sleep(0.18)
         port.reset_input_buffer()
         version = exchange(port, "status" if previous else "version")
-        expected = "TPS43/4B4" if previous else ("TPS43/5A1" if from_5a1 else VERSION)
+        require(predecessor in (None, "5A1", "5A2"), "Unknown predecessor")
+        expected = (
+            "TPS43/4B4"
+            if previous
+            else ("TPS43/" + predecessor if predecessor else VERSION)
+        )
         require(version == expected, "Unexpected firmware")
         require(identify(previous) == (name, location), "USB identity changed")
         yield port, location

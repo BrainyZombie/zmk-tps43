@@ -92,14 +92,14 @@ def resume():
     copy(image, location)
 
 
-def run(previous, from_5a1=False):
+def run(previous, predecessor=None):
     require(unlocked(), "Unlock macOS before entering UF2")
     require(
         not bootloader() and not list(VOLUME.parent.glob("NICENANO*")),
         "An existing boot volume is present",
     )
     image = checked_build()
-    with opened(previous, from_5a1=from_5a1) as (port, location):
+    with opened(previous, predecessor=predecessor) as (port, location):
         if not previous:
             require("armed=0 " in exchange(port, "status"), "Disarm first")
         require(
@@ -187,7 +187,12 @@ def copy(image, location):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--from-5a1", action="store_true")
+    mode.add_argument(
+        "--from-5a1", dest="predecessor", action="store_const", const="5A1"
+    )
+    mode.add_argument(
+        "--from-5a2", dest="predecessor", action="store_const", const="5A2"
+    )
     mode.add_argument("--from-4b4", action="store_true")
     mode.add_argument(
         "--resume",
@@ -198,4 +203,4 @@ if __name__ == "__main__":
     if args.resume:
         resume()
     else:
-        run(args.from_4b4, args.from_5a1)
+        run(args.from_4b4, args.predecessor)

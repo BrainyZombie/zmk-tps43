@@ -109,7 +109,7 @@ static struct {
     uint64_t end, due, last_us;
     struct encoder enc;
     struct report last;
-    bool exposed;
+    bool exposed, approached;
 } tx;
 
 static void completed(struct bt_conn *c, void *generation) {
@@ -214,13 +214,25 @@ static void pump(struct k_work *work) {
     }
     struct encoder enc = tx.enc;
     struct report r = tx.last;
-    if (have) {
+    bool approach = false;
+    uint64_t report_us = MAX(f.time_us, tx.last_us + 1000);
+    if (have && tx.approached) {
+        // The protected DOWN stays at the front through both submissions.
+        // This also handles a one-scan tap with a lift already waiting.
+        apple_make(&r, report_us / 1000);
+    } else if (have) {
         struct frame timed = f;
-        timed.time_us = MAX(timed.time_us, tx.last_us);
+        timed.time_us = report_us;
         if (!apple_frame(&enc, &timed, &r)) {
             abandon();
             return;
         }
+        // Fit state 1 into the existing time gap, up to 8 ms before the
+        // measured down. No artificial sleep or change to polling cadence.
+        uint64_t onset = MAX(report_us, tx.last_us + 9000) - 8000;
+        approach = apple_approach(&r, onset / 1000);
+        if (approach)
+            report_us = onset;
     } else if (tx.tail) {
         if (now < tx.due) {
             later(tx.due - now);
@@ -255,7 +267,7 @@ static void pump(struct k_work *work) {
                 if (flight)
                     flight--;
                 adapt(&queue, now, us, flight, true);
-            } else if (have) {
+            } else if (have && !approach) {
                 // An adjacent motion can have replaced the front while submitting.
                 if (queue.count && at(&queue, 0)->time_us == f.time_us)
                     pop(&queue);
@@ -276,9 +288,10 @@ static void pump(struct k_work *work) {
     tx.enc = enc;
     atomic_inc(&stats.sent);
     if (have) {
+        tx.approached = approach;
         tx.exposed = r.active || f.n;
         tx.tail = (!r.active && f.n) ? 1 : 0;
-        tx.end = tx.last_us = MAX(f.time_us, tx.last_us);
+        tx.end = tx.last_us = report_us;
         tx.due = tx.end + 10000;
     } else {
         tx.last_us = tx.due;
