@@ -5,7 +5,9 @@ source env.sh
 autoconf="$(python -c 'from image_config import Z; print(Z)')/include/generated/zephyr/autoconf.h"
 python verify.py
 python tests/arm.py
+if [[ ${TPS43_IMAGE:-6BR} == 6BL ]]; then exit 0; fi
 python tests/link.py
+if [[ ${TPS43_IMAGE:-6BR} == 6BR ]]; then python tests/chords.py; fi
 python tests/sensor.py
 flags=(-std=c11 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror -Isrc -Isrc/sensor)
 clang "${flags[@]}" tests/track.c src/sensor/track.c -o build/test-track

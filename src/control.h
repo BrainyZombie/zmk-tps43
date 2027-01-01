@@ -13,11 +13,14 @@ void output_arm(bool enabled);
 void output_reset(void);
 bool tps43_pairing_open(void);
 
-enum link_kind { LINK_UP = 1, LINK_PARAMS, LINK_MTU, LINK_DOWN };
+enum link_kind { LINK_UP = 1, LINK_PARAMS, LINK_MTU, LINK_DOWN, LINK_SECURITY };
 struct link_event {
     unsigned seq, session, up, kind, interval, latency, timeout, mtu, reason;
 };
-struct link_event link_history(unsigned back);
+struct link_event link_history(bool split, unsigned back);
+extern atomic_t split_security, key_drops, local_edges, split_edges, key_failures;
+bool split_permit(const char *peer);
+bool local_identity(char *out);
 
 struct delivery {
     unsigned replaced, late, skipped, overflow, stale, failed, peak_depth;

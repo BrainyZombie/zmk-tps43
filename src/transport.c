@@ -136,7 +136,8 @@ static void completed(struct bt_conn *c, void *generation) {
 
 static bool inspect_link(struct bt_conn *c, unsigned *us) {
     struct bt_conn_info ci = {0};
-    bool connected = c && !bt_conn_get_info(c, &ci) && ci.state == BT_CONN_STATE_CONNECTED;
+    bool connected = c && !bt_conn_get_info(c, &ci) && ci.role == BT_CONN_ROLE_PERIPHERAL &&
+                     ci.state == BT_CONN_STATE_CONNECTED;
     unsigned security = connected ? bt_conn_get_security(c) : 0;
     unsigned mtu = connected ? bt_gatt_get_mtu(c) : 0;
     bool sub = security >= BT_SECURITY_L2 &&

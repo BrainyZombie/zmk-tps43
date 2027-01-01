@@ -31,6 +31,9 @@ BUILD_ASSERT(CONFIG_ZMK_BLE_INIT_PRIORITY > 40);
 static struct features features = {.mode = 1};
 
 static void reset_session(struct bt_conn *c, uint8_t reason) {
+    struct bt_conn_info info;
+    if (bt_conn_get_info(c, &info) || info.role != BT_CONN_ROLE_PERIPHERAL)
+        return;
     output_reset();
     features = (struct features){.mode = 1};
 }

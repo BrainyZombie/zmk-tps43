@@ -1,6 +1,7 @@
-"""Install only the verified right application. Requires a live, pinned CDC predecessor."""
+"""Install only the verified application for the selected side. Requires a live, pinned CDC predecessor."""
 
 import argparse
+import hashlib
 import plistlib
 import subprocess
 import sys
@@ -8,9 +9,14 @@ import time
 from pathlib import Path
 
 from control import exchange, inventory, opened, require, walk
+from image_config import LEFT
 from verify import Z, verify
 
-SESSION = Path(__file__).resolve().parent / ".work/boot-session"
+SESSION = (
+    Path(__file__).resolve().parent
+    / ".work"
+    / ("boot-session-left" if LEFT else "boot-session")
+)
 
 VOLUME = Path("/Volumes/NICENANO")
 
@@ -43,7 +49,9 @@ def check_volume(location):
         info = (VOLUME / "INFO_UF2.TXT").read_text()
     except PermissionError:
         # Only accept a transcription of Finder Quick Look for this very session.
-        observation = SESSION.with_name("observed-info")
+        observation = SESSION.with_name(
+            "observed-info-left" if LEFT else "observed-info"
+        )
         require(
             observation.exists(),
             "Read INFO_UF2.TXT in Finder Quick Look for this session",
@@ -59,9 +67,7 @@ def check_volume(location):
         "SoftDevice: S140 version 6.1.1",
     ):
         require(field in info, "Bootloader identity mismatch")
-    print(
-        "Sole matched right mount, nRF52840-nicenano UF2 0.6.0 S140 6.1.1", flush=True
-    )
+    print("Sole matched mount, nRF52840-nicenano UF2 0.6.0 S140 6.1.1", flush=True)
 
 
 def unlocked():
@@ -99,11 +105,22 @@ def run(previous, predecessor=None):
         "An existing boot volume is present",
     )
     image = checked_build()
+    if predecessor == "combo":
+        require(
+            LEFT
+            and hashlib.sha256(
+                SESSION.with_name("left-combo.uf2").read_bytes()
+            ).hexdigest()
+            == "942f3a690b0c332d1fd448d9f36d76dab590faaa25f4a10d7ba678012ef604c0",
+            "Check left rollback",
+        )
     with opened(previous, predecessor=predecessor) as (port, location):
-        if not previous:
+        if not previous and not LEFT:
             require("armed=0 " in exchange(port, "status"), "Disarm first")
         require(
-            exchange(port, "bootloader") == "UF2", "Bootloader acknowledgement failed"
+            exchange(port, "bootloader")
+            == ("bootloader" if predecessor == "combo" else "UF2"),
+            "Bootloader acknowledgement failed",
         )
     print("UF2 acknowledged", flush=True)
     for _ in range(50):
@@ -113,7 +130,9 @@ def run(previous, predecessor=None):
                 len(devices) == 1 and devices[0]["locationID"] == location,
                 "Unexpected UF2 device",
             )
-            SESSION.with_name("observed-info").unlink(missing_ok=True)
+            SESSION.with_name(
+                "observed-info-left" if LEFT else "observed-info"
+            ).unlink(missing_ok=True)
             SESSION.write_text(str(devices[0]["IORegistryEntryID"]))
             break
         time.sleep(0.2)
@@ -138,7 +157,7 @@ def copy(image, location):
         "Bootloader session changed",
     )
     require(path.read_bytes() == image, "Image mismatch")
-    if SESSION.with_name("observed-info").exists():
+    if SESSION.with_name("observed-info-left" if LEFT else "observed-info").exists():
         print(
             "Direct access restricted. Copy only the verified file in Finder and verify the pinned CDC reply."
         )
@@ -170,10 +189,12 @@ def copy(image, location):
                 with opened() as (port, after):
                     require(location == after, "New port location")
                     print(
-                        "Confirmed application on same right hardware",
+                        "Confirmed application on same pinned hardware",
                         exchange(port, "status"),
                     )
-                    SESSION.with_name("observed-info").unlink(missing_ok=True)
+                    SESSION.with_name(
+                        "observed-info-left" if LEFT else "observed-info"
+                    ).unlink(missing_ok=True)
                     SESSION.unlink(missing_ok=True)
                     return
             except (OSError, ValueError):
@@ -187,7 +208,7 @@ def copy(image, location):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    for version in ("5A1", "5A2", "5A3", "5A4", "5A5", "6A9", "6A6"):
+    for version in ("combo", "6BR", "5A1", "5A2", "5A3", "5A4", "5A5", "6A9", "6A6"):
         mode.add_argument(
             f"--from-{version.lower()}",
             dest="predecessor",

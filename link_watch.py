@@ -13,16 +13,18 @@ def fields(line):
     }
 
 
-def history(port):
+def history(port, command="link"):
     # Read newest first and retry if a callback shifted the ring during the read.
     for _ in range(4):
         rows = []
         for back in range(16):
-            event = fields(exchange(port, f"link {back:x}"))
+            event = fields(exchange(port, f"{command} {back:x}"))
             if not event["seq"]:
                 break
             rows.append(event)
-        if fields(exchange(port, "link 0"))["seq"] == (rows[0]["seq"] if rows else 0):
+        if fields(exchange(port, f"{command} 0"))["seq"] == (
+            rows[0]["seq"] if rows else 0
+        ):
             return list(reversed(rows))
     raise RuntimeError("Connection history changing too fast")
 
@@ -66,6 +68,10 @@ def watch(seconds):
         if IMAGE != "5A5":
             for event in decoded(history(port)):
                 print("event", *[f"{k}={v}" for k, v in event.items()])
+        if IMAGE == "6BR":
+            print("keys", exchange(port, "keys"))
+            for event in decoded(history(port, "half")):
+                print("split", *[f"{k}={v}" for k, v in event.items()])
         print("final", exchange(port, "status"))
 
 

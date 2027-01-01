@@ -1,4 +1,4 @@
-"""Local macOS client for the pinned right board. No discovery by serial path alone."""
+"""Local macOS client for the selected pinned board. No discovery by serial path alone."""
 
 import argparse
 import contextlib
@@ -11,10 +11,10 @@ import zlib
 import serial
 from serial.tools import list_ports
 
-from image_config import ROOT, VERSION
+from image_config import LEFT, ROOT, VERSION
 
-PIN = ROOT / ".work/right.sha256"
-PRODUCT = "Corne TPS43 E5"
+PIN = ROOT / ".work" / ("left.sha256" if LEFT else "right.sha256")
+PRODUCT = "Corne 6B Left" if LEFT else "Corne TPS43 E5"
 
 
 def require(condition, message):
@@ -44,10 +44,19 @@ def inventory():
             time.sleep(0.12)
 
 
-def identify(previous=False):
+def identify(previous=False, *, combo=False):
     product, pid, classes = (
         ("TPS43 BLE Lab", 5, {2, 10}) if previous else (PRODUCT, 6, {2, 3, 10})
     )
+    if LEFT:
+        require(not previous, "Wrong role")
+        product, pid, classes = (
+            "ZMK Lab Console" if combo else PRODUCT,
+            3 if combo else 7,
+            {2, 10},
+        )
+    else:
+        require(not combo, "Wrong role")
     devices = [
         d
         for d in inventory()
@@ -61,7 +70,7 @@ def identify(previous=False):
         len(sn) == 16
         and all(c in "0123456789ABCDEF" for c in sn)
         and hashlib.sha256(sn.encode()).hexdigest() == PIN.read_text().strip(),
-        "Right hardware pin mismatch",
+        "Selected hardware pin mismatch",
     )
     tree = list(walk(device))
     require(
@@ -87,6 +96,8 @@ def exchange(port, command):
     require(port.write(msg) == len(msg), "Short write")
     line = port.read_until(b"\n", 512)
     require(line.endswith(b"\n"), "No complete reply")
+    if port.prefix == "lab ":
+        return line.decode("ascii").strip()
     body, crc = line.rstrip(b"\r\n").rsplit(b" ", 1)
     require(crc == b"%08x" % zlib.crc32(body), "CDC checksum failed")
     return body.decode("ascii")
@@ -94,16 +105,27 @@ def exchange(port, command):
 
 @contextlib.contextmanager
 def opened(previous=False, *, predecessor=None):
-    name, location = identify(previous)
+    combo = predecessor == "combo"
+    name, location = identify(previous, combo=combo)
     with serial.Serial(
         name, 115200, timeout=1, write_timeout=0.5, exclusive=True
     ) as port:
-        port.prefix = "lab4 " if previous else "e5 "
+        port.prefix = "lab " if combo else "lab4 " if previous else "e5 "
         time.sleep(0.18)
         port.reset_input_buffer()
-        version = exchange(port, "status" if previous else "version")
+        version = exchange(port, "status" if previous or combo else "version")
+        if combo:
+            require(
+                version.startswith("lab2 combo profile=1 "), "Wrong left predecessor"
+            )
+            require(identify(combo=True) == (name, location), "Left identity changed")
+            yield port, location
+            return
         require(
-            predecessor in (None, "5A1", "5A2", "5A3", "5A4", "5A5", "6A9", "6A6"),
+            predecessor is None
+            if LEFT
+            else predecessor
+            in (None, "6BR", "5A1", "5A2", "5A3", "5A4", "5A5", "6A9", "6A6"),
             "Unknown predecessor",
         )
         expected = (
@@ -132,6 +154,17 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "command",
-        choices=["metrics", "status", "restart", "bootloader", "pair", "arm", "disarm"],
+        choices=[
+            "metrics",
+            "status",
+            "restart",
+            "bootloader",
+            "pair",
+            "arm",
+            "disarm",
+            "keys",
+            "usb",
+            "ble",
+        ],
     )
     request(p.parse_args().command)

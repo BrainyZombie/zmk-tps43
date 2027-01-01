@@ -18,6 +18,7 @@ from arm import (
 from unicorn.arm_const import UC_ARM_REG_R3
 
 interval = 12
+latency, timeout = 0, 400
 now = 1000000
 mtu = 58
 security = 2
@@ -47,9 +48,11 @@ def ticks(*args):
 
 
 def info(c, p, _):
-    assert c == peer
-    m.mem_write(p + 20, struct.pack("<HHH", interval, 0, 400))
-    m.mem_write(p + 28, b"\x02")
+    assert c in (peer, peer + 128)
+    m.mem_write(p + 1, bytes([int(c == peer)]))
+    m.mem_write(p + 20, struct.pack("<HHH", interval, latency, timeout))
+    # 6B enables the extra PHY pointer in bt_conn_le_info for split BLE.
+    m.mem_write(p + (32 if VERSION.endswith("6BR") else 28), b"\x02")
 
 
 def notify(c, p, _):
@@ -251,7 +254,7 @@ publish(3, 3, 3, positions=corners)
 assert coords(pump()) == expected
 print("Linked 43 x 40 mm centered corners, midpoint, direct down and lift passed")
 
-if VERSION.startswith("TPS43/6A"):
+if VERSION.startswith("TPS43/6"):
     from arm import output
 
     from link_watch import decoded, fields
@@ -274,7 +277,9 @@ if VERSION.startswith("TPS43/6A"):
     mtu = 247
     call("link_mtu", peer, 527, mtu)
     now += 5000000
+    interval = 6
     call("link_updated", peer, 6, 0, 400)
+    interval = 24
     call("link_disconnected", peer, 19)
     call("link_connected", peer)
     execute(
@@ -307,6 +312,22 @@ if VERSION.startswith("TPS43/6A"):
     assert setup["session"] == 1 and setup["mtu"] == 23
     assert exchange["peer_rx"] == 527 and exchange["mtu"] == 247
     execute("link 10", b"ERR command")
+    if VERSION.endswith("6BR"):
+        split = peer + 128
+        call("link_connected", split)
+        call("link_disconnected", split, 8)
+        execute(
+            "half 0",
+            b"seq=2 session=1 up=9000 kind=4 interval=0 latency=0 timeout=0 mtu=0 reason=8",
+        )
+        epoch = bytes(m.mem_read(symbols["epoch"], 4))
+        call("reset_session", split, 8)
+        assert m.mem_read(symbols["epoch"], 4) == epoch
+        call("reset_session", peer, 8)
+        assert m.mem_read(symbols["epoch"], 4) != epoch
+        print("Split history and disconnect isolated from Mac touch session")
+    latency, timeout = 3, 401
+    interval = 9
     for _ in range(20):
         call("link_updated", peer, 9, 3, 401)
     execute(
@@ -316,6 +337,7 @@ if VERSION.startswith("TPS43/6A"):
     print(
         "Linked CDC simulated initial link, MTU, delayed parameters, disconnect, reconnect and ring wrap passed"
     )
+    latency, timeout = 0, 400
     for interval, budget in [
         (6, 15000),
         (9, 15000),
@@ -349,4 +371,40 @@ if VERSION.startswith("TPS43/6A"):
     assert 16000 <= d["max_us"] <= 16100
     print(
         "Linked 7.5/11.25/15/20/50 ms intervals, 15–30 ms budget, age bins, coalescing, late motion, protected down and stale lift passed"
+    )
+
+if VERSION.endswith("6BR"):
+    # Stub only the kernel enqueue. Run actual bitmap parsing, admission and lost-link releases.
+    events = []
+    q = symbols["peripheral_event_msgq"]
+    slot = symbols["peripherals"]
+    m.mem_write(slot, struct.pack("<II", 2, split))
+    assert struct.unpack("<I", m.mem_read(q + 12, 4))[0] == 96
+
+    def enqueue(queue, item, timeout):
+        assert queue == q and timeout == 0
+        source, kind, position, pressed = m.mem_read(item, 4)
+        assert source == kind == 0
+        used = struct.unpack("<I", m.mem_read(q + 32, 4))[0]
+        assert used < 96
+        m.mem_write(q + 32, struct.pack("<I", used + 1))
+        events.append((position, pressed))
+
+    hook("z_impl_k_msgq_put", enqueue)
+    positions = [*range(6), *range(12, 18), *range(24, 30), 36, 37, 38]
+    m.mem_write(sample, sum(1 << p for p in positions).to_bytes(16, "little"))
+    security = 1
+    call("split_central_notify_func", split, 0, sample, 16)
+    security = 2
+    call("split_central_notify_func", split, 0, sample, 15)
+    call("split_central_notify_func", peer, 0, sample, 16)
+    assert not events
+    m.mem_write(q + 32, struct.pack("<I", 54))
+    call("split_central_notify_func", split, 0, sample, 16)
+    assert events == [(p, 1) for p in positions]
+    call("release_peripheral_slot", 0)
+    assert events[21:] == [(p, 0) for p in positions]
+    assert struct.unpack("<I", m.mem_read(q + 32, 4))[0] == 96
+    print(
+        "Linked split ignored insecure, malformed and host packets. All 21 lost-link releases fit under pressure."
     )

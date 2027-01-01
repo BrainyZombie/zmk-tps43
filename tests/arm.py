@@ -18,7 +18,7 @@ from unicorn.arm_const import (
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from image_config import VERSION, Z
+from image_config import LEFT, VERSION, Z
 
 m = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
 m.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
@@ -99,8 +99,39 @@ if not __debug__:
 if __name__ == "__main__":
     execute("version", VERSION.encode())
     execute("bootloader extra", b"ERR command")
-    for armed in (0, 1):
-        m.mem_write(symbols["stats"], struct.pack("<I", armed))
+    if VERSION.startswith("TPS43/6B"):
+        for row in range(4):
+            for col in range(6):
+                m.reg_write(UC_ARM_REG_SP, 0x20040000)
+                m.reg_write(
+                    UC_ARM_REG_R0,
+                    symbols["zmk_matrix_transform_DT_N_S_keymap_transform_0"],
+                )
+                m.reg_write(UC_ARM_REG_R1, row)
+                m.reg_write(UC_ARM_REG_R2, col)
+                m.reg_write(UC_ARM_REG_LR, 0x20001)
+                m.emu_start(
+                    symbols["zmk_matrix_transform_row_column_to_position"] | 1,
+                    0x20000,
+                    count=500,
+                )
+                pos = m.reg_read(UC_ARM_REG_R0)
+                global_col = col + (0 if LEFT else 6)
+                expected = (
+                    row * 12 + global_col
+                    if row < 3
+                    else (33 + global_col if 3 <= global_col <= 8 else 0xFFFFFFEA)
+                )
+                assert m.reg_read(UC_ARM_REG_PC) == 0x20000 and pos == expected, (
+                    row,
+                    col,
+                    pos,
+                    expected,
+                )
+        print(VERSION, "linked transform passed 21 keys and three unused locations")
+    for armed in [None] if LEFT else [0, 1]:
+        if not LEFT:
+            m.mem_write(symbols["stats"], struct.pack("<I", armed))
         for cmd, magic, reply in [
             ("bootloader", 87, b"UF2"),
             ("restart", 0, b"RESTART"),

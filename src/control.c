@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#ifdef CONFIG_TPS43
 #include "apple/encoder.h"
+#endif
 #include "control.h"
 #include <hal/nrf_power.h>
 #include <zephyr/drivers/uart.h>
@@ -11,9 +13,10 @@
 #include <zmk/endpoints.h>
 #include <string.h>
 
-BUILD_ASSERT(IS_ENABLED(CONFIG_ZMK_USB) && !IS_ENABLED(CONFIG_USB_DEVICE_INITIALIZE_AT_BOOT));
+BUILD_ASSERT(IS_ENABLED(CONFIG_USB_DEVICE_STACK) && !IS_ENABLED(CONFIG_USB_DEVICE_INITIALIZE_AT_BOOT));
 BUILD_ASSERT(CONFIG_ZMK_BOOTMODE_BOOTLOADER_MAGIC_VALUE == 0x57);
 static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(recovery));
+#ifdef CONFIG_TPS43
 static atomic_t pairing;
 extern int update_advertising(void);
 bool tps43_pairing_open(void) { return atomic_get(&pairing); }
@@ -38,6 +41,12 @@ static void select_ble(struct k_work *work) {
     zmk_endpoint_set_preferred_transport(ZMK_TRANSPORT_BLE);
 }
 K_WORK_DEFINE(select_work, select_ble);
+static void select_usb(struct k_work *work) {
+    zmk_endpoint_set_preferred_transport(ZMK_TRANSPORT_USB);
+}
+K_WORK_DEFINE(usb_work, select_usb);
+
+#endif
 
 // No waits for a peer, sensor, endpoint or system workqueue on the recovery path.
 static bool reply(const char *s) {
@@ -54,16 +63,37 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         nrf_power_gpregret_set(NRF_POWER, 0, dfu ? 0x57 : 0x00);
         sys_reboot(SYS_REBOOT_WARM);
     } else if (!strcmp(cmd, "e5 version")) {
-        reply("TPS43/6A" STRINGIFY(CONFIG_BT_PERIPHERAL_PREF_MIN_INT));
-    } else if (!strncmp(cmd, "e5 link ", 8) && cmd[8] && !cmd[9] &&
+        reply(IS_ENABLED(CONFIG_TPS43_LEFT) ? "TPS43/6BL" : "TPS43/6BR");
+    } else if ((!strncmp(cmd, "e5 link ", 8) || !strncmp(cmd, "e5 half ", 8)) && cmd[8] && !cmd[9] &&
                strchr("0123456789abcdef", cmd[8])) {
         unsigned back = cmd[8] <= '9' ? cmd[8] - '0' : cmd[8] - 'a' + 10;
-        struct link_event e = link_history(back);
+        struct link_event e = link_history(cmd[3] == 'h', back);
         char s[224];
         snprintk(s, sizeof s, "seq=%u session=%u up=%u kind=%u interval=%u latency=%u "
                  "timeout=%u mtu=%u reason=%u", e.seq, e.session, e.up, e.kind,
                  e.interval, e.latency, e.timeout, e.mtu, e.reason);
         reply(s);
+    } else if (!strcmp(cmd, "e5 identity")) {
+        char id[13];
+        reply(local_identity(id) ? id : "NOT READY");
+    } else if (!strncmp(cmd, "e5 permit ", 10)) {
+        reply(split_permit(cmd + 10) ? "PERMIT" : "DENIED");
+    } else if (!strcmp(cmd, "e5 keys") ||
+               (IS_ENABLED(CONFIG_TPS43_LEFT) && !strcmp(cmd, "e5 status"))) {
+        char s[192];
+        snprintk(s, sizeof s, "split_sec=%u local=%u remote=%u drops=%u failed=%u up=%u",
+                 (unsigned)atomic_get(&split_security), (unsigned)atomic_get(&local_edges),
+                 (unsigned)atomic_get(&split_edges), (unsigned)atomic_get(&key_drops),
+                 (unsigned)atomic_get(&key_failures), k_uptime_get_32());
+        reply(s);
+#ifdef CONFIG_TPS43
+    } else if (!strcmp(cmd, "e5 usb") || !strcmp(cmd, "e5 ble")) {
+        if (atomic_get(&stats.armed)) {
+            reply("DISARM FIRST");
+            return;
+        }
+        k_work_submit(cmd[3] == 'u' ? &usb_work : &select_work);
+        reply("ROUTE requested");
     } else if (!strcmp(cmd, "e5 metrics")) {
         struct delivery d = delivery_snapshot();
         char s[360];
@@ -101,6 +131,7 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
     } else if (!strcmp(cmd, "e5 disarm")) {
         output_arm(false);
         reply("DISARM");
+#endif
     } else
         reply("ERR command");
 }

@@ -1,12 +1,16 @@
 """Offline checks only. Never open a device or write to a volume."""
 
 import hashlib
+import os
 import re
 import struct
+import subprocess
 
 from elftools.elf.elffile import ELFFile
 
-from image_config import IMAGE, MINIMUM, Z
+from image_config import IMAGE, LEFT, MINIMUM, Z
+
+SPLIT = IMAGE.startswith("6B")
 
 START, LIMIT, FAMILY = 0x26000, 0x6E000, 0xADA52840
 
@@ -46,11 +50,34 @@ def verify():
     )
     enabled = "BT_GAP_AUTO_UPDATE_CONN_PARAMS BT_GAP_PERIPHERAL_PREF_PARAMS SHIELD_CORNE_RIGHT BT_SMP_APP_PAIRING_ACCEPT TPS43 ZMK_BLE ZMK_USB USB_DEVICE_HID USB_CDC_ACM USB_COMPOSITE_DEVICE REBOOT BT_LL_SW_SPLIT BT_PERIPHERAL BT_SMP_SC_PAIR_ONLY BT_BONDABLE BT_SETTINGS SETTINGS_NVS BT_GATT_ENFORCE_SUBSCRIPTION BT_GATT_AUTO_SEC_REQ USE_DT_CODE_PARTITION NRFX_TWIM0 HWINFO"
     disabled = "BT_EATT ZMK_SPLIT ZMK_BLE_CLEAR_BONDS_ON_START ZMK_SETTINGS_RESET_ON_START ZMK_POINTING BT_CENTRAL USB_DEVICE_INITIALIZE_AT_BOOT USB_DFU_CLASS GPIO_AS_PINRESET NFCT_PINS_AS_GPIOS SOC_FLASH_NRF_UICR NRF_APPROTECT_LOCK BT_GATT_NOTIFY_MULTIPLE BT_PRIVACY PM_DEVICE"
+    if SPLIT:
+        enabled += " ZMK_SPLIT ZMK_SPLIT_BLE ZMK_KSCAN_GPIO_MATRIX USB_DEVICE_STACK ZMK_BOOTMODE_MAGIC_VALUE_BOOTLOADER_TYPE_ADAFRUIT_NRF52"
+        disabled = disabled.replace("ZMK_SPLIT ", "") + " BT_KEYS_OVERWRITE_OLDEST"
+        if LEFT:
+            enabled = " ".join(
+                k
+                for k in enabled.split()
+                if k
+                not in (
+                    "SHIELD_CORNE_RIGHT",
+                    "TPS43",
+                    "ZMK_USB",
+                    "USB_DEVICE_HID",
+                    "NRFX_TWIM0",
+                    "BT_GAP_AUTO_UPDATE_CONN_PARAMS",
+                    "BT_GAP_PERIPHERAL_PREF_PARAMS",
+                )
+            )
+            enabled += " SHIELD_CORNE_LEFT TPS43_LEFT"
+            disabled += " ZMK_SPLIT_ROLE_CENTRAL ZMK_USB USB_DEVICE_HID TPS43 NRFX_TWIM0 BT_GAP_AUTO_UPDATE_CONN_PARAMS"
+        else:
+            enabled += " ZMK_SPLIT_ROLE_CENTRAL BT_CENTRAL BT_GATT_CLIENT"
+            disabled = disabled.replace("BT_CENTRAL ", "")
     for key in enabled.split():
         check(cfg.get(key) == "y", key)
     for key in disabled.split():
         check(key not in cfg, key)
-    for k, n in {
+    expected = {
         "TPS43_APPLE_WIDTH_MM": 43,
         "TPS43_APPLE_HEIGHT_MM": 40,
         "BT_PERIPHERAL_PREF_MIN_INT": MINIMUM,
@@ -77,12 +104,33 @@ def verify():
         "COMMON_LIBC_MALLOC_ARENA_SIZE": 16384,
         "ZMK_BOOTMODE_BOOTLOADER_MAGIC_VALUE": 87,
         "SYS_CLOCK_TICKS_PER_SEC": 32768,
-    }.items():
+    }
+    if LEFT:
+        expected = {
+            k: v
+            for k, v in expected.items()
+            if k.startswith(("SETTINGS_", "COMMON_", "ZMK_", "SYS_", "BT_MAX_"))
+        }
+        expected.update(ZMK_SPLIT_BLE_PERIPHERAL_POSITION_QUEUE_SIZE=64)
+    elif SPLIT:
+        expected.update(
+            BT_MAX_CONN=2,
+            BT_MAX_PAIRED=2,
+            ZMK_SPLIT_BLE_CENTRAL_PERIPHERALS=1,
+            ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=96,
+            ZMK_BLE_KEYBOARD_REPORT_QUEUE_SIZE=64,
+            BT_BUF_ACL_TX_SIZE=251,
+            TPS43_MAX_IN_FLIGHT=6,
+        )
+    if SPLIT:
+        expected.update(ZMK_KSCAN_EVENT_QUEUE_SIZE=64)
+    for k, n in expected.items():
         check(int(cfg[k], 0) == n, k)
     cache = (Z.parent / "CMakeCache.txt").read_text()
     check(
-        "boards/shields/corne/corne.keymap" in cache and "corne_right" in cache,
-        "stock right",
+        "boards/shields/corne/corne.keymap" in cache
+        and ("corne_left" if LEFT else "corne_right") in cache,
+        "stock Corne",
     )
     check(cfg["BOARD_TARGET"] == '"nice_nano@2.0.0/nrf52840/zmk"', "board")
     check(
@@ -107,20 +155,30 @@ def verify():
         },
         "partition map",
     )
-    check(
-        re.search(r"i2c0_default:[^}]*0xc000011[^}]*0xb000014[^}]*bias-pull-up", dts)
-        and re.search(
-            r"i2c0:[^}]*clock-frequency = < 0x186a0 >;[^}]*zephyr,deferred-init", dts
-        ),
-        "TWIM configuration",
-    )
-    check(
-        re.search(
-            r'pad: trackpad@74\s*\{\s*compatible = "azoteq,iqs572-tps43";\s*reg = < 0x74 >;',
-            dts,
-        ),
-        "right sensor address",
-    )
+    if LEFT:
+        check(
+            "trackpad@74" not in dts
+            and re.search('i2c0:[^}]*status = "disabled"', dts),
+            "left bus",
+        )
+    else:
+        check(
+            re.search(
+                r"i2c0_default:[^}]*0xc000011[^}]*0xb000014[^}]*bias-pull-up", dts
+            )
+            and re.search(
+                r"i2c0:[^}]*clock-frequency = < 0x186a0 >;[^}]*zephyr,deferred-init",
+                dts,
+            ),
+            "TWIM configuration",
+        )
+        check(
+            re.search(
+                r'pad: trackpad@74\s*\{\s*compatible = "azoteq,iqs572-tps43";\s*reg = < 0x74 >;',
+                dts,
+            ),
+            "right sensor address",
+        )
     image = (Z / "zmk.uf2").read_bytes()
     if IMAGE == "5A5":
         check(
@@ -166,8 +224,8 @@ def verify():
                     )
         usb = elf.get_section_by_name("usb_descriptor").data()
         check(
-            struct.unpack_from("<HH", usb, 8) == (0x1209, 6)
-            and b"Corne TPS43 E5" in usb,
+            struct.unpack_from("<HH", usb, 8) == (0x1209, 7 if LEFT else 6)
+            and (b"Corne 6B Left" if LEFT else b"Corne TPS43 E5") in usb,
             "USB ID",
         )
         classes = []
@@ -175,20 +233,44 @@ def verify():
             if usb[1] == 4:
                 classes.append(usb[5])
             usb = usb[usb[0] :]
-        check(classes == [2, 10, 3], "expected CDC plus keyboard")
-
-        check(
-            "zephyr,settings-partition" not in dts
-            and "zmk,kscan =" not in dts
-            and re.search('kscan0: kscan [^}]*status = "disabled"', dts),
-            "settings or matrix",
-        )
+        check(classes == ([2, 10] if LEFT else [2, 10, 3]), "role USB classes")
+        check("zephyr,settings-partition" not in dts, "settings override")
+        if SPLIT:
+            check_matrix(dts)
+        else:
+            check(
+                "zmk,kscan =" not in dts
+                and re.search('kscan0: kscan [^}]*status = "disabled"', dts),
+                "matrix",
+            )
         check_elf(elf, data)
     print(
-        f"Right application {START:#x}..{START + len(data) - 1:#x}, NVS 0x80000..0x83fff, USB CDC + HID, 4 HIDs over BLE"
+        f"{IMAGE} application {START:#x}..{START + len(data) - 1:#x}, NVS 0x80000..0x83fff, USB classes {classes}"
     )
     print(hashlib.sha256(image).hexdigest())
     return image
+
+
+def check_matrix(dts):
+    check(
+        "zmk,kscan = &kscan0;" in dts
+        and "zmk,physical-layout = &foostan_corne_6col_layout;" in dts,
+        "scanner",
+    )
+    node = dts.split("kscan0: kscan {")[1].split("}")[0]
+    check(
+        'status = "disabled"' not in node and 'diode-direction = "col2row"' in node,
+        "matrix direction",
+    )
+    for name, pins, flags in [
+        ("row", [4, 5, 6, 7], 32),
+        ("col", [21, 20, 19, 18, 15, 14] if LEFT else [14, 15, 18, 19, 20, 21], 0),
+    ]:
+        value = node.split(name + "-gpios = ")[1].split(";")[0]
+        check(
+            value == ", ".join(f"< &pro_micro {pin:#x} {flags:#x} >" for pin in pins),
+            name,
+        )
 
 
 def check_elf(elf, payload):
@@ -225,6 +307,50 @@ def check_elf(elf, payload):
     syms = {
         s.name: s["st_value"] for s in elf.get_section_by_name(".symtab").iter_symbols()
     }
+    if SPLIT:
+        for name in (
+            "tps43_command",
+            "_k_thread_data_tps43_recovery",
+            "recovery_thread",
+            "__init_zmk_usb_init",
+            "usb_enable",
+            "kscan_matrix_read",
+            "tps43_split_permitted",
+            "zmk_physical_layout_kscan_callback",
+            "link_disconnected",
+        ):
+            check(name in syms, name)
+        tool = (
+            os.environ["ZEPHYR_SDK_INSTALL_DIR"]
+            + "/arm-zephyr-eabi/bin/arm-zephyr-eabi-objdump"
+        )
+        dis = subprocess.check_output([tool, "-d", Z / "zmk.elf"], text=True)
+        check(
+            dis.count("<usb_enable>") == 2
+            and "<usb_enable>" in dis.split("<zmk_usb_init>:")[1].split("\n\n")[0],
+            "USB enable count",
+        )
+        if LEFT:
+            for name in (
+                "split_svc",
+                "left_identity",
+                "accept_split",
+                "zmk_peripheral_ble_init",
+                "send_position_state_callback",
+            ):
+                check(name in syms, name)
+            for name in (
+                "zmk_usb_hid_init",
+                "hog_svc",
+                "apple02_touch",
+                "sensor_run",
+                "zmk_ble_init",
+            ):
+                check(name not in syms, name)
+            return
+        check(
+            "split_central_notify_func" in syms and "split_svc" not in syms, "central"
+        )
     services = ["apple01_management", "apple02_touch", "apple03_actuator"]
     refs = [
         [(144, 1)],

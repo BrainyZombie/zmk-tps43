@@ -153,3 +153,10 @@ config TPS43_RECOVERY_MS
 
 endmenu
 endif
+
+config TPS43_LEFT
+    bool "Corne 6B split peripheral with independent CDC recovery"
+    depends on ZMK_SPLIT_BLE && !ZMK_SPLIT_ROLE_CENTRAL && SOC_NRF52840_QIAA
+    select REBOOT
+    select CRC
+    select HWINFO

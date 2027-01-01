@@ -1,0 +1,2 @@
+#include "6b.dtsi"
+&i2c0 { status = "disabled"; };

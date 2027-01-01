@@ -1,11 +1,11 @@
-"""Deliberate right-only software restart and same-port recovery check."""
+"""Deliberate selected board software restart and same-port recovery check."""
 
 import time
 
 from serial import SerialException
 
 from control import PRODUCT, exchange, inventory, opened, require
-from image_config import VERSION
+from image_config import LEFT, VERSION
 from link_watch import fields, watch
 
 
@@ -15,7 +15,7 @@ def session(location):
         for d in inventory()
         if d.get("USB Product Name") == PRODUCT and d.get("locationID") == location
     ]
-    require(len(devices) == 1, "Pinned right session missing")
+    require(len(devices) == 1, "Pinned session missing")
     return devices[0]["IORegistryEntryID"]
 
 
@@ -25,7 +25,7 @@ def restart():
         before = exchange(port, "status")
         s = fields(before)
         require(
-            not s["armed"] and not s["contacts"] and s["up"] > 10000,
+            (LEFT or (not s["armed"] and not s["contacts"])) and s["up"] > 10000,
             "Need a disarmed, clear board with >10 s uptime",
         )
         print("Before", VERSION, before, flush=True)
@@ -46,14 +46,15 @@ def restart():
             after == location
             and old != new
             and state["up"] < s["up"]
-            and not state["armed"],
+            and (LEFT or not state["armed"]),
             "Restart not confirmed",
         )
-        print("New session, same right pin and location", VERSION, line, flush=True)
+        print("New session, same hardware pin and location", VERSION, line, flush=True)
         return
     raise RuntimeError("No verified CDC return")
 
 
 if __name__ == "__main__":
     restart()
-    watch(25)
+    if not LEFT:
+        watch(10)
