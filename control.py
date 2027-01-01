@@ -7,15 +7,14 @@ import plistlib
 import subprocess
 import time
 import zlib
-from pathlib import Path
 
 import serial
 from serial.tools import list_ports
 
-ROOT = Path(__file__).resolve().parent
+from image_config import ROOT, VERSION
+
 PIN = ROOT / ".work/right.sha256"
 PRODUCT = "Corne TPS43 E5"
-VERSION = "TPS43/5A5"
 
 
 def require(condition, message):
@@ -104,7 +103,8 @@ def opened(previous=False, *, predecessor=None):
         port.reset_input_buffer()
         version = exchange(port, "status" if previous else "version")
         require(
-            predecessor in (None, "5A1", "5A2", "5A3", "5A4"), "Unknown predecessor"
+            predecessor in (None, "5A1", "5A2", "5A3", "5A4", "5A5", "6A9", "6A6"),
+            "Unknown predecessor",
         )
         expected = (
             "TPS43/4B4"
@@ -131,6 +131,7 @@ def request(command, previous=False):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "command", choices=["status", "restart", "bootloader", "pair", "arm", "disarm"]
+        "command",
+        choices=["metrics", "status", "restart", "bootloader", "pair", "arm", "disarm"],
     )
     request(p.parse_args().command)

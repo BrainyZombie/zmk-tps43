@@ -1,7 +1,9 @@
 """Exercise the linked Cortex-M application. All time, I2C and USB are simulated."""
 
 import struct
+import sys
 import zlib
+from pathlib import Path
 
 import unicorn as u
 from elftools.elf.elffile import ELFFile
@@ -15,11 +17,14 @@ from unicorn.arm_const import (
     UC_CPU_ARM_CORTEX_M4,
 )
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from image_config import VERSION, Z
+
 m = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
 m.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
 m.mem_map(0, 0x100000)
 m.mem_map(0x20000000, 0x40000)
-with open("build/right/zephyr/zmk.elf", "rb") as stream:
+with (Z / "zmk.elf").open("rb") as stream:
     elf = ELFFile(stream)
     for s in elf.iter_segments():
         if s["p_type"] == "PT_LOAD" and s["p_filesz"]:
@@ -92,7 +97,7 @@ if not __debug__:
     raise RuntimeError("Run linked tests without Python optimization")
 
 if __name__ == "__main__":
-    execute("version", b"TPS43/5A5")
+    execute("version", VERSION.encode())
     execute("bootloader extra", b"ERR command")
     for armed in (0, 1):
         m.mem_write(symbols["stats"], struct.pack("<I", armed))

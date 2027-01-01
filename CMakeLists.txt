@@ -3,6 +3,6 @@ if(CONFIG_TPS43)
     ${CMAKE_CURRENT_SOURCE_DIR}/src/sensor)
   target_sources(app PRIVATE
     src/sensor/bus.c src/sensor/iqs.c src/sensor/profile.c src/sensor/sensor_config.c
-    src/sensor/supervisor.c src/sensor/track.c src/transport.c src/control.c
+    src/sensor/supervisor.c src/sensor/track.c src/transport.c src/control.c src/link_history.c
     src/apple/service.c src/apple/encoder.c src/apple/features.c)
 endif()

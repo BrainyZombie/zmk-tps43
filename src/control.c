@@ -54,7 +54,26 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         nrf_power_gpregret_set(NRF_POWER, 0, dfu ? 0x57 : 0x00);
         sys_reboot(SYS_REBOOT_WARM);
     } else if (!strcmp(cmd, "e5 version")) {
-        reply("TPS43/5A5");
+        reply("TPS43/6A" STRINGIFY(CONFIG_BT_PERIPHERAL_PREF_MIN_INT));
+    } else if (!strncmp(cmd, "e5 link ", 8) && cmd[8] && !cmd[9] &&
+               strchr("0123456789abcdef", cmd[8])) {
+        unsigned back = cmd[8] <= '9' ? cmd[8] - '0' : cmd[8] - 'a' + 10;
+        struct link_event e = link_history(back);
+        char s[224];
+        snprintk(s, sizeof s, "seq=%u session=%u up=%u kind=%u interval=%u latency=%u "
+                 "timeout=%u mtu=%u reason=%u", e.seq, e.session, e.up, e.kind,
+                 e.interval, e.latency, e.timeout, e.mtu, e.reason);
+        reply(s);
+    } else if (!strcmp(cmd, "e5 metrics")) {
+        struct delivery d = delivery_snapshot();
+        char s[360];
+        snprintk(s, sizeof s, "replaced=%u late=%u skipped=%u overflow=%u stale=%u failed=%u "
+                 "peak_depth=%u frames=%u max_us=%u over5=%u over10=%u over15=%u "
+                 "latency=%u timeout=%u budget=%u",
+                 d.replaced, d.late, d.skipped, d.overflow, d.stale, d.failed, d.peak_depth,
+                 d.frames, d.max_us, d.over5, d.over10, d.over15, (unsigned)atomic_get(&stats.latency),
+                 (unsigned)atomic_get(&stats.timeout), (unsigned)atomic_get(&stats.budget));
+        reply(s);
     } else if (!strcmp(cmd, "e5 status")) {
         char s[360];
 #define V(x) ((unsigned)atomic_get(&stats.x))

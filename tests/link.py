@@ -7,12 +7,17 @@ from arm import (
     UC_ARM_REG_PC,
     UC_ARM_REG_R0,
     UC_ARM_REG_R1,
+    UC_ARM_REG_R2,
     UC_ARM_REG_SP,
+    VERSION,
+    execute,
     hook,
     m,
     symbols,
 )
+from unicorn.arm_const import UC_ARM_REG_R3
 
+interval = 12
 now = 1000000
 mtu = 58
 security = 2
@@ -25,7 +30,9 @@ disconnect = []
 busy = 0
 
 
-def call(name, a=0, b=0):
+def call(name, a=0, b=0, c=0, d=0):
+    m.reg_write(UC_ARM_REG_R2, c)
+    m.reg_write(UC_ARM_REG_R3, d)
     m.reg_write(UC_ARM_REG_SP, 0x20040000)
     m.reg_write(UC_ARM_REG_R0, a)
     m.reg_write(UC_ARM_REG_R1, b)
@@ -41,7 +48,7 @@ def ticks(*args):
 
 def info(c, p, _):
     assert c == peer
-    m.mem_write(p + 20, struct.pack("<H", 12))
+    m.mem_write(p + 20, struct.pack("<HHH", interval, 0, 400))
     m.mem_write(p + 28, b"\x02")
 
 
@@ -243,3 +250,94 @@ assert not pump()
 publish(3, 3, 3, positions=corners)
 assert coords(pump()) == expected
 print("Linked 43 x 40 mm centered corners, midpoint, direct down and lift passed")
+
+if VERSION.startswith("TPS43/6A"):
+    from arm import output
+
+    from link_watch import fields
+
+    def metrics():
+        # Execute the real CDC handler with an independently reconstructed reply.
+        from zlib import crc32
+
+        output.clear()
+        m.mem_write(0x2003E000, b"e5 metrics\0")
+        call("tps43_command", 0x2003E000)
+        body, crc = output.rstrip().rsplit(b" ", 1)
+        assert crc == b"%08x" % crc32(body)
+        return fields(body.decode())
+
+    now = 4000000
+    interval = 24
+    mtu = 23
+    call("link_connected", peer)
+    mtu = 247
+    call("link_mtu", peer, mtu, mtu)
+    now += 5000000
+    call("link_updated", peer, 6, 0, 400)
+    call("link_disconnected", peer, 19)
+    call("link_connected", peer)
+    execute(
+        "link 0",
+        b"seq=5 session=2 up=9000 kind=1 interval=24 latency=0 timeout=400 mtu=247 reason=0",
+    )
+    execute(
+        "link 1",
+        b"seq=4 session=1 up=9000 kind=4 interval=0 latency=0 timeout=0 mtu=0 reason=19",
+    )
+    execute(
+        "link 2",
+        b"seq=3 session=1 up=9000 kind=2 interval=6 latency=0 timeout=400 mtu=247 reason=0",
+    )
+    execute(
+        "link 3",
+        b"seq=2 session=1 up=4000 kind=3 interval=24 latency=0 timeout=400 mtu=247 reason=0",
+    )
+    execute(
+        "link 4",
+        b"seq=1 session=1 up=4000 kind=1 interval=24 latency=0 timeout=400 mtu=23 reason=0",
+    )
+    execute("link 10", b"ERR command")
+    for _ in range(20):
+        call("link_updated", peer, 9, 3, 401)
+    execute(
+        "link f",
+        b"seq=10 session=2 up=9000 kind=2 interval=9 latency=3 timeout=401 mtu=247 reason=0",
+    )
+    print(
+        "Linked CDC simulated initial link, MTU, delayed parameters, disconnect, reconnect and ring wrap passed"
+    )
+    for interval, budget in [
+        (6, 15000),
+        (9, 15000),
+        (12, 15000),
+        (16, 20000),
+        (40, 30000),
+    ]:
+        pump()
+        d = metrics()
+        assert (d["budget"], d["latency"], d["timeout"]) == (budget, 0, 400)
+    interval = 6
+    call("output_arm", 1)
+    pump()
+    pump()
+    publish()
+    assert len(pump()) == 11
+    publish(0)
+    assert pump(16000)[14] >> 5 == 3  # priority over motion budget
+    publish(1)
+    assert pump(11000)
+    publish(1)
+    assert not pump(16000)
+    publish(1)
+    publish(1)
+    assert pump()
+    publish(3)
+    assert not pump(51000)
+    d = metrics()
+    assert d["replaced"] == d["late"] == d["stale"] == 1, d
+    assert d["frames"] == 4 and d["over10"] == 2 and d["over15"] == 1
+    assert 16000 <= d["max_us"] <= 16100
+    print(
+        "Linked 7.5/11.25/15/20/50 ms intervals, 15–30 ms budget, age bins, coalescing, late motion, protected down and stale lift passed"
+    )

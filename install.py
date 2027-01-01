@@ -187,7 +187,7 @@ def copy(image, location):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    for version in ("5A1", "5A2", "5A3", "5A4"):
+    for version in ("5A1", "5A2", "5A3", "5A4", "5A5", "6A9", "6A6"):
         mode.add_argument(
             f"--from-{version.lower()}",
             dest="predecessor",

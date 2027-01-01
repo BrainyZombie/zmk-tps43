@@ -14,6 +14,13 @@
 struct telemetry stats;
 static struct k_spinlock lock;
 static struct pending queue;
+static struct delivery metrics;
+
+struct delivery delivery_snapshot(void) {
+    struct delivery result;
+    K_SPINLOCK(&lock) { result = metrics; }
+    return result;
+}
 static unsigned epoch = 1, flight;
 static bool accepting;
 static uint64_t since;
@@ -39,6 +46,8 @@ void output_reset(void) {
 }
 void output_arm(bool enabled) {
     K_SPINLOCK(&lock) {
+        if (enabled)
+            metrics = (struct delivery){0};
         atomic_set(&stats.armed, enabled);
         invalidate();
     }
@@ -87,8 +96,13 @@ static void publish(void *context, const struct sample *s) {
             enum queued result = push(&queue, f);
             if (result != ADDED)
                 atomic_inc(&stats.dropped);
-            if (result == LOST)
+            metrics.peak_depth = MAX(metrics.peak_depth, queue.count);
+            if (result == REPLACED)
+                metrics.replaced++;
+            if (result == LOST) {
+                metrics.overflow++;
                 invalidate();
+            }
             notify = true;
         }
     }
@@ -137,6 +151,9 @@ static bool inspect_link(struct bt_conn *c, unsigned *us) {
     atomic_set(&stats.subscribed, sub);
     atomic_set(&stats.selected, ble);
     *us = CLAMP(ci.le.interval * 1250u, CONFIG_TPS43_MIN_BUDGET_US, CONFIG_TPS43_MAX_BUDGET_US);
+    atomic_set(&stats.latency, ci.le.latency);
+    atomic_set(&stats.timeout, ci.le.timeout);
+    atomic_set(&stats.budget, *us);
     return ble && sub && mtu >= TOUCH_MTU && atomic_get(&stats.armed);
 }
 
@@ -191,12 +208,17 @@ static void pump(struct k_work *work) {
             atomic_set(&stats.pressure, queue.congested);
             while (queue.count && !transition(at(&queue, 0)) &&
                    ((queue.congested && queue.count > 1) || now - at(&queue, 0)->time_us > us)) {
+                if (now - at(&queue, 0)->time_us > us)
+                    metrics.late++;
+                else
+                    metrics.skipped++;
                 pop(&queue);
                 atomic_inc(&stats.dropped);
             }
-            if (queue.count && now - at(&queue, 0)->time_us >= STALE_US)
+            if (queue.count && now - at(&queue, 0)->time_us >= STALE_US) {
+                metrics.stale++;
                 lost = true;
-            else if (flight >= (queue.congested ? 1 : CONFIG_TPS43_MAX_IN_FLIGHT))
+            } else if (flight >= (queue.congested ? 1 : CONFIG_TPS43_MAX_IN_FLIGHT))
                 retry = true;
             else if (queue.count && (!tx.tail || tx.tail > 3)) {
                 f = *at(&queue, 0);
@@ -252,10 +274,18 @@ static void pump(struct k_work *work) {
     K_SPINLOCK(&lock) {
         if (epoch == tx.generation) {
             if (rc) {
+                metrics.failed++;
                 if (flight)
                     flight--;
                 adapt(&queue, now, us, flight, true);
             } else if (have) {
+                // Sample time to selection for a successful submission, excluding tails.
+                unsigned age = now - f.time_us;
+                metrics.frames++;
+                metrics.max_us = MAX(metrics.max_us, age);
+                metrics.over5 += age > 5000;
+                metrics.over10 += age > 10000;
+                metrics.over15 += age > 15000;
                 // An adjacent motion can have replaced the front while submitting.
                 if (queue.count && at(&queue, 0)->time_us == f.time_us)
                     pop(&queue);

@@ -3,12 +3,11 @@
 import hashlib
 import re
 import struct
-from pathlib import Path
 
 from elftools.elf.elffile import ELFFile
 
-ROOT = Path(__file__).resolve().parent
-Z = ROOT / "build/right/zephyr"
+from image_config import IMAGE, MINIMUM, Z
+
 START, LIMIT, FAMILY = 0x26000, 0x6E000, 0xADA52840
 
 
@@ -45,7 +44,7 @@ def verify():
     cfg = dict(
         re.findall(r"^CONFIG_(\w+)=(.*)$", (Z / ".config").read_text(), re.MULTILINE)
     )
-    enabled = "SHIELD_CORNE_RIGHT BT_SMP_APP_PAIRING_ACCEPT TPS43 ZMK_BLE ZMK_USB USB_DEVICE_HID USB_CDC_ACM USB_COMPOSITE_DEVICE REBOOT BT_LL_SW_SPLIT BT_PERIPHERAL BT_SMP_SC_PAIR_ONLY BT_BONDABLE BT_SETTINGS SETTINGS_NVS BT_GATT_ENFORCE_SUBSCRIPTION BT_GATT_AUTO_SEC_REQ USE_DT_CODE_PARTITION NRFX_TWIM0 HWINFO"
+    enabled = "BT_GAP_AUTO_UPDATE_CONN_PARAMS BT_GAP_PERIPHERAL_PREF_PARAMS SHIELD_CORNE_RIGHT BT_SMP_APP_PAIRING_ACCEPT TPS43 ZMK_BLE ZMK_USB USB_DEVICE_HID USB_CDC_ACM USB_COMPOSITE_DEVICE REBOOT BT_LL_SW_SPLIT BT_PERIPHERAL BT_SMP_SC_PAIR_ONLY BT_BONDABLE BT_SETTINGS SETTINGS_NVS BT_GATT_ENFORCE_SUBSCRIPTION BT_GATT_AUTO_SEC_REQ USE_DT_CODE_PARTITION NRFX_TWIM0 HWINFO"
     disabled = "ZMK_SPLIT ZMK_BLE_CLEAR_BONDS_ON_START ZMK_SETTINGS_RESET_ON_START ZMK_POINTING BT_CENTRAL USB_DEVICE_INITIALIZE_AT_BOOT USB_DFU_CLASS GPIO_AS_PINRESET NFCT_PINS_AS_GPIOS SOC_FLASH_NRF_UICR NRF_APPROTECT_LOCK BT_GATT_NOTIFY_MULTIPLE BT_PRIVACY PM_DEVICE"
     for key in enabled.split():
         check(cfg.get(key) == "y", key)
@@ -54,6 +53,16 @@ def verify():
     for k, n in {
         "TPS43_APPLE_WIDTH_MM": 43,
         "TPS43_APPLE_HEIGHT_MM": 40,
+        "BT_PERIPHERAL_PREF_MIN_INT": MINIMUM,
+        "BT_PERIPHERAL_PREF_MAX_INT": 12,
+        "BT_PERIPHERAL_PREF_LATENCY": 0,
+        "BT_PERIPHERAL_PREF_TIMEOUT": 400,
+        "BT_CONN_PARAM_UPDATE_TIMEOUT": 5000,
+        "BT_ATT_TX_COUNT": 12,
+        "BT_BUF_ACL_TX_COUNT": 12,
+        "TPS43_MIN_BUDGET_US": 15000,
+        "TPS43_MAX_BUDGET_US": 30000,
+        "TPS43_CONTACT_TIMEOUT_MS": 50,
         "BT_MAX_PAIRED": 1,
         "BT_MAX_CONN": 1,
         "BT_DEVICE_APPEARANCE": 969,
@@ -112,6 +121,12 @@ def verify():
         "right sensor address",
     )
     image = (Z / "zmk.uf2").read_bytes()
+    if IMAGE == "5A5":
+        check(
+            hashlib.sha256(image).hexdigest()
+            == "9ea7e849ecc449909c11b0d470a4756a0dc633e57f7210994aeebd45ceab4abe",
+            "5A5 rollback digest",
+        )
     data = blocks(image)
     binary = (Z / "zmk.bin").read_bytes()
     vectors(binary)

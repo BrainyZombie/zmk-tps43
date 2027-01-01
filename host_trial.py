@@ -1,0 +1,142 @@
+"""Coordinated USB-powered, BLE-only motion trials. Never synthesize input."""
+
+import argparse
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from control import exchange, opened, require
+from hold import guide
+from recognition import inspect
+
+BUILD = Path("build")
+
+
+def status(port, log):
+    stamp, window = (BUILD / "focus.txt").read_text().split()
+    require(
+        window in ("A", "B") and abs(time.time() - float(stamp)) < 0.45,
+        "Probe not focused or pointer outside",
+    )
+    line = exchange(port, "status")
+    now = time.monotonic()
+    print(now, line, file=log, flush=True)
+    s = {k: int(v) for k, v in (item.split("=") for item in line.split())}
+    require(
+        s["paired"]
+        and s["sec"] >= 2
+        and s["mtu"] == 247
+        and s["sub"]
+        and s["ble"]
+        and s["age"] < 500
+        and not s["err"],
+        "Link or scan unhealthy",
+    )
+    return now, s
+
+
+def motion(port, proc, log, windows):
+    for repeat in (1, 2):
+        for count, task in [
+            (1, "ONE finger in small circles"),
+            (2, "TWO fingers up and down together"),
+        ]:
+            start = None
+            deadline = time.monotonic() + 32
+            last = ""
+            while True:
+                require(proc.poll() is None, "Observer ended")
+                now, s = status(port, log)
+                require(s["armed"] and s["sync"], "Lost synchronization")
+                require(now < deadline, "Motion window timed out")
+                if s["contacts"] != count:
+                    start = None
+                elif start is None:
+                    start = now
+                left = 9 if start is None else 9 - int(now - start)
+                if left <= 0:
+                    print(repeat, count, start, now, file=windows, flush=True)
+                    break
+                msg = f"Round {repeat} of 2   ·   Move {task}\nKeep moving without lifting   ·   {left} seconds left"
+                if last != msg:
+                    guide(msg)
+                    last = msg
+                time.sleep(0.055)
+            guide("Lift all fingers now. Wait for the next instruction.")
+            clear = None
+            while True:
+                now, s = status(port, log)
+                require(s["armed"] and s["sync"] and now < deadline + 5, "Clear failed")
+                clear = (clear or now) if not s["contacts"] else None
+                if clear and now - clear > 1.2:
+                    break
+                time.sleep(0.055)
+
+
+def run(version):
+    inspect()
+    directory = BUILD / time.strftime(f"host-{version}-%Y%m%d-%H%M%S")
+    directory.mkdir()
+    print(directory, flush=True)
+    guide(f"{version}   ·   Keep the TPS43 clear. Wait for the motion prompts.")
+    if (BUILD / "events.log").exists():
+        shutil.copyfile(BUILD / "events.log", directory / "previous.log")
+    subprocess.run(["open", str(BUILD / "TPS43 Probe.app")], check=True)
+    time.sleep(1)
+    with (
+        opened(predecessor=version) as (port, _),
+        (directory / "contacts.log").open("x") as contacts,
+        (directory / "status.log").open("x") as log,
+        (directory / "windows.log").open("x") as windows,
+        subprocess.Popen(
+            [str(BUILD / "contacts"), "170", "--tps43"],
+            stdout=subprocess.DEVNULL,
+            stderr=contacts,
+        ) as proc,
+    ):
+        try:
+            _, before = status(port, log)
+            print("before", before, flush=True)
+            require(
+                not before["armed"] and not before["contacts"], "Disarm and clear first"
+            )
+            time.sleep(0.65)
+            _, clear = status(port, log)
+            require(
+                proc.poll() is None
+                and not clear["armed"]
+                and not clear["contacts"]
+                and clear["valid"] > before["valid"]
+                and clear["faults"] == before["faults"],
+                "Need fresh clear scans and a running observer",
+            )
+            if version != "5A5":
+                print("before", exchange(port, "metrics"), flush=True)
+            try:
+                require(exchange(port, "arm") == "ARM requested", "Arm failed")
+                for _ in range(50):
+                    _, s = status(port, log)
+                    if s["armed"] and s["sync"]:
+                        break
+                    time.sleep(0.04)
+                else:
+                    raise RuntimeError("No sync")
+                motion(port, proc, log, windows)
+            finally:
+                require(exchange(port, "disarm") == "DISARM", "Check disarm manually")
+                after = exchange(port, "status")
+                require(after.startswith("armed=0 "), "Disarm unconfirmed")
+                print("after", after, flush=True)
+                if version != "5A5":
+                    print("after", exchange(port, "metrics"), flush=True)
+        finally:
+            proc.terminate()
+            guide("Motion test ended   ·   Lift all fingers and return with ⌘Tab.")
+            shutil.copyfile(BUILD / "events.log", directory / "events.log")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("version", choices=("5A5", "6A9", "6A6"))
+    run(parser.parse_args().version)

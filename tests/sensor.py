@@ -2,7 +2,6 @@
 
 import re
 import struct
-from pathlib import Path
 
 from arm import (
     UC_ARM_REG_LR,
@@ -10,6 +9,7 @@ from arm import (
     UC_ARM_REG_R0,
     UC_ARM_REG_R1,
     UC_ARM_REG_SP,
+    Z,
     delays,
     hook,
     m,
@@ -21,7 +21,7 @@ cfg = {
     k: int(v)
     for k, v in re.findall(
         r"^CONFIG_TPS43_(\w+)=(\d+)$",
-        Path("build/right/zephyr/.config").read_text(),
+        (Z / ".config").read_text(),
         re.MULTILINE,
     )
 }
