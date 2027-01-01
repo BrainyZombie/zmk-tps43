@@ -13,7 +13,7 @@ right switch is unreliable. Leave the left and spare untouched.
 
 ## Battery trial · unstable power connection
 
-**Pause cable-free tests until power is reliable without applied pressure.**
+**Cable-free touch confirmed briefly. Power continuity failed.**
 The user reports that the battery connection appears to depend on pressing
 the touchpad. The precise fault is unknown. Do not press or clamp the
 assembly to maintain battery contact. No firmware changes, resets by
@@ -29,11 +29,25 @@ unplugging to 2.495 s after reconnecting. A restart is confirmed. We
 cannot determine the exact point of interruption or electrical cause.
 The disarm command succeeded and the bond reconnected.
 
-There were no verified cable-free gestures, current or runtime measurements.
+In a [second trial with the first contact held](results/5a5/battery-held.txt),
+the user confirmed the cell was clear of pressure. The pinned right was
+armed while clear on USB, before the user placed the finger. No lift
+was required through unplug and reconnect. Mac USB enumeration confirmed
+E5 absent. The native TPS43 observer received 1066 consecutive contact
+frames over 10.86 s. All retained the original active contact and 165
+included a second one. AppKit logged movement and one click pair, with no
+nonzero scroll. No other input source can be excluded from AppKit alone.
+
+The last HID sample at 13.5 s differed from the starting interface set.
+After USB return, the pinned board reported 7.378 s uptime at disarm
+versus 162.209 s before the test. A restart occurred, but its cause
+and the exact time of power loss are unknown. The same BLE bond was
+connected again and touch was disarmed. No firmware changes. Defer
+extended testing until the connection is stable without pressure.
+
+There were no current or runtime measurements.
 Battery reporting is disabled and the displayed percentage is synthetic.
-After repair, use the focused battery trial in README.md. The host helper
-now checks for link disappearance throughout the trial. That revision has
-only had offline and read-only inventory checks.
+After repair, use the focused battery trial in README.md.
 
 ## 5A5 · measured contacts at corrected spacing
 

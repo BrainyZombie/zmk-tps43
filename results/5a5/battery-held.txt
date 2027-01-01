@@ -1,0 +1,19 @@
+usage=(1, 6) IOHIDUserDevice > IOHIDInterface > AppleUserHIDEventService
+usage=(65280, 11) IOHIDUserDevice > IOHIDInterface > AppleDeviceManagementHIDEventService
+usage=(65280, 13) IOHIDUserDevice > IOHIDInterface > AppleActuatorHIDEventDriver > AppleActuatorDevice
+usage=(1, 2) IOHIDUserDevice > IOHIDInterface > AppleMultitouchTrackpadHIDEventDriver > AppleMultitouchDevice
+Native trackpad verified on one BLE location
+Before {'armed': 1, 'sync': 1, 'paired': 1, 'pairing': 0, 'sec': 2, 'mtu': 247, 'interval': 12, 'sub': 1, 'ble': 1, 'valid': 6793, 'age': 21, 'mode': 2, 'contacts': 0, 'down': 59, 'lift': 59, 'cancel': 0, 'faults': 0, 'sent': 1, 'dropped': 0, 'resets': 4, 'pressure': 0, 'err': 0, 'up': 162209}
+USB absent 34436.509
+Last USB absence 34450.006 duration 13.5 HID samples 16 same session throughout False
+USB restored 34459.942
+After armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=477 age=38 mode=2 contacts=0 down=5 lift=5 cancel=0 faults=0 sent=0 dropped=0 resets=2 pressure=0 err=0 up=7378
+After {'armed': 0, 'sync': 0, 'paired': 1, 'pairing': 0, 'sec': 2, 'mtu': 247, 'interval': 12, 'sub': 1, 'ble': 1, 'valid': 499, 'age': 43, 'mode': 2, 'contacts': 0, 'down': 5, 'lift': 5, 'cancel': 0, 'faults': 0, 'sent': 0, 'dropped': 0, 'resets': 2, 'pressure': 0, 'err': 0, 'up': 8485}
+Wall ms 29518 uptime delta ms -153724 valid delta -6294
+
+USB restored is the time of the pinned CDC disarm check, not the instant of plugging in.
+1066 consecutive native contact callbacks during observed USB absence over 10.860 s host time.
+901 single-contact and 165 two-contact frames. Original contact active in all 1066.
+AppKit received 12 cumulative pointer samples and one click pair. All six scroll events had zero movement.
+Last USB-absent HID poll did not match the original four interfaces. Controller uptime reset.
+Counters spanning the reboot cannot be subtracted to measure activity or loss.

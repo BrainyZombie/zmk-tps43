@@ -222,3 +222,12 @@ observer recorded contacts, and AppKit recorded the expected events in
 the same window. Compare the pre/post uptime with elapsed time. An uptime
 reset invalidates continuity. The helper records observations only. It
 does not measure charge, current or battery life.
+
+For a held-contact continuity check use `python battery_hold.py` with the
+same prerequisites. When the pad starts clear, the helper arms it over
+USB and waits for synchronization before prompting. If a finger is already
+present, it leaves input disarmed and checks power and BLE only. It never
+requires lifting a contact during the unplug or reconnect. It observes the
+native HID session for up to 15 seconds without USB, then prompts for USB
+return. Confirm the pinned CDC status after the test. A reboot invalidates
+counter deltas. Do not rely on force against a loose connection.
