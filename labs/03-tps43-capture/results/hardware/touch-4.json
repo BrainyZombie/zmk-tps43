@@ -22,6 +22,7 @@
     "timeout_ms": 100,
     "config": "6c06",
     "event_mode": false,
+    "default_read": null,
     "xy_config": 12,
     "max_contacts": 4,
     "xy_limits": [
@@ -107,15 +108,15 @@
     "3": 25.0
   },
   "rr_missed": 525,
-  "adjacent_equal_reports": 326,
-  "observed_xy_or_phase_changes": 170,
+  "adjacent_equal_reports": 346,
+  "observed_xy_or_phase_changes": 393,
   "change_intervals_us": {
-    "n": 169,
-    "min": 10590,
-    "median": 31982,
-    "p95": 149231,
+    "n": 392,
+    "min": 10589,
+    "median": 16022.0,
+    "p95": 62713,
     "max": 1032166,
-    "sd": 92805.169
+    "sd": 57362.844
   },
   "sensor_drops": null,
   "duplicate_sensor_cycles": null,

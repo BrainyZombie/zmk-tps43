@@ -132,7 +132,7 @@ static void dump(struct limits limits, unsigned n, const char *reason, unsigned 
 
 static void command(const char *cmd) {
     if (!strcmp(cmd, "lab3 status")) {
-        send_line("TPS43/3");
+        send_line("TPS43/4");
         return;
     }
     if (!strcmp(cmd, "lab3 bootloader") || !strcmp(cmd, "lab3 restart")) {
@@ -158,11 +158,11 @@ static void command(const char *cmd) {
                       : !strcmp(cmd, "lab3 run10") ? 10000
                       : !strcmp(cmd, "lab3 run16") ? 16000
                                                    : 0;
-    int op = !strcmp(cmd, "lab3 sensor-reset") ? SENSOR_RESET
-             : !strcmp(cmd, "lab3 stream")     ? STREAM
-             : !strcmp(cmd, "lab3 rate8")      ? RATE_8
-             : !strcmp(cmd, "lab3 rate13")     ? RATE_13
-                                               : -1;
+    int op = !strcmp(cmd, "lab3 sensor-reset")      ? SENSOR_RESET
+             : !strcmp(cmd, "lab3 stream")          ? STREAM
+             : !strcmp(cmd, "lab3 pointer-zero")    ? POINTER_ZERO
+             : !strcmp(cmd, "lab3 pointer-default") ? POINTER_DEFAULT
+                                                    : -1;
     if (op < 0 && !period && strcmp(cmd, "lab3 probe")) {
         send_line("ERR command");
         return;
@@ -181,7 +181,7 @@ static void command(const char *cmd) {
         }
     } else
         rc = inspect(&p, period != 0);
-    char line[220], id[15], rates[45], xy[19], status[5];
+    char line[220], id[15], rates[45], xy[29], status[5];
     hex(id, p.id, sizeof p.id);
     hex(rates, p.rates, sizeof p.rates);
     hex(xy, p.xy, sizeof p.xy);

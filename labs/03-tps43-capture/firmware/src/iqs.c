@@ -66,7 +66,7 @@ int configure_sensor(struct probe *p, enum operation op) {
     if (rc)
         return rc;
     uint8_t current[2];
-    uint16_t reg = op == SENSOR_RESET ? 0x000f : op == STREAM ? 0x058e : 0x057a;
+    uint16_t reg = op == SENSOR_RESET ? 0x000f : op == STREAM ? 0x058e : 0x0675;
     rc = fetch(p, reg, current, 2);
     if (rc)
         return rc;
@@ -80,12 +80,13 @@ int configure_sensor(struct probe *p, enum operation op) {
         if (!rc && (current[0] & 0xc0) != 0x40)
             rc = bus_write(0x058e, (current[0] & 0x3f) | 0x40);
         break;
-    case RATE_8:
-    case RATE_13:
-        if (be16(current) != 8 && be16(current) != 13)
+    case POINTER_ZERO:
+    case POINTER_DEFAULT:
+        // 0x000d is this module's default first register at window rollover.
+        if ((be16(current) != 0 && be16(current) != 0x0d) || memcmp(current, p->xy + 12, 2))
             rc = -EINVAL;
         else
-            rc = bus_write(0x057b, op == RATE_8 ? 8 : 13);
+            rc = bus_write(0x0676, op == POINTER_ZERO ? 0 : 0x0d);
         break;
     default:
         rc = -EINVAL;

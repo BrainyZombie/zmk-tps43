@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Right TPS43 contact replay</title>
+<style>
+body{margin:0;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,CanvasText);color-scheme:light dark}
+main{max-width:740px;margin:auto}*{box-sizing:border-box}
+section{display:flex;align-items:center;gap:20px}svg{display:block;width:100%;height:246px}
+.plot{flex:1 1 44%;min-width:0}.data{flex:1 1 56%;min-width:0}
+.caption{font-size:12px;color:var(--muted-foreground,GrayText);font-variant-numeric:tabular-nums}
+b{font-weight:600}strong{font-size:18px;font-weight:600}
+table{border-collapse:collapse;text-align:right;white-space:nowrap;width:100%;font-size:13px;font-variant-numeric:tabular-nums;margin:12px 0}
+td,th{border-bottom:1px solid var(--border,#8885);padding:5px 1px}th{font-size:11px;font-weight:500;color:var(--muted-foreground,GrayText)}td:first-child,th:first-child{text-align:left}
+button{font:inherit;font-size:12px;color:inherit;background:var(--secondary,#8881);border:1px solid var(--border,#8885);border-radius:var(--radius,6px);padding:5px 9px;cursor:pointer}button:hover{background:var(--accent,#8883)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}input{accent-color:var(--primary,#247fc0);width:100%;margin:8px 0 2px}
+.dot{display:inline-block;border-radius:50%;width:9px;height:9px;margin-right:5px}
+.labels{display:flex;justify-content:space-between}
+@media(max-width:570px){section{display:block}.data{min-height:170px}svg{height:204px}nav{justify-content:center}table{margin:6px 0}}
+</style></head>
+<body><main>
+<section>
+<div class="plot"><svg viewBox="-48 -48 1120 1120" role="img" aria-label="Raw coordinates on the right trackpad. Hollow circles show lifts.">
+<rect width="1024" height="1024" rx="42" fill="var(--secondary,#8881)" stroke="var(--border,#8886)" stroke-width="4"/>
+<path d="M256 0V1024M512 0V1024M768 0V1024M0 256H1024M0 512H1024M0 768H1024" stroke="var(--border,#8885)" stroke-width="3" fill="none"/>
+<g id="traces"></g></svg></div>
+<div class="data"><div class="caption">RIGHT TPS43 · HARDWARE · 1024 × 1024</div>
+<strong id="phase"></strong>
+<div id="time" class="caption"></div>
+<table><thead><tr><th>ID</th><th>Slot</th><th>Phase</th><th>X</th><th>Y</th><th>Strength</th><th>Area</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="caption">Hollow circles mark lifts at the last valid position. Trails cover the preceding 0.5 seconds.</div></div>
+</section>
+<nav><button id="play">Play</button><button data-n="436">Three contacts</button><button data-n="441">Slot 0 lifts</button><button data-n="486">Slot 2 lifts</button><button data-n="600">Two moving</button></nav>
+<input type="range" aria-label="Sample number" min="430" max="677" value="441" id="scrub">
+<div class="labels caption"><span id="start"></span><span>Drag to inspect each sample</span><span id="end"></span></div>
+</main>
+<script>
+const data=/*MEASURED*/, $=id=>document.getElementById(id), slider=$('scrub');
+const color=id=>'var(--chart-'+(id-8)+','+['#bd6150','#9271c7','#269375','#317cce','#c37b19'][id-9]+')';
+const stamp=t=>(t/1e6).toFixed(3)+' s';
+$('start').textContent=stamp(data[0][1]);$('end').textContent=stamp(data.at(-1)[1]);
+function draw(n){
+ slider.value=n;const [seq,t,events]=data[n-430],active=events.filter(e=>e[2]!=='lift');
+ $('phase').textContent=active.length+' active contact'+(active.length===1?'':'s');
+ $('time').textContent=stamp(t)+' · Sample '+seq+' · Triangle trial 3';
+ $('rows').innerHTML=events.map(e=>'<tr><td><i class="dot" style="background:'+color(e[0])+'"></i>'+e[0]+'</td>'+e.slice(1).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+ $('traces').innerHTML=events.map(([id,slot,p,x,y])=>{
+ const pts=data.filter(r=>r[1]<=t&&r[1]>=t-500000).flatMap(r=>r[2].filter(e=>e[0]===id).map(e=>e[3]+','+e[4])).join(' ');
+ const c=color(id);
+ return '<polyline points="'+pts+'" stroke="'+c+'" opacity=".65" stroke-linejoin="round" stroke-width="12" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="41" stroke="'+c+'" stroke-width="10" fill="'+(p==='lift'?'none':c)+'"/><text x="'+x+'" y="'+(y+17)+'" text-anchor="middle" font-size="46" font-weight="600" fill="'+(p==='lift'?'currentColor':'white')+'">'+id+'</text>';
+ }).join('');
+}
+let timer=null;
+function stop(){clearTimeout(timer);timer=null;$('play').textContent='Play'}
+function step(n){draw(n);if(n===677){stop();return}timer=setTimeout(()=>step(n+1),(data[n-429][1]-data[n-430][1])/1000)}
+$('play').onclick=()=>{if(timer!==null){stop();return}$('play').textContent='Pause';step(+slider.value===677?430:+slider.value)};
+slider.oninput=()=>{stop();draw(+slider.value)};
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{stop();draw(+b.dataset.n)});
+draw(441);
+</script></body></html>

@@ -7,7 +7,7 @@ int bus_write(uint16_t reg, uint8_t value);
 void wait_retry(void);
 
 struct probe {
-    uint8_t id[7], rates[22], xy[9], status[2];
+    uint8_t id[7], rates[22], xy[14], status[2];
     struct limits limits;
     unsigned retries;
     bool acknowledged;
@@ -16,5 +16,5 @@ int inspect(struct probe *p, bool prepare);
 int read_report(uint8_t raw[REPORT_BYTES]);
 int close_window(void);
 
-enum operation { SENSOR_RESET, STREAM, RATE_8, RATE_13 };
+enum operation { SENSOR_RESET, STREAM, POINTER_ZERO, POINTER_DEFAULT };
 int configure_sensor(struct probe *p, enum operation op);

@@ -9,3 +9,4 @@ private/
 *.partial
 *.jsonl
 results/hardware/*.log
+.ruff_cache/
