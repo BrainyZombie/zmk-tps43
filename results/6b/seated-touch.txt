@@ -1,0 +1,19 @@
+ready armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=14043 age=13 mode=2 contacts=0 down=54 lift=52 cancel=2 faults=428 sent=2854 dropped=0 resets=20 pressure=0 err=0 up=508280
+before {'split_sec': 2, 'local': 128, 'remote': 20, 'drops': 0, 'failed': 0, 'up': 508289}
+clear armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=14055 age=47 mode=2 contacts=0 down=54 lift=52 cancel=2 faults=428 sent=2854 dropped=0 resets=20 pressure=0 err=0 up=508916
+armed armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=14057 age=6 mode=2 contacts=0 down=54 lift=52 cancel=2 faults=428 sent=2855 dropped=0 resets=21 pressure=0 err=0 up=508975
+armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=16238 age=26 mode=2 contacts=0 down=63 lift=61 cancel=2 faults=428 sent=4862 dropped=0 resets=23 pressure=0 err=0 up=542195
+after split_sec=2 local=146 remote=42 drops=0 failed=0 up=542204
+replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=2 frames=1923 max_us=13092 over5=2 over10=1 over15=0 latency=22 timeout=200 budget=15000
+unchanged histories True
+Focused events {'pointer': 4, 'scroll': 852, 'key-down': 20, 'key-up': 20}
+Magnify {}
+Maximum active contacts 2
+New contacts per callback {1: 7, 2: 1} departures {1: 7, 2: 1}
+38276.16 prior=0 prior_s=0.23 pair_s=4.43 pointer_samples=0 scroll_events=218 magnify_events=0 dropped=0
+38280.66 prior=1 prior_s=0.00 pair_s=1.01 pointer_samples=0 scroll_events=0 magnify_events=0 dropped=0
+38282.61 prior=0 prior_s=0.17 pair_s=13.75 pointer_samples=0 scroll_events=584 magnify_events=0 dropped=0
+All focused test keys {('A', 'key-down'): 11, ('A', 'key-up'): 11, ('J', 'key-down'): 9, ('J', 'key-up'): 9}
+Stable pair in adjacent native callbacks {('A', 'key-down'): 11, ('A', 'key-up'): 11, ('J', 'key-down'): 9, ('J', 'key-up'): 9}
+Also moving scroll within 100 ms on each side {('A', 'key-down'): 10, ('A', 'key-up'): 9, ('J', 'key-down'): 6, ('J', 'key-up'): 5}
+Precise nonzero non-momentum scroll events 810

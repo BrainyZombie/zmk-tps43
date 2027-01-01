@@ -1,11 +1,115 @@
 # zmk-tps43
 
-Experiments 5 and 6A connect the right Corne's IQS572 to an Apple-compatible HID
+Experiments 5, 6A and 6B connect the right Corne's IQS572 to an Apple-compatible HID
 service on the same encrypted Bluetooth LE connection as ZMK. This is an
 experimental personal compatibility build. See [current hardware status](HANDOFF.md)
 before doing anything with a board.
 
-## Experiment 6A · standalone right BLE host
+## Experiment 6B · right central, left peripheral
+
+Read [the handoff](HANDOFF.md) and [measurements](results/6b/README.md) first.
+This branch builds only 6BR (default) and 6BL. Use the 6A branch at 15d2aec
+for the historical build instructions below. Build serially, with the same
+pinned setup and SDK as 6A. Stock comparison builds must never be installed.
+
+```sh
+source env.sh
+for image in 6BR 6BL; do
+  TPS43_IMAGE=$image ./build.sh && TPS43_IMAGE=$image ./test.sh || exit 1
+done
+./probe/build.sh
+clang -O2 -Wall -Werror -F/System/Library/PrivateFrameworks -framework CoreFoundation -framework MultitouchSupport probe/contacts.c -o build/contacts
+```
+
+The 6B fragments override the standalone right config. The upstream physical
+layout, column order, offset and keymap come from corne_right and corne_left.
+Only the right runs the sensor, Apple services, HOG and USB HID. Both link
+ZMK's single USB initializer and an independent dedicated CDC recovery thread.
+The left enables USB_DEVICE_STACK directly. Both have separate on-device
+four-page NVS at 0x80000. The right reuses the E5 store, identity and host
+profile with one additional bond and connection for the left. The left has a
+distinct static identity and avoids Pad, Combo, Rust and stock settings.
+Keep the private pins, backups, logs and identities outside Git.
+
+With explicit board authority and confirmation of physical setup, check both
+USB pins independently. The left pin comes from the confirmed Combo board,
+never the right pin. The original left application backup must match the
+Combo digest in install.py. No automatic pin enrollment. Each install needs
+both linked checks, exact port and boot session, target metadata, a verified
+copy, a pinned return, warm restart and a direct UF2 reinstall. Follow the
+Finder verification procedure below, using boot-session-left and
+observed-info-left for 6BL. Both predecessor flags are for the first change only.
+
+```sh
+TPS43_IMAGE=5A5 python control.py status
+TPS43_IMAGE=6BR python install.py --from-5a5
+TPS43_IMAGE=6BL python install.py --from-combo
+# Select one role at a time for subsequent checks
+TPS43_IMAGE=6BL python control.py status
+TPS43_IMAGE=6BR python link_watch.py --seconds 10
+```
+
+Use warm_check.py on the selected role for a coordinated restart and install.py
+without a predecessor flag for same-image UF2 recovery. Never reset both
+together. Keep both USB cables connected. Use software resets routinely.
+Do not clear settings or press Lower+Ctrl. Only one Mac profile is allocated.
+The unmodified stock keymap has no consumer bindings and its other profile
+slots are unavailable. Disarm touch and release all keys before switching
+keyboard preference with control.py usb or ble. ZMK can fall back to USB
+if Bluetooth disconnects. Touch is BLE only. Matrix input is live independently
+of touch arm. The split is neither a second Mac pairing nor a second USB keyboard.
+
+On first bring-up run the host-only trial before introducing the peers.
+With both halves pinned, clear and disarmed, run `python join.py` once. The
+trusted USB client passes each static address privately to the other controller
+for a 120 s pairing window. This does not authenticate Just Works against
+an active attacker. The saved peer reconnects automatically. No host pairing
+window is opened. Check `python control.py keys` on each half and use
+`python link_watch.py --seconds 10` on the right. Host and split histories
+have independent sequence numbers. Event 5 records a split security callback,
+with reason 0 on success. A split link alone does not prove key subscription.
+
+For coordinated trials use the focused AppKit probe, no other input devices,
+both halves on USB and BLE selected. Use ⌘Tab to stop. Check disarm after
+any interruption. The local key view labels recognized test keys during
+[keys] prompts. Lower has no standalone HID report. Numbers suggest Lower plus a letter, and shifted numbers suggest Raise.
+These are inferred from host output. AppKit cannot attribute input to a
+particular device. Do not type private text into the probe.
+
+```sh
+python host_trial.py 6BR --condition host
+# After join.py and both split security checks
+python keys_trial.py
+python host_trial.py 6BR --condition idle
+python host_trial.py 6BR --condition busy
+python probe/windows.py <trial-directory>
+python probe/overlap.py <trial-directory>
+```
+
+Match the two rounds of 9 s prompts and keep the middle 8 s only. The
+busy prompt asks for alternating A and S on the left. Save stdout, verify
+remote edge deltas and check the focused events for overlap and releases.
+The host-only condition requires an unconnected split. Do not erase the
+bond to reproduce it. The pre-join trial also had scanning disabled.
+
+For the live 42-key display, use `python keys_trial.py --view` with touch
+disarmed. The focused practice view shows the last recognized key and held
+keys without recording the test key labels. It infers layer use from number
+reports. It cannot see Lower or Raise alone. The ordinary guided tests log
+test key positions only in the probe. With both halves seated use
+`python keys_trial.py --both` or `--routes` for just the routing retry.
+For coordinated tests only, `python lost_link.py` deliberately restarts the
+left during a held A. With the probe closed, open it with --args --spaces
+before `python trial.py --split`. Review `python probe/gestures.py <directory>`
+and the delayed Space notifications in build/events.log. Use `python hold.py`
+with focus for held host cancellation, then verify disarm. For both halves
+and real scrolling, run `python trial.py --seated` followed by
+`python probe/seated.py <directory>`. These trials require a present user.
+Keep the original app and private local backups. A rollback to 5A5 after
+introducing a second bond has not been tested. Its smaller peer capacity
+may prevent the host bond from loading. Never clear bonds as a shortcut.
+
+## Experiment 6A · standalone right BLE host (historical at 15d2aec)
 
 Read [HANDOFF.md](HANDOFF.md) for the installed version. Set
 `export TPS43_IMAGE=6A9` (default, request 9–12) or `export TPS43_IMAGE=6A6`
@@ -50,7 +154,7 @@ Use `python probe/gestures.py <trial-directory>` on the captured trial. Check
 build/events.log for delayed Space changes. Save host_trial.py stdout for the
 before/after status and metrics. On 5A5, only status is available.
 
-## Offline build
+## Standalone offline build (historical)
 
 Use Apple Silicon macOS with uv, Git, Ninja, CMake and Xcode command line tools.
 From this repository's root run the following commands in order.
@@ -130,7 +234,7 @@ Every experiment, including every temporary or reduced image, must keep both
 USB CDC recovery commands in an independent thread. ZMK alone enables USB.
 The console remains available without pairing, sensor, viewer, matrix, keymap
 operation or host input. Use software for routine updates. The right switch is
-unreliable. Never operate on the left or spare.
+unreliable. The previous standalone scope covered only the right. Left access requires separate user authorization. Never use the spare.
 
 Run `source env.sh` from this directory. The client checks USB product,
 VID/PID, interfaces, one exclusive CDC port, the existing right hardware hash,

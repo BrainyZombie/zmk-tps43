@@ -1,0 +1,32 @@
+6BR application 0x26000..0x61dff, NVS 0x80000..0x83fff, USB classes [2, 10, 3]
+5a960edefb13328b70f1172aed319f82a06760095893255d3d1b464b01b8780b
+TPS43/6BR linked transform passed 21 keys and three unused locations
+Linked ARM simulated armed=0 bootloader -> UF2 + CRC, 250 ms, GPREGRET[0]=0x57, sys_reboot(WARM)
+Linked ARM simulated armed=0 restart -> RESTART + CRC, 250 ms, GPREGRET[0]=0x00, sys_reboot(WARM)
+Linked ARM simulated armed=1 bootloader -> UF2 + CRC, 250 ms, GPREGRET[0]=0x57, sys_reboot(WARM)
+Linked ARM simulated armed=1 restart -> RESTART + CRC, 250 ms, GPREGRET[0]=0x00, sys_reboot(WARM)
+Linked per-finger shape, HOLD updates, saturation, IDs and partial lift passed
+Linked ARM simulated gates, MTU, retry, partial lift, CANCEL disconnect, re-sync, end tail, endpoint switch, stale and overflow passed
+Linked direct state 3, stable IDs, retries, one-scan tap, staggered landing and pre-send cancellation passed
+Linked 43 x 40 mm centered corners, midpoint, direct down and lift passed
+Split history and disconnect isolated from Mac touch session
+Linked CDC simulated initial link, MTU, delayed parameters, disconnect, reconnect and ring wrap passed
+Linked 7.5/11.25/15/20/50 ms intervals, 15–30 ms budget, age bins, coalescing, late motion, protected down and stale lift passed
+Linked split ignored insecure, malformed and host packets. All 21 lost-link releases fit under pressure.
+Linked BLE and USB simulated Shift+J, Lower+Y, Raise+Q and consumer volume-up with releases
+100 palm samples cancelled once, a short bus gap retained identity, repeated stale setup reset only once
+Linked watchdog during a stalled read, recovery, reset races, legacy mode and unknown identity passed
+All 1024 transitions, calibration health, one-shot cancellation, timeout and fresh IDs passed
+Apple live contacts, mixed five records, cancellation, tail, ID wrap, feature queries and queue pressure passed
+All 1025 positions per axis passed at 43 x 40 mm
+All 1025 positions per axis passed at 150 x 90 mm
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.004s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK

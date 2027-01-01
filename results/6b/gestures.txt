@@ -1,0 +1,13 @@
+Focused events {'pointer': 28, 'scroll': 137, 'magnify': 144, 'rotate': 32, 'state': 7}
+Magnify {'in': 61, 'out': 83}
+Maximum active contacts 3
+New contacts per callback {1: 17, 3: 4, 2: 2} departures {1: 29, 2: 2}
+37794.21 prior=1 prior_s=0.80 pair_s=1.38 pointer_samples=0 scroll_events=64 magnify_events=0 dropped=0
+37796.49 prior=1 prior_s=0.84 pair_s=1.10 pointer_samples=0 scroll_events=56 magnify_events=0 dropped=0
+37798.30 prior=1 prior_s=0.63 pair_s=2.75 pointer_samples=0 scroll_events=0 magnify_events=66 dropped=0
+37801.85 prior=1 prior_s=0.74 pair_s=2.00 pointer_samples=0 scroll_events=0 magnify_events=73 dropped=0
+37817.71 prior=3 prior_s=0.00 pair_s=0.20 pointer_samples=0 scroll_events=0 magnify_events=0 dropped=0
+ready armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=197 age=58 mode=3 contacts=0 down=0 lift=0 cancel=0 faults=0 sent=0 dropped=0 resets=2 pressure=0 err=0 up=30314
+clear armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=200 age=22 mode=3 contacts=0 down=0 lift=0 cancel=0 faults=0 sent=0 dropped=0 resets=2 pressure=0 err=0 up=30728
+armed armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=201 age=14 mode=3 contacts=0 down=0 lift=0 cancel=0 faults=0 sent=1 dropped=0 resets=3 pressure=0 err=0 up=30870
+armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=2757 age=38 mode=2 contacts=0 down=33 lift=33 cancel=0 faults=0 sent=2636 dropped=0 resets=5 pressure=0 err=0 up=69108

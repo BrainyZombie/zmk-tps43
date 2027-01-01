@@ -1,0 +1,12 @@
+sample 280707 sec=2 sub=1 ble=1 interval=12 mtu=247 latency=22 timeout=200 budget=15000
+sample 286890 sec=2 sub=1 ble=1 interval=12 mtu=247 latency=22 timeout=200 budget=15000
+event seq=1 session=1 up=385 kind=3 interval=24 latency=0 timeout=72 mtu=23 reason=0 peer_rx=23
+event seq=2 session=1 up=389 kind=1 interval=24 latency=0 timeout=72 mtu=23 reason=0
+event seq=3 session=1 up=981 kind=3 interval=24 latency=0 timeout=72 mtu=247 reason=0 peer_rx=527
+event seq=4 session=1 up=1549 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+event seq=5 session=1 up=5406 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+keys split_sec=2 local=0 remote=0 drops=0 failed=0 up=286968
+split seq=1 session=1 up=279433 kind=3 interval=6 latency=30 timeout=400 mtu=23 reason=0 peer_rx=23
+split seq=2 session=1 up=279434 kind=1 interval=6 latency=30 timeout=400 mtu=23 reason=0
+split seq=3 session=1 up=280000 kind=5 interval=6 latency=30 timeout=400 mtu=23 reason=0
+final armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=6414 age=30 mode=2 contacts=0 down=7 lift=7 cancel=0 faults=0 sent=5112 dropped=0 resets=4 pressure=0 err=0 up=287019

@@ -1,0 +1,12 @@
+before {'split_sec': 2, 'local': 92, 'remote': 6, 'drops': 0, 'failed': 0, 'up': 343359}
+ble 38098.908463375 38120.979736708 local edges 14 remote edges 0
+ble 38124.00971575 38149.084875458 local edges 6 remote edges 6
+after split_sec=2 local=112 remote=12 drops=0 failed=0 up=398291 armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=13210 age=6 mode=3 contacts=0 down=53 lift=51 cancel=2 faults=428 sent=2854 dropped=0 resets=18 pressure=0 err=0 up=398300
+before {'split_sec': 2, 'local': 112, 'remote': 12, 'drops': 0, 'failed': 0, 'up': 425184}
+usb 38180.729591833 38196.738492291 local edges 4 remote edges 4
+ble 38199.760196416 38215.777504583 local edges 12 remote edges 4
+after split_sec=2 local=128 remote=20 drops=0 failed=0 up=463977 armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=13647 age=94 mode=3 contacts=0 down=53 lift=51 cancel=2 faults=428 sent=2854 dropped=0 resets=20 pressure=0 err=0 up=463986
+ble balanced pairs 7 shifted downs 0
+ble balanced pairs 3 shifted downs 2
+usb balanced pairs 4 shifted downs 0
+ble balanced pairs 8 shifted downs 0

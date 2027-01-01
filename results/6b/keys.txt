@@ -1,0 +1,15 @@
+Initial partial trial
+BLE {'pointer': 4, 'key-down': 15, 'key-up': 15}
+balanced pairs {('Q', 'shift=0'): 1, ('W', 'shift=0'): 1, ('E', 'shift=0'): 1, ('R', 'shift=0'): 1, ('T', 'shift=0'): 1, ('A', 'shift=0'): 1, ('S', 'shift=0'): 1, ('D', 'shift=0'): 1, ('F', 'shift=0'): 1, ('G', 'shift=0'): 1, ('Z', 'shift=0'): 1, ('X', 'shift=0'): 1, ('C', 'shift=0'): 1, ('V', 'shift=0'): 1, ('B', 'shift=0'): 1}
+Complete retry
+BLE {'key-down': 4, 'key-up': 4, 'shift': 2}
+balanced pairs {('A', 'shift=0'): 1, ('Q', 'shift=0'): 1, ('A', 'shift=1'): 1, ('1', 'shift=0'): 1}
+USB {'key-down': 5, 'key-up': 5}
+balanced pairs {('A', 'shift=0'): 1, ('S', 'shift=0'): 1, ('D', 'shift=0'): 1, ('F', 'shift=0'): 1, ('G', 'shift=0'): 1}
+BLE {'key-down': 5, 'key-up': 5}
+balanced pairs {('A', 'shift=0'): 1, ('S', 'shift=0'): 1, ('D', 'shift=0'): 1, ('F', 'shift=0'): 1, ('G', 'shift=0'): 1}
+before {'split_sec': 2, 'local': 0, 'remote': 50, 'drops': 0, 'failed': 0, 'up': 480050}
+ble 37483.779116541 37507.883275416 remote edges 12
+usb 37510.904592125 37524.98933075 remote edges 10
+ble 37528.018798541 37542.108535708 remote edges 10
+after split_sec=2 local=0 remote=84 drops=0 failed=0 up=542135 armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=8674 age=22 mode=3 contacts=0 down=7 lift=7 cancel=0 faults=0 sent=5112 dropped=0 resets=8 pressure=0 err=0 up=542143

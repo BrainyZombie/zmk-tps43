@@ -1,3 +1,73 @@
+# Experiment 6B · physical Corne split · 1 January 2027
+
+**Installed 6BR on the right and 6BL on the left.** Both are seated and
+USB powered at the last check. The right is split central and the Mac BLE
+peripheral. The left is a split peripheral with CDC only over USB. Touch is
+disarmed, keyboards live, BLE selected. Both links encrypted. Use
+`source env.sh` and `TPS43_IMAGE=6BR` (default) or `TPS43_IMAGE=6BL`.
+[Final status](results/6b/end.txt) supersedes the earlier standalone notes.
+Local branch experiment/6b-split from 15d2aec, firmware 9b2677b.
+[Reproduction and controls](README.md#experiment-6b--right-central-left-peripheral)
+and [evidence, recovery record and limitations](results/6b/README.md).
+
+- Existing Mac pairing reconnected with all four BLE HID interfaces at one
+  location. Mac 15 ms, latency 22, timeout 2 s, MTU 247. Split 7.5 ms,
+  latency 30, timeout 4 s, MTU 23. The USB introduction did not open Mac
+  pairing. Both warm restarts recovered both bonds. No broad settings reset.
+- Keep the 5A5 touch settings and 6A9 host preferences. Matched host-only,
+  idle split and busy split runs showed similar callback grouping near
+  66/s. Gaps over 25 ms totaled 29, 27 and 29 respectively. No local
+  touch drops or sequence gaps. These are short manual trials, not direct
+  measures of RF events or absolute latency. Only the left was seated then.
+- Both halves were seated for the later tests. Cross-half Shift+J, Lower+Y
+  and Raise+Q worked. A J S K down/up on both USB and BLE. One Mac pairing
+  delivered 20 balanced A/J pairs during two-finger scrolling. 13.092 ms
+  worst local sample age on this separate trial. Consumer reports passed
+  offline only. The stock keymap has no media keys. Avoid Lower+Ctrl (BT_CLR).
+  The focused key map is available with `python keys_trial.py --view`.
+- Staggered scrolling, pinch and spread, three partial Space reveals and a
+  completed B to A switch were observed. Held contact stayed silent after
+  a deliberate host disconnect until lift. During a left reboot the right
+  released A at split timeout and retained its Mac session. The supervision
+  timeout can leave a held key active for seconds. No active touch during
+  that disconnect. The linked test separately checks split isolation,
+  rejection of malformed and unencrypted packets and 21 queued releases.
+- **Open hardware issues.** The user reports an unreliable right battery
+  connection on a mechanically fixed pin. No battery tests. Keep USB power,
+  no pressure or clamping. After the initial trials and around the change
+  in physical setup, disarmed faults rose to 428 with two cancellations.
+  The split independently timed out once and took 8.775 s to restore
+  security after one failed connection. The host stayed up. No attribution
+  to hardware, RF or software yet. Fault count stayed flat across both-half
+  typing and scrolling. Capture per-error counts before diagnosing this.
+  Do not claim long-term reliability or complete key coverage.
+
+## Mandatory recovery for both halves and every future image
+
+Including temporary probes and reduced builds, retain a dedicated independent
+CDC thread for restart and direct UF2 entry without BLE, sensor, viewer,
+keymap, matrix or host input. ZMK initializes USB exactly once. Verify linked
+handlers (armed and disarmed where applicable), pinned USB identity, target
+bootloader metadata, application bounds and safe settings storage before
+installing. Test and record both paths on each authorized target. Use software
+routinely. The right switch is unreliable. These two confirmed nRF52840-nicenano
+controllers independently reported UF2 0.6.0 and S140 6.1.1. Both passed ACK,
+250 ms, GPREGRET[0] 0x00/0x57 and SYS_REBOOT_WARM in linked emulation and
+returned after both physical software recovery tests. No independent readback.
+
+Keep MBR, S140, bootloader, original settings and bonds. The right reuses
+E5 NVS at 0x80000–0x83fff. Left uses the same addresses on its own flash,
+separate from previous Pad, Combo and Rust stores. Private pins and the
+checked Combo rollback copy stay in .work. The older private left export
+passed its saved checksum but is not a tested restore. Original right 5A5
+and both 6A builds passed offline checks again. Do not assume a one-bond
+rollback image will load the host key after split enrollment. No rollback
+performed. The user explicitly authorized this left for 6B in this chat.
+Carry recovery forward, never assume new hardware authority, never use
+the spare or install a stock comparison. No next experiment started.
+
+---
+
 # Experiment 6A · right host BLE · 1 January 2027
 
 **Keep 5A5 settings. Original 5A5 restored on the right, disarmed.**

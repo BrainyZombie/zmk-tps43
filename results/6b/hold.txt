@@ -1,0 +1,17 @@
+ready armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=3622 age=39 mode=2 contacts=0 down=43 lift=43 cancel=0 faults=0 sent=2636 dropped=0 resets=5 pressure=0 err=0 up=107749
+synced armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=3623 age=6 mode=2 contacts=0 down=43 lift=43 cancel=0 faults=0 sent=2637 dropped=0 resets=6 pressure=0 err=0 up=107766
+held armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=3698 age=7 mode=0 contacts=1 down=44 lift=43 cancel=0 faults=0 sent=2644 dropped=0 resets=6 pressure=0 err=0 up=111274
+disconnected armed=0 sync=0 paired=1 pairing=0 sec=0 mtu=0 interval=12 sub=0 ble=1 valid=3700 age=8 mode=0 contacts=1 down=44 lift=43 cancel=0 faults=0 sent=2645 dropped=0 resets=8 pressure=0 err=0 up=111292
+reconnected armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=24 sub=1 ble=1 valid=3809 age=3 mode=0 contacts=1 down=44 lift=43 cancel=0 faults=0 sent=2645 dropped=0 resets=13 pressure=0 err=0 up=112172
+gated armed=1 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=4785 age=5 mode=0 contacts=1 down=44 lift=43 cancel=0 faults=0 sent=2645 dropped=0 resets=14 pressure=0 err=0 up=120186
+released armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=4997 age=35 mode=2 contacts=0 down=44 lift=44 cancel=0 faults=0 sent=2646 dropped=0 resets=14 pressure=0 err=0 up=121970
+fresh armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=5022 age=2 mode=0 contacts=1 down=45 lift=44 cancel=0 faults=0 sent=2654 dropped=0 resets=14 pressure=0 err=0 up=122891
+ended armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=5194 age=36 mode=2 contacts=0 down=45 lift=45 cancel=0 faults=0 sent=2830 dropped=0 resets=14 pressure=0 err=0 up=124312
+DISARM
+37856.70374 A state key=1 active=1 full=0 visible=1 inside=1
+37877.70380 A pointer 31 384.00 -142.00
+37877.95499 A pointer 46 418.00 -192.00
+37878.20383 A pointer 60 436.00 -155.00
+37878.45381 A pointer 75 400.00 -120.00
+37878.70382 A pointer 89 398.00 -135.00
+37878.95411 A pointer 97 424.00 -129.00

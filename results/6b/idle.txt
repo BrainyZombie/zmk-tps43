@@ -1,0 +1,18 @@
+before {'split_sec': 2, 'local': 0, 'remote': 84, 'drops': 0, 'failed': 0, 'up': 553513}
+before {'armed': 0, 'sync': 0, 'paired': 1, 'pairing': 0, 'sec': 2, 'mtu': 247, 'interval': 12, 'sub': 1, 'ble': 1, 'valid': 8750, 'age': 96, 'mode': 3, 'contacts': 0, 'down': 7, 'lift': 7, 'cancel': 0, 'faults': 0, 'sent': 5112, 'dropped': 0, 'resets': 8, 'pressure': 0, 'err': 0, 'up': 553625}
+before replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=1 frames=4962 max_us=1740 over5=0 over10=0 over15=0 latency=22 timeout=200 budget=15000
+window 1 1 idle {'local': 0, 'remote': 0, 'drops': 0, 'failed': 0}
+window 1 2 idle {'local': 0, 'remote': 0, 'drops': 0, 'failed': 0}
+window 2 1 idle {'local': 0, 'remote': 0, 'drops': 0, 'failed': 0}
+window 2 2 idle {'local': 0, 'remote': 0, 'drops': 0, 'failed': 0}
+after armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=13246 age=16 mode=2 contacts=0 down=13 lift=13 cancel=0 faults=0 sent=9540 dropped=0 resets=11 pressure=0 err=0 up=605741
+after replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=1 frames=4308 max_us=1709 over5=0 over10=0 over15=0 latency=22 timeout=200 budget=15000
+after {'split_sec': 2, 'local': 0, 'remote': 84, 'drops': 0, 'failed': 0, 'up': 605759}
+round=1 fingers=1 n=976 seq_gaps=0 host_hz=122.17 device_hz=122.07 groups_hz=66.04 median_ms=14.454 p95_ms=15.406 p99_ms=15.744 max_ms=30.729 gt25ms=5 gt40ms=0
+round=1 fingers=2 n=758 seq_gaps=0 host_hz=94.87 device_hz=94.79 groups_hz=65.54 median_ms=14.534 p95_ms=15.532 p99_ms=30.349 max_ms=30.508 gt25ms=9 gt40ms=0
+round=2 fingers=1 n=979 seq_gaps=0 host_hz=122.33 device_hz=122.34 groups_hz=65.79 median_ms=14.444 p95_ms=15.429 p99_ms=15.793 max_ms=30.219 gt25ms=7 gt40ms=0
+round=2 fingers=2 n=793 seq_gaps=0 host_hz=99.06 device_hz=99.05 groups_hz=65.91 median_ms=14.497 p95_ms=15.533 p99_ms=15.780 max_ms=30.510 gt25ms=6 gt40ms=0
+round=1 fingers=1 pointer_samples=32 moving_scroll=0 key_down=0 key_up=0 downs_between_scroll_events=0
+round=1 fingers=2 pointer_samples=0 moving_scroll=476 key_down=0 key_up=0 downs_between_scroll_events=0
+round=2 fingers=1 pointer_samples=32 moving_scroll=0 key_down=0 key_up=0 downs_between_scroll_events=0
+round=2 fingers=2 pointer_samples=0 moving_scroll=476 key_down=0 key_up=0 downs_between_scroll_events=0

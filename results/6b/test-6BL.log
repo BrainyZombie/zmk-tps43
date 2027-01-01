@@ -1,0 +1,5 @@
+6BL application 0x26000..0x543ff, NVS 0x80000..0x83fff, USB classes [2, 10]
+5007b122da91c30e641edd5bb9928a3a49f03bf0d24ab4d0578b60166e64f82b
+TPS43/6BL linked transform passed 21 keys and three unused locations
+Linked ARM simulated armed=None bootloader -> UF2 + CRC, 250 ms, GPREGRET[0]=0x57, sys_reboot(WARM)
+Linked ARM simulated armed=None restart -> RESTART + CRC, 250 ms, GPREGRET[0]=0x00, sys_reboot(WARM)

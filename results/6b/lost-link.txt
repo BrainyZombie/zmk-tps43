@@ -1,0 +1,11 @@
+pre-reset {'split_sec': 2, 'local': 0, 'remote': 599, 'drops': 0, 'failed': 0, 'up': 728975}
+Before TPS43/6BL split_sec=2 local=599 remote=0 drops=0 failed=0 up=616265
+RESTART acknowledged
+New session, same hardware pin and location TPS43/6BL split_sec=0 local=1 remote=0 drops=0 failed=0 up=2915
+release observed {'split_sec': 0, 'local': 0, 'remote': 600, 'drops': 0, 'failed': 0, 'up': 735368}
+after {'split_sec': 2, 'local': 0, 'remote': 600, 'drops': 0, 'failed': 0, 'up': 741390} split history [{'seq': 1, 'session': 0, 'up': 279433, 'kind': 3, 'interval': 6, 'latency': 30, 'timeout': 400, 'mtu': 23, 'reason': 0}, {'seq': 2, 'session': 1, 'up': 279434, 'kind': 1, 'interval': 6, 'latency': 30, 'timeout': 400, 'mtu': 23, 'reason': 0}, {'seq': 3, 'session': 1, 'up': 280000, 'kind': 5, 'interval': 6, 'latency': 30, 'timeout': 400, 'mtu': 23, 'reason': 0}, {'seq': 4, 'session': 1, 'up': 735278, 'kind': 4, 'interval': 0, 'latency': 0, 'timeout': 0, 'mtu': 0, 'reason': 8}, {'seq': 5, 'session': 1, 'up': 735536, 'kind': 3, 'interval': 6, 'latency': 30, 'timeout': 400, 'mtu': 23, 'reason': 0}, {'seq': 6, 'session': 2, 'up': 735537, 'kind': 1, 'interval': 6, 'latency': 30, 'timeout': 400, 'mtu': 23, 'reason': 0}, {'seq': 7, 'session': 2, 'up': 735882, 'kind': 5, 'interval': 6, 'latency': 30, 'timeout': 400, 'mtu': 23, 'reason': 0}]
+Fresh S release, unchanged host history and touch reset count.
+37731.63167 A key-down A shift=0
+37738.00695 A key-up A shift=0
+37747.44231 A key-down S shift=0
+37747.57982 A key-up S shift=0

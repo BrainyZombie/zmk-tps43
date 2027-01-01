@@ -10,12 +10,102 @@ static void record(NSString *msg) {
 @interface Probe : NSView
 @property NSString *label;
 @property NSString *guide;
+@property NSUInteger downs, ups;
+@property NSMutableSet<NSString *> *held;
+@property NSString *lastKey;
 @property CGFloat offset, zoom, angle, dx, dy;
 @property NSUInteger scrolls, magnifications, clicks, moves;
 @end
 @implementation Probe
 - (BOOL)acceptsFirstResponder {
     return YES;
+}
+// Only the focused test view, only named test positions. Never log text or repeats.
+- (void)testKey:(NSEvent *)e down:(BOOL)down {
+    if (![self.guide containsString:@"[keys]"] || e.isARepeat)
+        return;
+    NSString *position = @{
+        @0 : @"A",
+        @1 : @"S",
+        @2 : @"D",
+        @3 : @"F",
+        @5 : @"G",
+        @12 : @"Q",
+        @13 : @"W",
+        @14 : @"E",
+        @15 : @"R",
+        @17 : @"T",
+        @6 : @"Z",
+        @7 : @"X",
+        @8 : @"C",
+        @9 : @"V",
+        @11 : @"B",
+        @18 : @"1",
+        @19 : @"2",
+        @20 : @"3",
+        @21 : @"4",
+        @23 : @"5",
+        @48 : @"Tab",
+        @49 : @"Space",
+        @16 : @"Y", @32 : @"U", @34 : @"I", @31 : @"O", @35 : @"P", @51 : @"⌫",
+        @4 : @"H", @38 : @"J", @40 : @"K", @37 : @"L", @41 : @";", @39 : @"'",
+        @45 : @"N", @46 : @"M", @43 : @",", @47 : @".", @44 : @"/", @53 : @"Esc",
+        @36 : @"Enter", @22 : @"6", @26 : @"7", @28 : @"8", @25 : @"9", @29 : @"0"
+    }[@(e.keyCode)];
+    if (!position)
+        return;
+    NSString *numberCap =
+        @{@18 : @"Q", @19 : @"W", @20 : @"E", @21 : @"R", @23 : @"T", @22 : @"Y", @26 : @"U", @28 : @"I", @25 : @"O", @29 : @"P"}[@(e.keyCode)];
+    NSString *cap = numberCap ?: position;
+    NSString *layer = (e.modifierFlags & NSEventModifierFlagShift) ? @"Raise" : @"Lower";
+    if (down) {
+        self.downs++;
+        [self.held addObject:cap];
+        if (numberCap != nil)
+            [self.held addObject:layer];
+        self.lastKey = numberCap != nil
+                           ? [NSString stringWithFormat:@"%@%@  ·  %@ + %@", [layer isEqualToString:@"Raise"] ? @"Shift + " : @"", position, layer, cap]
+                           : (e.modifierFlags & NSEventModifierFlagShift
+                                  ? [@"Shift + " stringByAppendingString:position]
+                                  : position);
+    } else {
+        self.ups++;
+        [self.held removeObject:cap];
+        if (numberCap != nil) {
+            [self.held removeObject:@"Lower"];
+            [self.held removeObject:@"Raise"];
+        }
+    }
+    if (![self.guide hasPrefix:@"[keys] Key map"])
+        record([NSString stringWithFormat:@"%@ key-%@ %@ shift=%d", self.label,
+                                          down ? @"down" : @"up", position,
+                                          !!(e.modifierFlags & NSEventModifierFlagShift)]);
+    self.needsDisplay = YES;
+}
+- (void)keyDown:(NSEvent *)e {
+    [self testKey:e down:YES];
+}
+- (void)keyUp:(NSEvent *)e {
+    [self testKey:e down:NO];
+}
+- (void)flagsChanged:(NSEvent *)e {
+    if (![self.guide containsString:@"[keys]"])
+        return;
+    NSString *mod = @{@56 : @"Shift", @59 : @"Ctrl", @55 : @"⌘", @61 : @"Alt"}[@(e.keyCode)];
+    if (!mod)
+        return;
+    NSUInteger mask = e.keyCode == 56   ? NSEventModifierFlagShift
+                      : e.keyCode == 59 ? NSEventModifierFlagControl
+                      : e.keyCode == 61 ? NSEventModifierFlagOption : NSEventModifierFlagCommand;
+    if (e.modifierFlags & mask) {
+        [self.held addObject:mod];
+        self.lastKey = mod;
+    } else
+        [self.held removeObject:mod];
+    self.needsDisplay = YES;
+    if (e.keyCode == 56 && ![self.guide hasPrefix:@"[keys] Key map"])
+        record([NSString stringWithFormat:@"%@ shift %d", self.label,
+            !!(e.modifierFlags & NSEventModifierFlagShift)]);
 }
 - (void)mouseMoved:(NSEvent *)e {
     self.dx += e.deltaX;
@@ -56,6 +146,63 @@ static void record(NSString *msg) {
 - (void)swipeWithEvent:(NSEvent *)e {
     record([NSString stringWithFormat:@"%@ app-swipe %.3f %.3f", self.label, e.deltaX, e.deltaY]);
 }
+- (void)drawKeys:(NSRect)b {
+    NSArray *caps = @[
+        @"Tab",@"Q",@"W",@"E",@"R",@"T", @"Y",@"U",@"I",@"O",@"P",@"⌫",
+        @"Ctrl",@"A",@"S",@"D",@"F",@"G", @"H",@"J",@"K",@"L",@";",@"'",
+        @"Shift",@"Z",@"X",@"C",@"V",@"B", @"N",@"M",@",",@".",@"/",@"Esc",
+        @"⌘",@"Lower",@"Space",@"Enter",@"Raise",@"Alt"
+    ];
+    CGFloat step = MIN(90, MIN(NSWidth(b) / 13.5, (NSHeight(b) - 225) / 4.8));
+    CGFloat x = NSMidX(b) - step * 6.35, y = NSMidY(b) + step;
+    NSString *name = self.lastKey ?: @"—";
+    NSArray *head = @[
+        [NSString stringWithFormat:@"Last key   %@", name],
+        [NSString stringWithFormat:@"%lu down    %lu up      ·      %lu scroll    %lu zoom",
+                                   self.downs, self.ups, self.scrolls, self.magnifications]
+    ];
+    for (int i = 0; i < 2; i++) {
+        NSDictionary *attrs = @{
+            NSFontAttributeName : [NSFont systemFontOfSize:i ? 17 : 32 weight:NSFontWeightSemibold],
+            NSForegroundColorAttributeName : i ? NSColor.whiteColor : NSColor.systemMintColor
+        };
+        [head[i] drawAtPoint:NSMakePoint(NSMidX(b) - [head[i] sizeWithAttributes:attrs].width / 2,
+                                         y + step + 42 - i * 28)
+              withAttributes:attrs];
+    }
+    for (NSUInteger i = 0; i < caps.count; i++) {
+        NSString *cap = caps[i];
+        BOOL held = [self.held containsObject:cap];
+        BOOL last = [name hasSuffix:cap];
+        NSUInteger column = i % 12 + (i >= 36 ? 3 : 0);
+        NSRect rect = NSMakeRect(x + step * (column + (column >= 6 ? .7 : 0)), y - step * (i / 12),
+                                 step - 6, step - 6);
+        NSBezierPath *tile = [NSBezierPath bezierPathWithRoundedRect:rect xRadius:10 yRadius:10];
+        [(held ? NSColor.systemMintColor
+               : [NSColor colorWithSRGBRed:.14 green:.18 blue:.29 alpha:1]) setFill];
+        [tile fill];
+        [(last ? NSColor.systemMintColor : [NSColor colorWithWhite:1 alpha:.17]) setStroke];
+        tile.lineWidth = last ? 3 : 1;
+        [tile stroke];
+        NSDictionary *attrs = @{
+            NSFontAttributeName : [NSFont systemFontOfSize:step * (cap.length > 1 ? .21 : .32)
+                                                    weight:NSFontWeightSemibold],
+            NSForegroundColorAttributeName : held ? NSColor.blackColor : NSColor.whiteColor
+        };
+        NSSize sz = [cap sizeWithAttributes:attrs];
+        [cap drawAtPoint:NSMakePoint(NSMidX(rect) - sz.width / 2, NSMidY(rect) - sz.height / 2)
+            withAttributes:attrs];
+    }
+    NSString *note =
+        @"Layer keys are inferred from numbers. Lower + Y sends 6. Avoid Lower + Ctrl.";
+    NSDictionary *small = @{
+        NSFontAttributeName : [NSFont systemFontOfSize:15],
+        NSForegroundColorAttributeName : NSColor.whiteColor
+    };
+    [note drawAtPoint:NSMakePoint(NSMidX(b) - [note sizeWithAttributes:small].width / 2,
+                                  y - 3 * step - 32)
+        withAttributes:small];
+}
 - (void)drawRect:(NSRect)dirty {
     NSRect b = self.bounds;
     BOOL alt = [self.label isEqualToString:@"B"];
@@ -87,6 +234,10 @@ static void record(NSString *msg) {
                    withAttributes:attrs];
         }
     }
+    if ([self.guide containsString:@"[keys]"]) {
+        [self drawKeys:b];
+        return;
+    }
     NSBezierPath *needle = [NSBezierPath bezierPath];
     CGFloat theta = self.angle * M_PI / 180;
     [needle moveToPoint:NSMakePoint(NSMidX(b), NSMidY(b) + 154)];
@@ -95,7 +246,7 @@ static void record(NSString *msg) {
     needle.lineWidth = 4;
     [needle stroke];
     NSArray *rows = @[
-        [NSString stringWithFormat:@"TPS43  /    GESTURES    /    %@", self.label],
+        [NSString stringWithFormat:@"TPS43   /   %@     ·     %lu key downs     %lu ups", self.label, self.downs, self.ups],
         [NSString stringWithFormat:@"%.0f pt     %.1f%%", self.offset, 100 * self.zoom],
         [NSString stringWithFormat:@"%lu scroll events      %lu magnify events", self.scrolls,
                                    self.magnifications],
@@ -148,6 +299,7 @@ static void record(NSString *msg) {
         w.title = [@"TPS43 Probe " stringByAppendingString:label];
         w.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
         Probe *view = [[Probe alloc] initWithFrame:frame];
+        view.held = [NSMutableSet set];
         view.label = label;
         view.zoom = 1.0;
         w.contentView = view;
@@ -179,10 +331,11 @@ static void record(NSString *msg) {
                                        BOOL fs = (w.styleMask & NSWindowStyleMaskFullScreen) != 0;
                                        BOOL visible =
                                            (w.occlusionState & NSWindowOcclusionStateVisible) != 0;
+                                       BOOL allowShift = [((Probe *)w.contentView).guide hasPrefix:@"[keys]   "];
                                        if (NSApp.active && w.keyWindow && w.onActiveSpace &&
                                            visible && inside && w.firstResponder == w.contentView &&
                                            !w.attachedSheet &&
-                                           !(NSEvent.modifierFlags & (NSEventModifierFlagShift |
+                                           !(NSEvent.modifierFlags & ((allowShift ? 0 : NSEventModifierFlagShift) |
                                                                       NSEventModifierFlagControl |
                                                                       NSEventModifierFlagCommand |
                                                                       NSEventModifierFlagOption))) {
@@ -207,6 +360,7 @@ static void record(NSString *msg) {
                                                               encoding:NSUTF8StringEncoding
                                                                  error:nil];
                                            if (guide && ![guide isEqualToString:p.guide]) {
+                                               if (![guide containsString:@"[keys]"]) [p.held removeAllObjects];
                                                p.guide = guide;
                                                p.needsDisplay = YES;
                                            }

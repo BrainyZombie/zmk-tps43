@@ -1,0 +1,26 @@
+sample 471835 sec=2 sub=1 ble=1 interval=12 mtu=247 latency=22 timeout=200 budget=15000
+sample 472910 sec=2 sub=1 ble=1 interval=12 mtu=247 latency=22 timeout=200 budget=15000
+event seq=1 session=1 up=1334 kind=3 interval=24 latency=0 timeout=72 mtu=23 reason=0 peer_rx=23
+event seq=2 session=1 up=1338 kind=1 interval=24 latency=0 timeout=72 mtu=23 reason=0
+event seq=3 session=1 up=2218 kind=3 interval=24 latency=0 timeout=72 mtu=247 reason=0 peer_rx=527
+event seq=4 session=1 up=3566 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+event seq=5 session=1 up=6358 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+event seq=6 session=1 up=111305 kind=4 interval=0 latency=0 timeout=0 mtu=0 reason=22
+event seq=7 session=2 up=111411 kind=3 interval=24 latency=0 timeout=72 mtu=23 reason=0 peer_rx=23
+event seq=8 session=2 up=111415 kind=1 interval=24 latency=0 timeout=72 mtu=23 reason=0
+event seq=9 session=2 up=111994 kind=3 interval=24 latency=0 timeout=72 mtu=247 reason=0 peer_rx=527
+event seq=10 session=2 up=112562 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+event seq=11 session=2 up=116434 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+keys split_sec=2 local=128 remote=20 drops=0 failed=0 up=473039
+split seq=1 session=1 up=3570 kind=3 interval=6 latency=30 timeout=400 mtu=23 reason=0 peer_rx=23
+split seq=2 session=1 up=3572 kind=1 interval=6 latency=30 timeout=400 mtu=23 reason=0
+split seq=3 session=1 up=3924 kind=5 interval=6 latency=30 timeout=400 mtu=23 reason=0
+split seq=4 session=1 up=286548 kind=4 interval=0 latency=0 timeout=0 mtu=0 reason=8
+split seq=5 session=2 up=290276 kind=3 interval=6 latency=30 timeout=400 mtu=23 reason=0 peer_rx=23
+split seq=6 session=2 up=290278 kind=1 interval=6 latency=30 timeout=400 mtu=23 reason=0
+split seq=7 session=2 up=290316 kind=4 interval=0 latency=0 timeout=0 mtu=0 reason=62
+split seq=8 session=3 up=294347 kind=3 interval=6 latency=30 timeout=400 mtu=23 reason=0 peer_rx=23
+split seq=9 session=3 up=294349 kind=1 interval=6 latency=30 timeout=400 mtu=23 reason=0
+split seq=10 session=3 up=295323 kind=5 interval=6 latency=30 timeout=400 mtu=23 reason=0
+final armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=13708 age=102 mode=3 contacts=0 down=53 lift=51 cancel=2 faults=428 sent=2854 dropped=0 resets=20 pressure=0 err=0 up=473151
+split_sec=2 local=24 remote=0 drops=0 failed=0 up=494605

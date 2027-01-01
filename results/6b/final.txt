@@ -1,0 +1,19 @@
+sample 126296 sec=2 sub=1 ble=1 interval=12 mtu=247 latency=22 timeout=200 budget=15000
+sample 127371 sec=2 sub=1 ble=1 interval=12 mtu=247 latency=22 timeout=200 budget=15000
+event seq=1 session=1 up=1334 kind=3 interval=24 latency=0 timeout=72 mtu=23 reason=0 peer_rx=23
+event seq=2 session=1 up=1338 kind=1 interval=24 latency=0 timeout=72 mtu=23 reason=0
+event seq=3 session=1 up=2218 kind=3 interval=24 latency=0 timeout=72 mtu=247 reason=0 peer_rx=527
+event seq=4 session=1 up=3566 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+event seq=5 session=1 up=6358 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+event seq=6 session=1 up=111305 kind=4 interval=0 latency=0 timeout=0 mtu=0 reason=22
+event seq=7 session=2 up=111411 kind=3 interval=24 latency=0 timeout=72 mtu=23 reason=0 peer_rx=23
+event seq=8 session=2 up=111415 kind=1 interval=24 latency=0 timeout=72 mtu=23 reason=0
+event seq=9 session=2 up=111994 kind=3 interval=24 latency=0 timeout=72 mtu=247 reason=0 peer_rx=527
+event seq=10 session=2 up=112562 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+event seq=11 session=2 up=116434 kind=2 interval=12 latency=22 timeout=200 mtu=247 reason=0
+keys split_sec=2 local=0 remote=0 drops=0 failed=0 up=127501
+split seq=1 session=1 up=3570 kind=3 interval=6 latency=30 timeout=400 mtu=23 reason=0 peer_rx=23
+split seq=2 session=1 up=3572 kind=1 interval=6 latency=30 timeout=400 mtu=23 reason=0
+split seq=3 session=1 up=3924 kind=5 interval=6 latency=30 timeout=400 mtu=23 reason=0
+final armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=5259 age=28 mode=2 contacts=0 down=45 lift=45 cancel=0 faults=0 sent=2854 dropped=0 resets=16 pressure=0 err=0 up=127552
+split_sec=2 local=4 remote=0 drops=0 failed=0 up=149016
