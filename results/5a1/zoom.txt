@@ -1,0 +1,10 @@
+ready armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=16947 age=89 mode=3 contacts=0 down=159 lift=159 cancel=0 faults=0 sent=9975 dropped=0 resets=30 pressure=0 err=0 up=489864
+synced armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=16948 age=39 mode=3 contacts=0 down=159 lift=159 cancel=0 faults=0 sent=9976 dropped=0 resets=31 pressure=0 err=0 up=489964
+1 Spread apart counts [2, 0] two polls 56 contact ms 1204 first matching zoom from sampled two ms 207 matching events 26 all magnify 46 net -0.2146 rotation events 0 scroll nonzero 0
+2 Pinch together counts [2, 0] two polls 27 contact ms 600 first matching zoom from sampled two ms 45 matching events 15 all magnify 15 net -1.2021 rotation events 5 scroll nonzero 0
+3 Spread apart counts [2, 0] two polls 60 contact ms 1337 first matching zoom from sampled two ms 348 matching events 14 all magnify 39 net 0.0925 rotation events 0 scroll nonzero 0
+4 Pinch together counts [2, 1, 0] two polls 6 contact ms 237 first matching zoom from sampled two ms None matching events 0 all magnify 0 net 0 rotation events 0 scroll nonzero 0
+5 Spread apart counts [2, 1, 0, 1, 2, 1, 0] two polls 120 contact ms 3148 first matching zoom from sampled two ms 61 matching events 28 all magnify 84 net -0.8014 rotation events 4 scroll nonzero 0
+6 Pinch together counts [2, 0] two polls 20 contact ms 449 first matching zoom from sampled two ms None matching events 0 all magnify 0 net 0 rotation events 0 scroll nonzero 0
+DISARM
+armed=0 sync=0 paired=1 pairing=0 sec=0 mtu=0 interval=12 sub=0 ble=1 valid=18333 age=1 mode=0 contacts=2 down=185 lift=183 cancel=0 faults=0 sent=11514 dropped=3 resets=33 pressure=0 err=0 up=515183

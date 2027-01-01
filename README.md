@@ -141,3 +141,10 @@ the encrypted subscription active, `python hold.py` deliberately arms,
 disconnects while touched, waits for reconnection, and re-arms to check
 held-contact suppression. Follow the instructions in the window. The test
 requests disarm on exit. Verify status after any interruption.
+
+With the same prerequisites, `python zoom.py` prompts six alternating
+spread and pinch trials. Only use it during a coordinated test. Lift
+both fingers and wait for the next prompt. Extra contacts or mixed
+direction events complicate scoring. The time difference between sampled
+CDC contacts and matching AppKit events includes the user's motion,
+host scheduling and polling. It is not transport latency.

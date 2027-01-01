@@ -121,3 +121,23 @@ idle stage across a controller reset. No wake latency can be inferred.
 USB supplied power throughout. Battery operation was skipped because power
 availability is unconfirmed. Test the matrix, split central, keyboard overlap,
 Windows, OS shortcut and USB touch separately in later phases.
+
+## Zoom and free practice
+
+[Zoom trial](results/5a1/zoom.txt) used six alternating prompts. The probe
+saw 11 magnification beginnings and 10 endings during this part of the
+session. Four windows had some matching direction events and two had no
+magnification. Extra contacts occurred between prompts, multiple windows
+had both signs, and disarm overlapped another contact. These are not six
+isolated attempts. Do not infer a hit rate or onset latency. Three drops
+were counted with zero reported sensor faults. The link reconnected after
+disarm interrupted contact. The current zoom.py adds checks for mixed
+contacts and waits for clear between prompts. Those additions have only
+been checked offline. The user reported it felt a little better, with
+no change to the firmware or settings.
+
+At the user's request the foreground probe was reopened for untimed free
+practice. At uptime 569837 ms, armed=1, sync=1, MTU 247, interval 12,
+security 2, 199 downs and lifts, 11515 submissions and three drops.
+**Touch remains active outside the probe.** Confirm live status before
+further work. Disarm before battery work or updates. No cable-free test yet.
