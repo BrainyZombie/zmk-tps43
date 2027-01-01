@@ -1,0 +1,161 @@
+{
+  "profile": [
+    390,
+    6,
+    8,
+    9,
+    13,
+    9,
+    15
+  ],
+  "mode": "ble",
+  "policy": "all",
+  "totals": {
+    "epochs": 1,
+    "sync": 1,
+    "missing_sync": 0,
+    "ble": 4826,
+    "ble_lost": 0,
+    "replaced": 0,
+    "overflow": 0,
+    "rejected": 0,
+    "palms": 0,
+    "bus": 0,
+    "retries": 1474,
+    "missedTotal": 4015,
+    "valid": 5505,
+    "short": 0,
+    "samples": 5505,
+    "ble_down": 34,
+    "ble_lift": 33,
+    "ble_partial": 26
+  },
+  "last_link": {
+    "interval_ms": 15.0,
+    "mtu": 247,
+    "depth": 1,
+    "epoch": 3
+  },
+  "active": {
+    "1": {
+      "intervals": 2558,
+      "valid_read_hz": 113.74,
+      "consecutive_ms": {
+        "n": 2558,
+        "median": 8.576,
+        "p95": 11.17,
+        "sd": 0.877,
+        "maximum": 12.269
+      },
+      "cycle_ms": {
+        "n": 2558,
+        "median": 8.0,
+        "p95": 11,
+        "sd": 0.878,
+        "maximum": 12
+      },
+      "missed": 2558
+    },
+    "2": {
+      "intervals": 873,
+      "valid_read_hz": 88.07,
+      "consecutive_ms": {
+        "n": 873,
+        "median": 11.505,
+        "p95": 11.994,
+        "sd": 0.555,
+        "maximum": 12.604
+      },
+      "cycle_ms": {
+        "n": 873,
+        "median": 11,
+        "p95": 12,
+        "sd": 0.545,
+        "maximum": 12
+      },
+      "missed": 873
+    },
+    "3": {
+      "intervals": 251,
+      "valid_read_hz": 81.74,
+      "consecutive_ms": {
+        "n": 251,
+        "median": 12.329,
+        "p95": 12.97,
+        "sd": 0.567,
+        "maximum": 13.58
+      },
+      "cycle_ms": {
+        "n": 251,
+        "median": 12,
+        "p95": 12,
+        "sd": 0.603,
+        "maximum": 13
+      },
+      "missed": 251
+    },
+    "4": {
+      "intervals": 173,
+      "valid_read_hz": 73.56,
+      "consecutive_ms": {
+        "n": 173,
+        "median": 13.611,
+        "p95": 14.282,
+        "sd": 0.429,
+        "maximum": 14.618
+      },
+      "cycle_ms": {
+        "n": 173,
+        "median": 13,
+        "p95": 14,
+        "sd": 0.469,
+        "maximum": 14
+      },
+      "missed": 173
+    }
+  },
+  "distributions": {
+    "depth": {
+      "n": 4826,
+      "median": 1.0,
+      "p95": 1,
+      "sd": 0.0,
+      "maximum": 1
+    },
+    "read_to_enqueue_ms": {
+      "n": 4826,
+      "median": 0.274,
+      "p95": 0.336,
+      "sd": 0.037,
+      "maximum": 0.641
+    },
+    "queue_ms": {
+      "n": 4826,
+      "median": 0.122,
+      "p95": 0.183,
+      "sd": 0.034,
+      "maximum": 0.458
+    },
+    "ble_interval_ms": {
+      "n": 4825,
+      "median": 13.596,
+      "p95": 16.398,
+      "sd": 7.954,
+      "maximum": 55.481
+    },
+    "submit_to_callback_ms": {
+      "n": 4825,
+      "median": 0.214,
+      "p95": 0.305,
+      "sd": 0.036,
+      "maximum": 0.489
+    },
+    "read_ms": {
+      "n": 4825,
+      "median": 8.637,
+      "p95": 12.665,
+      "sd": 1.705,
+      "maximum": 14.618
+    }
+  }
+}

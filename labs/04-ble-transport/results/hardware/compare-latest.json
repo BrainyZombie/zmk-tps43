@@ -1,0 +1,143 @@
+{
+  "profile": [
+    390,
+    6,
+    8,
+    9,
+    13,
+    9,
+    15
+  ],
+  "mode": "compare",
+  "policy": "latest",
+  "totals": {
+    "usb": 6198,
+    "usb_lost": 0,
+    "palms": 0,
+    "bus": 0,
+    "retries": 4515,
+    "missedTotal": 1679,
+    "valid": 6198,
+    "short": 0,
+    "samples": 6198,
+    "epochs": 1,
+    "sync": 1,
+    "missing_sync": 0,
+    "ble": 5430,
+    "ble_lost": 0,
+    "matched": 5430,
+    "replaced": 0,
+    "overflow": 0,
+    "rejected": 0,
+    "usb_down": 8,
+    "ble_down": 8,
+    "usb_lift": 8,
+    "usb_partial": 7,
+    "ble_lift": 8,
+    "ble_partial": 7
+  },
+  "last_link": {
+    "interval_ms": 15.0,
+    "mtu": 247,
+    "depth": 1,
+    "epoch": 27
+  },
+  "active": {
+    "1": {
+      "intervals": 1232,
+      "valid_read_hz": 117.41,
+      "consecutive_ms": {
+        "n": 1232,
+        "median": 8.514,
+        "p95": 9.064,
+        "sd": 0.363,
+        "maximum": 10.468
+      },
+      "cycle_ms": {
+        "n": 1232,
+        "median": 8.0,
+        "p95": 9,
+        "sd": 0.386,
+        "maximum": 10
+      },
+      "missed": 1232
+    },
+    "2": {
+      "intervals": 426,
+      "valid_read_hz": 92.05,
+      "consecutive_ms": {
+        "n": 426,
+        "median": 10.895,
+        "p95": 11.566,
+        "sd": 0.465,
+        "maximum": 12.177
+      },
+      "cycle_ms": {
+        "n": 426,
+        "median": 10.0,
+        "p95": 11,
+        "sd": 0.556,
+        "maximum": 12
+      },
+      "missed": 426
+    }
+  },
+  "distributions": {
+    "usb_interval_ms": {
+      "n": 6197,
+      "median": 8.148,
+      "p95": 10.951,
+      "sd": 1.499,
+      "maximum": 30.884
+    },
+    "read_ms": {
+      "n": 6197,
+      "median": 8.118,
+      "p95": 10.864,
+      "sd": 1.168,
+      "maximum": 13.916
+    },
+    "ble_minus_usb_ms": {
+      "n": 5430,
+      "median": 9.797,
+      "p95": 17.63,
+      "sd": 5.216,
+      "maximum": 46.427
+    },
+    "depth": {
+      "n": 5430,
+      "median": 1.0,
+      "p95": 1,
+      "sd": 0.0,
+      "maximum": 1
+    },
+    "read_to_enqueue_ms": {
+      "n": 5430,
+      "median": 0.245,
+      "p95": 0.336,
+      "sd": 0.036,
+      "maximum": 0.458
+    },
+    "queue_ms": {
+      "n": 5430,
+      "median": 0.274,
+      "p95": 0.427,
+      "sd": 0.071,
+      "maximum": 0.946
+    },
+    "ble_interval_ms": {
+      "n": 5429,
+      "median": 13.491,
+      "p95": 16.341,
+      "sd": 7.674,
+      "maximum": 45.845
+    },
+    "submit_to_callback_ms": {
+      "n": 5429,
+      "median": 0.305,
+      "p95": 0.458,
+      "sd": 0.057,
+      "maximum": 0.672
+    }
+  }
+}

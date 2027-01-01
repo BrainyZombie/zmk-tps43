@@ -1,0 +1,12 @@
+.local/
+.venv/
+build/
+__pycache__/
+private/
+.DS_Store
+
+*.partial
+*.jsonl
+results/hardware/*.log
+.ruff_cache/
+logs/

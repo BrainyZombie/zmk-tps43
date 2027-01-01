@@ -1,0 +1,122 @@
+{
+  "profile": [
+    390,
+    6,
+    10,
+    9,
+    13,
+    9,
+    15
+  ],
+  "mode": "compare",
+  "policy": "all",
+  "totals": {
+    "usb": 5253,
+    "usb_lost": 0,
+    "palms": 0,
+    "bus": 0,
+    "retries": 4453,
+    "missedTotal": 797,
+    "valid": 5253,
+    "short": 0,
+    "samples": 5253,
+    "epochs": 1,
+    "sync": 1,
+    "missing_sync": 0,
+    "ble": 3822,
+    "ble_lost": 0,
+    "matched": 3822,
+    "replaced": 0,
+    "overflow": 0,
+    "rejected": 0,
+    "usb_down": 1,
+    "ble_down": 1,
+    "usb_lift": 1,
+    "ble_lift": 1
+  },
+  "last_link": {
+    "interval_ms": 15.0,
+    "mtu": 247,
+    "depth": 1,
+    "epoch": 15
+  },
+  "active": {
+    "1": {
+      "intervals": 788,
+      "valid_read_hz": 117.21,
+      "consecutive_ms": {
+        "n": 788,
+        "median": 8.575,
+        "p95": 8.911,
+        "sd": 0.24,
+        "maximum": 9.095
+      },
+      "cycle_ms": {
+        "n": 788,
+        "median": 8.0,
+        "p95": 8,
+        "sd": 0.142,
+        "maximum": 9
+      },
+      "missed": 788
+    }
+  },
+  "distributions": {
+    "usb_interval_ms": {
+      "n": 5252,
+      "median": 8.126,
+      "p95": 8.868,
+      "sd": 1.22,
+      "maximum": 27.314
+    },
+    "read_ms": {
+      "n": 5252,
+      "median": 8.118,
+      "p95": 8.758,
+      "sd": 1.028,
+      "maximum": 14.496
+    },
+    "ble_minus_usb_ms": {
+      "n": 3822,
+      "median": 9.817,
+      "p95": 17.554,
+      "sd": 5.083,
+      "maximum": 46.992
+    },
+    "depth": {
+      "n": 3822,
+      "median": 1.0,
+      "p95": 1,
+      "sd": 0.0,
+      "maximum": 1
+    },
+    "read_to_enqueue_ms": {
+      "n": 3822,
+      "median": 0.245,
+      "p95": 0.336,
+      "sd": 0.036,
+      "maximum": 0.488
+    },
+    "queue_ms": {
+      "n": 3822,
+      "median": 0.245,
+      "p95": 0.427,
+      "sd": 0.074,
+      "maximum": 0.824
+    },
+    "ble_interval_ms": {
+      "n": 3821,
+      "median": 13.463,
+      "p95": 16.316,
+      "sd": 7.68,
+      "maximum": 46.277
+    },
+    "submit_to_callback_ms": {
+      "n": 3821,
+      "median": 0.305,
+      "p95": 0.458,
+      "sd": 0.057,
+      "maximum": 0.794
+    }
+  }
+}

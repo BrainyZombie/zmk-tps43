@@ -1,0 +1,42 @@
+{
+  "profile": [
+    390,
+    6,
+    8,
+    9,
+    13,
+    9,
+    15
+  ],
+  "mode": "usb",
+  "policy": "all",
+  "totals": {
+    "usb": 360,
+    "usb_lost": 0,
+    "palms": 0,
+    "bus": 0,
+    "retries": 360,
+    "missedTotal": 0,
+    "valid": 360,
+    "short": 0,
+    "samples": 360
+  },
+  "last_link": {},
+  "active": {},
+  "distributions": {
+    "usb_interval_ms": {
+      "n": 359,
+      "median": 8.089,
+      "p95": 8.211,
+      "sd": 1.096,
+      "maximum": 13.89
+    },
+    "read_ms": {
+      "n": 359,
+      "median": 8.087,
+      "p95": 8.118,
+      "sd": 1.094,
+      "maximum": 13.794
+    }
+  }
+}

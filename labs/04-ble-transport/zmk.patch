@@ -1,0 +1,16 @@
+diff --git a/app/CMakeLists.txt b/app/CMakeLists.txt
+index c41153c..c873f26 100644
+--- a/app/CMakeLists.txt
++++ b/app/CMakeLists.txt
+@@ -23,6 +23,11 @@ zephyr_syscall_header(${APPLICATION_SOURCE_DIR}/include/drivers/ext_power.h)
+ # Add your source file to the "app" target. This must come after
+ # find_package(Zephyr) which defines the target.
+ target_include_directories(app PRIVATE include)
++if(LAB)
++  target_sources(app PRIVATE src/event_manager.c)
++  add_subdirectory(${LAB} lab)
++  return()
++endif()
+ add_subdirectory(src/boot)
+ target_sources(app PRIVATE src/stdlib.c)
+ target_sources(app PRIVATE src/activity.c)

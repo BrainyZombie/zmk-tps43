@@ -1,0 +1,123 @@
+{
+  "profile": [
+    390,
+    6,
+    10,
+    9,
+    13,
+    9,
+    15
+  ],
+  "mode": "ble",
+  "policy": "all",
+  "totals": {
+    "epochs": 1,
+    "sync": 1,
+    "missing_sync": 0,
+    "ble": 4928,
+    "ble_lost": 0,
+    "replaced": 0,
+    "overflow": 0,
+    "rejected": 0,
+    "palms": 0,
+    "bus": 0,
+    "retries": 3843,
+    "missedTotal": 1498,
+    "valid": 5355,
+    "short": 0,
+    "samples": 5355,
+    "ble_down": 9,
+    "ble_lift": 9,
+    "ble_partial": 4
+  },
+  "last_link": {
+    "interval_ms": 15.0,
+    "mtu": 247,
+    "depth": 1,
+    "epoch": 9
+  },
+  "active": {
+    "1": {
+      "intervals": 1192,
+      "valid_read_hz": 115.89,
+      "consecutive_ms": {
+        "n": 1192,
+        "median": 8.453,
+        "p95": 11.383,
+        "sd": 0.847,
+        "maximum": 11.658
+      },
+      "cycle_ms": {
+        "n": 1192,
+        "median": 8.0,
+        "p95": 11,
+        "sd": 0.864,
+        "maximum": 11
+      },
+      "missed": 1192
+    },
+    "2": {
+      "intervals": 82,
+      "valid_read_hz": 82.56,
+      "consecutive_ms": {
+        "n": 82,
+        "median": 12.237,
+        "p95": 12.329,
+        "sd": 0.374,
+        "maximum": 12.512
+      },
+      "cycle_ms": {
+        "n": 82,
+        "median": 12.0,
+        "p95": 12,
+        "sd": 0.58,
+        "maximum": 12
+      },
+      "missed": 82
+    }
+  },
+  "distributions": {
+    "depth": {
+      "n": 4928,
+      "median": 1.0,
+      "p95": 1,
+      "sd": 0.0,
+      "maximum": 1
+    },
+    "read_to_enqueue_ms": {
+      "n": 4928,
+      "median": 0.245,
+      "p95": 0.336,
+      "sd": 0.037,
+      "maximum": 0.458
+    },
+    "queue_ms": {
+      "n": 4928,
+      "median": 0.092,
+      "p95": 0.183,
+      "sd": 0.043,
+      "maximum": 0.549
+    },
+    "ble_interval_ms": {
+      "n": 4927,
+      "median": 13.47,
+      "p95": 16.345,
+      "sd": 7.942,
+      "maximum": 58.702
+    },
+    "submit_to_callback_ms": {
+      "n": 4927,
+      "median": 0.214,
+      "p95": 0.305,
+      "sd": 0.036,
+      "maximum": 0.489
+    },
+    "read_ms": {
+      "n": 4927,
+      "median": 8.117,
+      "p95": 9.033,
+      "sd": 1.055,
+      "maximum": 14.068
+    }
+  }
+}

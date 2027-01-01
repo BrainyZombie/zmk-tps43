@@ -1,0 +1,125 @@
+"""Transport-independent sample parser. Times are MCU microseconds or Mac monotonic ns."""
+
+import struct
+import zlib
+
+ERRORS = [
+    None,
+    "read",
+    "close",
+    "reset",
+    "tuning",
+    "palm",
+    "excess",
+    "count",
+    "range",
+    "mode",
+    "alignment",
+]
+MAGIC = b"T4B1"
+SIZE = 152
+META = [
+    "valid",
+    "missedTotal",
+    "palms",
+    "bus",
+    "retries",
+    "short",
+    "epoch",
+    "serial",
+    "replaced",
+    "overflow",
+    "rejected",
+    "enqueue",
+    "submit",
+    "doneSeq",
+    "done",
+    "mtu",
+    "interval",
+]
+
+
+def require(test, msg):
+    if not test:
+        raise ValueError(msg)
+
+
+def checked(line):
+    require(line.endswith(b"\n"), "No complete CDC response")
+    data, crc = line.rstrip(b"\r\n").rsplit(b" ", 1)
+    require(crc == b"%08x" % zlib.crc32(data), "Bad serial CRC")
+    return data.decode("ascii").split()
+
+
+def decode(packet, source, ns, run):
+    require(
+        len(packet) == SIZE
+        and packet[:4] == MAGIC
+        and zlib.crc32(packet[:-4]) == int.from_bytes(packet[-4:], "little"),
+        "Bad frame",
+    )
+    session, seq, us, cycle, flags, error, depth = struct.unpack_from(
+        "<IIQ4B", packet, 4
+    )
+    require(session == run and seq and error < len(ERRORS), "Wrong session or flags")
+    fields = dict(zip(META, struct.unpack_from("<15IHH", packet, 84), strict=True))
+    points = []
+    for i in range(5):
+        ident, x, y, strength, area, phase = struct.unpack_from(
+            "<IHHHBB", packet, 24 + 12 * i
+        )
+        if ident:
+            require(
+                not error and strength and phase <= 3 and max(x, y) <= 1024,
+                "Invalid contact",
+            )
+            points.append([i, ident, phase, x, y, strength, area])
+    sync = bool(flags & 64)
+    if source == "ble":
+        require(
+            fields["mtu"] >= SIZE + 3 and fields["epoch"] and fields["serial"],
+            "Invalid link",
+        )
+        require(
+            sync == (fields["serial"] == 1) and (not sync or not (points or error)),
+            "Invalid sync",
+        )
+    return dict(
+        fields,
+        source=source,
+        ns=ns,
+        seq=seq,
+        us=us,
+        cycle=cycle,
+        mode=flags & 7,
+        retry=int(bool(flags & 8)),
+        missed=int(bool(flags & 16)),
+        gap=bool(flags & 32),
+        sync=sync,
+        error=ERRORS[error],
+        depth=depth,
+        points=points,
+    )
+
+
+def extract(buf):
+    """Retain a possible split magic. A bad CRC cannot desynchronize later frames."""
+    while len(buf) >= 4:
+        if buf.startswith(b"ERR "):
+            if b"\n" not in buf and len(buf) < 128:
+                break
+            line = bytes(buf.partition(b"\n")[0]) + b"\n"
+            if line.startswith(b"ERR halted "):
+                raise ValueError("Sensor halted. Check the pad and reconnect.")
+        if buf[:4] != MAGIC:
+            del buf[:1]
+            continue
+        if len(buf) < SIZE:
+            break
+        frame = bytes(buf[:SIZE])
+        if zlib.crc32(frame[:-4]) != int.from_bytes(frame[-4:], "little"):
+            del buf[:1]
+            yield None
+        else:
+            del buf[:SIZE]
+            yield frame
