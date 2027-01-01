@@ -96,8 +96,9 @@ learned from an unconfirmed board. Keep the USB host trusted.
 | `python recognition.py` | Verify the native Apple driver and HID interfaces at one BLE location. |
 
 For authorized installs run ./test.sh against the exact candidate, then use
-`python install.py --from-4b4` for the pinned 4B4 predecessor or
-`python install.py` from disarmed 5A1. The installer enters UF2 by CDC,
+`python install.py --from-5a1` from disarmed 5A1, `python install.py`
+from disarmed 5A2 or `python install.py --from-4b4` from the pinned 4B4
+predecessor. The installer enters UF2 by CDC,
 checks the sole bootloader and its associated disk on the same USB port,
 checks INFO_UF2.TXT, compares the verified bytes and copies only zmk.uf2.
 Use `--resume` only after an interrupted mount in the same USB session.
@@ -169,6 +170,12 @@ build/contacts 120 >/dev/null 2>build/compare-mt.log
 python probe/compare.py build/compare-mt.log build/events.log
 python probe/test_compare.py
 ```
+
+For a TPS43-only capture, append `--tps43` after the duration and before
+redirection. This excludes the built-in trackpad. The optional offline
+`python tests/shape_replay.py` checks the 5A2 mapping against the
+5A1 encoder using the sibling capture lab’s recorded contact samples.
+It does not access hardware.
 
 The probe must already be running and touch deliberately armed. Move one
 finger and add the other while keeping the first down. Move both vertically.

@@ -1,0 +1,5 @@
+TPS43
+pair_frame=117 duration_ms=1155 seq_gaps=0 blank=0 inactive=0 original_active=True new_states=3->4 spacing_mm=75.1 first/new_types=2/3 new_size_at_start=0.398 scroll=0 pointer_samples=4
+pair_frame=397 duration_ms=1334 seq_gaps=0 blank=0 inactive=0 original_active=True new_states=3->4 spacing_mm=76.3 first/new_types=2/3 new_size_at_start=0.398 scroll=0 pointer_samples=4
+pair_frame=700 duration_ms=553 seq_gaps=0 blank=0 inactive=0 original_active=True new_states=3->4 spacing_mm=72.8 first/new_types=2/3 new_size_at_start=0.398 scroll=0 pointer_samples=1
+pair_frame=785 duration_ms=1335 seq_gaps=0 blank=0 inactive=0 original_active=True new_states=3->4 spacing_mm=71.6 first/new_types=2/3 new_size_at_start=0.559 scroll=68 pointer_samples=0

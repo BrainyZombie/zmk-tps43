@@ -1,4 +1,72 @@
-# Experiment 5 · 5A1 installed on the right
+# Experiment 5 · 5A2 installed on the right
+
+**Current state on 1 January 2027** — 5A2, disarmed after testing, USB powered.
+The existing encrypted bond reconnected with MTU 247 and a 15 ms interval.
+[Native driver and keyboard](results/5a2/driver.txt) verified after reinstall.
+Earlier references to armed practice below apply to 5A1 only.
+
+Every experiment, including reduced probes, must retain both independent CDC
+recovery commands without BLE, sensor, keymap, viewer or input. ZMK enables USB
+once. Verify linked handlers and app bounds before installing. Test and record
+both on the confirmed right for every image. Use software routinely because the
+right switch is unreliable. Leave the left and spare untouched.
+
+## 5A2 changes and checks
+
+Local firmware commit d5eb67f. Same pinned toolchain, upstream Corne, sensor
+profile, spacing, IDs, contact phases, BLE services and end sequence as 5A1.
+The only report change is the four shape/pressure bytes per live finger.
+The CDC version identifies 5A2. Run ./build.sh and ./test.sh with the original
+setup. [Offline checks](results/5a2/offline.txt) cover the actual linked
+recovery commands, per-contact updates on HOLD, saturation and partial lifts.
+UF2 SHA-256 5da861c8ddfae4c214ce830b53b1ef47f2f401b746fe8247e352f18a01354c4d.
+Application 0x26000–0x58CFF, last page ends at 0x58FFF, experimental NVS
+0x80000–0x83FFF. Flash used 208008 bytes, RAM 87500 bytes.
+
+Both right hardware commands passed. [5A2 installation](results/5a2/installed.txt)
+followed software entry from disarmed 5A1. [Warm restart](results/5a2/warm.txt)
+returned a new USB session with the same pin, location, version and reset uptime.
+[Direct UF2](results/5a2/uf2.txt) returned the sole matching volume. Checked
+INFO_UF2.TXT in Finder Quick Look for nRF52840-nicenano, UF2 0.6.0 and S140
+6.1.1 both times. Finder reported −36 on both copies as the disk disappeared.
+The matched 5A2 replies and valid sensor scans confirmed both transfers.
+No independent flash readback or changes to any other board.
+
+The IQS572 area counts channels. Strength sums signal deltas and serves as
+a relative pressure proxy. See [Azoteq sections 5.2.4–5.2.5](https://www.azoteq.com/images/stories/pdf/iqs5xx-b000_trackpad_datasheet.pdf#page=21).
+[The encoder](src/apple/encoder.c) blends each channel with 600 strength units,
+based on the earlier wired medians of four channels and 2268 strength.
+The provisional caps are eight channels and 4800 strength. The blend
+estimates major/minor axes (80–124 and 72–104) and size (8–28). Pressure
+uses strength alone (25–49). These estimates do not measure absolute force
+or physical ellipse dimensions. No new state, filtering or artificial ramp.
+[Host replay](results/5a2/replay.txt) independently replayed 62 recorded
+contact tracks through both encoders, preserving every other report byte.
+
+## 5A2 physical results
+
+- [Mac contact shapes](results/5a2/shape.txt) varied in real time. The
+  three late fingers started at size 0.398 versus 0.918 fixed in 5A1.
+  The callback fields do not independently validate physical pressure.
+- [Board and probe](results/5a2/staggered.txt) showed one finger moving
+  for 0.97, 1.45 and 1.54 seconds before a second was added. All three
+  continued pointing and produced zero scroll events. [Mac callbacks](results/5a2/contacts.txt)
+  showed both fingers active, no empty frame and no sequence gap.
+  Frame 785 is the two-finger control. Both landed within one CDC sample
+  and the probe recorded 67 precise nonzero scroll events after the
+  initial 80 ms exclusion. A separate two-finger zoom produced 89
+  magnification events in the same analysis window. [Trial](results/5a2/trial.txt)
+  ended disarmed with zero faults, cancellations and drops.
+- [Tap check](results/5a2/taps.txt) recorded four brief contacts and four
+  click pairs, then three longer contacts with motion. Five taps were
+  requested. A fifth brief contact cannot be confirmed. No drop or fault.
+
+Real shape changes alone did not fix the one-to-two transition. A future
+controlled comparison should isolate the second contact onset from spacing
+and classification, preserving the original contact and both recovery paths.
+No battery, matrix, split or new Spaces test was performed on 5A2.
+
+# 5A1 hardware baseline and history
 
 ## Hardware · 1 January 2027
 
@@ -139,7 +207,7 @@ no change to the firmware or settings.
 At the user's request the foreground probe was reopened for untimed free
 practice. At uptime 569837 ms, armed=1, sync=1, MTU 247, interval 12,
 security 2, 199 downs and lifts, 11515 submissions and three drops.
-**Touch remains active outside the probe.** Confirm live status before
+**Armed touch is active outside the probe.** Confirm live status before
 further work. Disarm before battery work or updates. No cable-free test yet.
 
 ## Adding a finger during pointer motion · 5A1
@@ -185,7 +253,7 @@ probe's own events. The comparison excludes sync loss, samples with gaps
 over 100 ms and view changes, and ignores the first 80 ms of scrolling
 and first 250 ms of pointer samples to reduce boundary effects. The probe
 samples pointer totals every 250 ms. Local logs remain ignored. No image
-or setting changed during this investigation. Free practice remains armed.
+or setting changed during this investigation. Free practice was armed during that trial.
 
 ## Built-in trackpad comparison · 5A1
 

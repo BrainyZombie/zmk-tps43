@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <string.h>
 
 typedef struct {
     int frame;
@@ -56,7 +57,10 @@ static int frame(void *dev, const touch *t, int n, double stamp, int number) {
 }
 
 int main(int argc, char **argv) {
-    int duration = argc == 2 ? atoi(argv[1]) : 0;
+    bool external_only = argc == 3 && !strcmp(argv[2], "--tps43");
+    if (argc > 2 && !external_only)
+        return 1;
+    int duration = argc >= 2 ? atoi(argv[1]) : 0;
     if (duration < 0 || duration > 180)
         return 1;
     CFArrayRef list = MTDeviceCreateList();
@@ -70,6 +74,8 @@ int main(int argc, char **argv) {
         MTDeviceGetFamilyID(d, &f);
         MTDeviceGetSensorSurfaceDimensions(d, &w, &h);
         int which = MTDeviceIsBuiltIn(d) ? 0 : 1;
+        if (!which && external_only)
+            continue;
         if (which && !(f == 129 && w == 15000 && h == 9000))
             continue;
         struct pad *p = &pads[which];
@@ -80,11 +86,11 @@ int main(int argc, char **argv) {
         p->h = h / 100.;
         fprintf(stderr, "# %s %.2f x %.2f\n", p->name, p->w, p->h);
     }
-    if (!pads[0].dev || !pads[1].dev)
+    if ((!external_only && !pads[0].dev) || !pads[1].dev)
         return 4;
     if (!duration)
         return 0;
-    for (int i = 0; i < 2; i++) {
+    for (int i = external_only ? 1 : 0; i < 2; i++) {
         MTRegisterContactFrameCallback(pads[i].dev, frame);
         MTDeviceStart(pads[i].dev, 0);
     }
