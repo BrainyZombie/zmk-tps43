@@ -94,3 +94,62 @@ int configure_sensor(struct probe *p, enum operation op) {
     int end = close_window();
     return rc ? rc : end;
 }
+
+static int settings(struct probe *p, uint8_t out[PARAMS]) {
+    uint8_t filter;
+    int rc = inspect(p, false);
+    if (rc)
+        return rc;
+    if ((rc = closed_read(p, 0x0632, &filter, 1)) || (rc = closed_read(p, 0x0596, &out[3], 2)))
+        return rc;
+    if (p->rates[0] || (p->rates[20] & 0xc0) != 0x40 || p->xy[1] != 4)
+        return -EINVAL;
+    out[0] = p->rates[1];
+    out[1] = p->xy[2];
+    out[2] = filter;
+    out[5] = p->xy[3];
+    return 0;
+}
+
+static int write_checked(struct probe *p, uint16_t reg, uint8_t before, uint8_t after) {
+    if (before == after)
+        return 0;
+    uint8_t value;
+    int rc = fetch(p, reg, &value, 1);
+    if (rc)
+        return rc;
+    rc = value == before ? bus_write(reg, after) : -EIO;
+    int end = close_window();
+    if (rc || end)
+        return rc ? rc : end;
+    rc = closed_read(p, reg, &value, 1);
+    return rc ? rc : value == after ? 0 : -EIO;
+}
+
+int tuning(uint8_t out[PARAMS], const uint8_t *requested) {
+    struct probe p;
+    int rc = settings(&p, out);
+    if (rc || !requested)
+        return rc;
+    const uint8_t *v = requested;
+    if (v[0] < 5 || v[0] > 20 || v[1] > 12 || (v[2] & 0xf8) != (out[2] & 0xf8) || v[3] < 2 ||
+        v[3] > 100 || v[4] < 1 || v[4] > v[3] || v[5] < 8 || v[5] > 64)
+        return -EINVAL;
+    const uint16_t reg[] = {0x057b, 0x066b, 0x0632, 0x0596, 0x0597, 0x066c};
+    // Maintain hysteresis while moving the pair in either direction.
+    unsigned order[] = {0, 1, 2, 3, 4, 5};
+    if (v[3] < out[4]) {
+        order[3] = 4;
+        order[4] = 3;
+    }
+    for (unsigned i = 0; i < PARAMS; i++) {
+        unsigned j = order[i];
+        rc = write_checked(&p, reg[j], out[j], v[j]);
+        if (rc)
+            break;
+    }
+    int readback = settings(&p, out);
+    if (rc || readback)
+        return rc ? rc : readback;
+    return memcmp(out, v, PARAMS) ? -EIO : 0;
+}

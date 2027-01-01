@@ -1,0 +1,7 @@
+Contacts | Prior intervals | Prior reads/s | Fast intervals | Fast reads/s | Fast p95 ms | Median sensor ms
+1 | 1958 | 76.4 | 3211 | 117.0 | 11.108 | 8
+2 | 1082 | 62.7 | 1708 | 92.0 | 12.055 | 10.0
+3 | 345 | 55.6 | 568 | 82.0 | 13.061 | 12.0
+4 | 75 | 54.2 | 516 | 76.1 | 13.794 | 13.0
+Fast run totals {'samples': 10240, 'gaps': 0, 'invalid': 0, 'retries': 4078, 'touch': 6079, 'touch_retries': 0}
+Different movement trials. Fast data are counters only, with no saved coordinates.

@@ -12,3 +12,6 @@ PYTHONPATH=. python tests/hardware.py
 python evidence.py >build/measurements.txt
 python replay.py
 PYTHONPATH=. python tests/viewer.py
+PYTHONPATH=. python tests/fast.py
+python compare.py >build/fast-comparison.txt
+PYTHONPATH=. python tests/check_axes.py

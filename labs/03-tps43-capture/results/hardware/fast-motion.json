@@ -1,0 +1,62 @@
+{
+  "profile": [
+    390,
+    6,
+    5,
+    9,
+    16,
+    12,
+    25
+  ],
+  "totals": {
+    "samples": 10240,
+    "gaps": 0,
+    "invalid": 0,
+    "retries": 4078,
+    "touch": 6079,
+    "touch_retries": 0
+  },
+  "active": {
+    "1": {
+      "n": 3211,
+      "read_hz": 117.0,
+      "median_us": 8271,
+      "p95_us": 11108,
+      "cycle_ms": 8,
+      "cycle_mean_hz": 123.3,
+      "missed": 3211,
+      "moving": 2836
+    },
+    "2": {
+      "n": 1708,
+      "read_hz": 92.0,
+      "median_us": 10834.0,
+      "p95_us": 12055,
+      "cycle_ms": 10.0,
+      "cycle_mean_hz": 96.7,
+      "missed": 1708,
+      "moving": 1489
+    },
+    "3": {
+      "n": 568,
+      "read_hz": 82.0,
+      "median_us": 12299.0,
+      "p95_us": 13061,
+      "cycle_ms": 12.0,
+      "cycle_mean_hz": 85.6,
+      "missed": 568,
+      "moving": 509
+    },
+    "4": {
+      "n": 516,
+      "read_hz": 76.1,
+      "median_us": 13153.0,
+      "p95_us": 13794,
+      "cycle_ms": 13.0,
+      "cycle_mean_hz": 79.2,
+      "missed": 516,
+      "moving": 512
+    }
+  },
+  "min_pair_estimate_mm": 10.14
+}

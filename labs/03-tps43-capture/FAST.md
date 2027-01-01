@@ -1,0 +1,38 @@
+# TPS43 fast polling trial
+
+> **Archived experiment.** This record describes the original bench setup. See the [experiment index](../../docs/experiments.md) for omitted files and recovery requirements. Use the [current firmware](../../README.md) for the keyboard.
+
+**Keep the current adapter for the responsiveness goal.** The same right controller and trackpad delivered over 100 valid one-finger reads/s with polling on the original wiring. Neither RDY nor a separate sensor reset line was used. The live trial used USB CDC exclusively. The integrated keyboard, BLE traffic and battery runtime remain untested here.
+
+## Measured on the right controller
+
+| Simultaneous slots | Prior 100 kHz reads/s | Fast reads/s | Fast read interval p95 | Sensor cycle median |
+|---|---:|---:|---:|---:|
+| 1 | 76.4 | 117.0 | 11.11 ms | 8 ms |
+| 2 | 62.7 | 92.0 | 12.06 ms | 10 ms |
+| 3 | 55.6 | 82.0 | 13.06 ms | 12 ms |
+| 4 | 54.2 | 76.1 | 13.79 ms | 13 ms |
+
+The [main v6 snapshot](results/hardware/fast-motion.json) contains 10,240 packets, 6,079 valid active touch samples, no invalid records, no observed USB sequence gaps and no retries on those active touches. There were 4,078 retries overall. The [initial stretch](results/hardware/fast-first.json) is a subset. The median sensor cycles came from the module. The requested 6 ms interval was deliberately aggressive. The sensor flagged missed target cycles throughout movement. That flag does not count lost USB packets. No particular rate is guaranteed. Read timestamps cannot establish physical touch-to-screen latency or exact unique scan counts.
+
+Rates use the inverse mean interval between consecutive valid active samples with unchanged contact count. Different hand movements, firmware and configurations were used in the two runs. [compare.py](compare.py) recomputes prior rates from the saved v3 touch and triangle runs and displays the v6 aggregate. There is no stored v6 finger path. [monitor.py](monitor.py) keeps a rolling maximum of 8,000 timing intervals per count, and overwrites a summary every two seconds in build/fast-stats.json. Changing settings restarts that summary. The earlier v3 evidence remains independently replayable.
+
+## What changed
+
+- v6 configures the nRF52840 TWIM peripheral at run time for 100, 250 or 390 kHz during fast acquisition. 390 kHz is the workaround for [Nordic anomaly 219](https://docs.nordicsemi.com/r/bundle/errata_nrf52840_rev1/page/err/nrf52840/rev1/latest/anomaly_840_219.html). This is a programmed rate. No oscilloscope checked actual bus speed, pull-up strength or the 300 ns rise-time specification. Configuration and batch capture run at 100 kHz.
+- The main run used 390 kHz, a 6 ms target, finger split 5, dynamic IIR enabled without moving average, touch multipliers 16/12 and palm threshold 25. The final Fast preset increases split to **6** by user request. [Separate split 6 check](results/hardware/split6-motion.json). The Baseline preset restores the prior bus and sensor values within the v6 viewer. It retains the binary transport. Tuning is volatile and read back before streaming. A configuration read can rarely land on the default register during low-power wake. The host retries and checks a second readback. If settings fail, use Baseline or reload the sensor defaults with the viewer closed.
+- Omitting the register address caused six or seven identity mismatches per short idle trial at each speed. Idle trials show explicit addressing at 390 kHz eliminated them in that run. The viewer retains the explicit 57-byte read with the identity guard and all five slots. The active minimum poll spacing is 3.5 ms. Clock stretching and sensor processing usually dominate it. Low power and errors use an 8 ms minimum.
+- The hot path emits one fixed 64-byte little-endian packet per poll. It carries T6, a 16-bit sequence, a 32-bit elapsed microsecond stamp, cycle or error byte, flags, five 10-byte slots and CRC32. Flags hold mode in bits 0–2, retry in bit 3, RR_MISSED in bit 4 and error in bit 5. Each slot contains 16-bit session ID, X, Y and strength, then area and phase bytes. ID 0 means absent. The binary viewer infers lifts from absence on valid frames. The original raw batch recorder still emits explicit lifts and preserves each attempt. The fast path does no per-frame text formatting, USB console logging or flash writes.
+- Hardware settings round trip checked three profiles. Local tests run the linked firmware on simulated peripherals and check binary framing, errors and settings limits. The compiled image ends at 0x30bff, within the same right application pages. Software entry from v5 worked. Finder again reported −36 at volume disappearance, followed by the v6 CDC handshake and successful physical tests.
+
+## Separation and hardware
+
+In Tune, apply with all fingers lifted. Compare split 5 and 6 before moving farther. A larger factor may over-split a single contact. The [Azoteq datasheet](https://www.azoteq.com/images/stories/pdf/iqs5xx-b000_trackpad_datasheet.pdf#page=22) describes one common split factor, not a separate control per axis. Axis-dependent behavior could reflect electrode geometry, fingertip shape, the cover or pressure. The sensor's XY config 0C swaps axes. Rotate and Mirror only affect the display.
+
+Axes uses the [separation estimator](separation.py). Spread beyond 40% of the span, approach along one axis, wait for one dot and spread again without lifting. The major coordinate delta must exceed 2.5 times the minor delta. The tool uses the median of the last three two-contact distances before a sustained single contact, then requires four two-contact samples again. A complete release or bad packet breaks the trial. It reports the median of up to 20 qualifying passes per axis. This estimates last reported spacing, not a calibrated physical threshold. A partial lift can mimic a merge. Live distance uses 43 × 40 mm as a rough scale. The [TPS43 module sheet](https://www.azoteq.com/images/stories/pdf/proxsense_i2c_trackpad_datasheet.pdf#page=6) lists 12 mm minimum separation. Software cannot recover two true positions from a single merged measurement.
+
+A reset connection helps recover from a sensor that stops answering. It does not accelerate scanning. RDY would let the controller wait for data instead of forcing reads and retries, particularly useful while idle. No RDY hardware comparison was made. The potential improvement in battery life or timing has not been measured. For a future board revision route RDY and expose a reset test point if practical. The [Holykeebs module guide](https://docs.holykeebs.com/guides/touchpad-module/) specifies a six-pin 0.5 mm FFC. A breakout with matching contact orientation could be useful for optional bench access to J1 pin 1 (RDY) and pin 2 (NRST). Check the actual adapter revision before buying. Do not assume reset routing or drive an unknown shared reset net.
+
+### Observed axis difference at split 6
+
+The [completed guided run](results/hardware/axes-complete.json) recorded four X passes and five Y passes. The median final two-point spacing was 29.9% of a full span on X and 39.6% on Y. The [equal-count snapshot](results/hardware/axes-first-four.json) had 29.9% and 35.9% respectively. This supports the user's observation that Y merged at a wider reported spacing in this trial. With so few passes, the magnitude is uncertain. The comparison does not isolate a physical sensor cause. No independent axis-specific split setting was identified. The viewer opens at 180° and Reset view restores 180°. This does not change the original coordinates or interchange the two axes.

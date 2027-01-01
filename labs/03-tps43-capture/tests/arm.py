@@ -98,6 +98,28 @@ def read(reg, ptr, n):
 def write(reg, val, _):
     global us
     us += 400
+    if (reg, val) in {
+        (0x57B, 6),
+        (0x66B, 5),
+        (0x632, 9),
+        (0x596, 18),
+        (0x597, 14),
+        (0x66C, 26),
+    }:
+        base = {
+            0x57B: 0x57A,
+            0x66B: 0x669,
+            0x632: 0x632,
+            0x596: 0x596,
+            0x597: 0x596,
+            0x66C: 0x669,
+        }[reg]
+        buf = bytearray(registers[base])
+        buf[reg - base] = val
+        registers[base] = bytes(buf)
+        registers[reg] = bytes([val]) if reg != base else registers[base]
+        writes.append((reg, val))
+        return
     assert (reg, val) in [
         (0xEEEE, 0),
         (0x431, 128),
@@ -139,7 +161,7 @@ hook(
     next(n for n in symbols if n.startswith("k_msleep")), lambda t, *_: delay(t * 1000)
 )
 hook("cdc_acm_poll_out", lambda _, c, d: output.append(c))
-assert execute("lab3 status").startswith(b"TPS43/5 ")
+assert execute("lab3 status").startswith(b"TPS43/6 ")
 assert execute("lab3 probe").startswith(b"P 0 0 ") and writes == [(0xEEEE, 0)] * 4
 good = registers[0]
 registers[0] = bytes(7)
@@ -177,6 +199,30 @@ assert lines[1].startswith(b"L 0 ") and b" 2,2,2," in lines[90]
 Path("build/live-simulated.wire").write_bytes(b"\n".join(lines) + b"\n")
 print("Simulated live stream stopped on heartbeat timeout", len(lines) - 1, "samples")
 
+m.mem_map(0x40003000, 0x1000)
+seq = 0
+fast = execute("lab3 fast5").split(b"\n", 1)[1]
+assert len(fast) % 64 == 0 and fast[:2] == b"T6"
+Path("build/fast.bin").write_bytes(fast)
+registers.update(
+    {
+        0x669: bytes.fromhex("0c0403190f040004001400000000"),
+        0x57B: b"\x10",
+        0x66B: b"\x03",
+        0x66C: b"\x19",
+        0x632: b"\x0b",
+        0x596: b"\x10\x0c",
+        0x597: b"\x0c",
+    }
+)
+assert execute("lab3 tune").startswith(b"T 0 10030b100c19 ")
+for bad in ("000509120e1a", "060509120e01", "060501120e1a", "060509121f1a"):
+    assert execute("lab3 tune " + bad).startswith(b"T -")
+    assert all(addr == 0xEEEE for addr, val in writes)
+assert execute("lab3 tune 060509120e1a").startswith(b"T 0 060509120e1a ")
+print(
+    "Simulated volatile settings, range rejection, readbacks and filter bit preservation passed"
+)
 m.mem_map(0x40000000, 0x1000)
 m.hook_add(
     u.UC_HOOK_CODE,

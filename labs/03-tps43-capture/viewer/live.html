@@ -49,20 +49,43 @@ footer{height:42px;border-top:1px solid var(--line);color:var(--muted);font-size
 footer b{font:12px var(--mono);color:#e7eced}.sep{margin:0 9px;color:#505b61}
 #mode{font:11px var(--mono);color:var(--mint)}
 @media(max-height:620px){header{height:57px}main{height:calc(100vh - 94px)}footer{height:37px}#pad{width:min(calc(100vh - 176px),100%)}aside{padding:15px 19px;gap:12px}#chart{height:43px}.metric b{font-size:23px}.signal{padding-top:9px}}
+#tabs{display:flex;gap:4px;background:#0e1113;border-radius:10px;padding:3px}
+#tabs button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:550}
+#tabs button[aria-pressed=true]{background:#2b3639;color:var(--txt)}
+#readings,#tuner{display:flex;flex:1;min-height:0;flex-direction:column;gap:14px}
+#tuner{overflow:auto;padding:1px;gap:12px}
+#tuner[hidden],#readings[hidden]{display:none}
+select{background:#242c30;border:1px solid #3b464a;border-radius:6px;padding:6px 9px;min-width:107px;color:var(--txt);font:13px -apple-system}
+#tuner label{font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#tuner small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+#tuner .row{gap:6px}#tuner button{flex:1}
+#apply{background:var(--mint);color:#10241f;font-weight:600}
+#apply:disabled{opacity:.48}
+#profile{font:12px var(--mono);color:var(--mint)}
+#spacing{font:12px var(--mono);color:#b4c6cb}
+#distance{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:#101719d9;border:1px solid #3a484a;border-radius:7px;padding:6px 10px;white-space:nowrap;font:12px var(--mono)}
+aside{gap:13px;padding:18px 22px}
+@media(max-height:690px){#tuner,#readings{gap:9px}aside{gap:10px;padding:14px 18px}.metric b{font-size:22px}#chart{height:38px}}
+#axes{display:flex;flex-direction:column;flex:1;gap:16px;overflow:auto}
+#axes[hidden]{display:none}
+#axes p{font-size:13px;color:var(--muted);line-height:1.45;margin:0}
+#axes .axisBox{padding:12px 0;border-block:1px solid var(--line);font:13px var(--mono)}
+#axes .axisBox b{display:block;font-size:22px;color:var(--mint);margin-block:6px}
+#step{color:var(--mint);font-weight:550}
 </style>
 </head>
 <body>
 <header>
 <div class="title">
 <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="28" height="28" rx="8"/><path d="M8 22c8 0 6-12 15-12" stroke-linecap="round"/><circle cx="22" cy="10" r="3" fill="currentColor"/><circle cx="9" cy="11" r="2"/></svg>
-TPS43 Live <small>Right Corne</small>
+TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </div>
 <div class="actions"><div id="state" class="state warn">Connecting</div><button id="freeze" title="Freeze the current view (Space)">Ⅱ &nbsp; Freeze</button></div>
 </header>
 <main>
 <section>
 <div id="pad">
-<canvas id="surface"></canvas>
+<canvas id="surface"></canvas><div id="distance" hidden></div>
 <div id="empty"><svg width="54" height="54" viewBox="0 0 54 54" stroke="currentColor" fill="none"><circle cx="27" cy="27" r="25" opacity=".22"/><circle cx="27" cy="27" r="16" opacity=".6"/><circle cx="27" cy="27" r="7" fill="currentColor" opacity=".9"/></svg>
 <strong id="prompt">Connecting to USB</strong><span id="help">Checking the right controller</span></div>
 </div>
@@ -74,6 +97,8 @@ TPS43 Live <small>Right Corne</small>
 </div>
 </section>
 <aside>
+<div id="tabs"><button id="viewTab" aria-pressed="true">Live</button><button id="tuneTab" aria-pressed="false">Tune</button><button id="axesTab" aria-pressed="false">Axes</button></div>
+<div id="readings">
 <div class="row"><h2>Contacts</h2><span id="count">0 / 4</span></div>
 <div id="contacts"></div>
 <div class="row"><h2>Timing</h2><span id="mode">—</span></div>
@@ -86,6 +111,27 @@ TPS43 Live <small>Right Corne</small>
 <canvas id="chart"></canvas>
 <div class="row caption"><span>0 ms</span><span id="p95">Waiting for data</span><span>32 ms</span></div>
 </div>
+</div>
+<div id="tuner" hidden>
+<div class="row"><button id="fastPreset">Fast</button><button id="basePreset">Baseline</button><button id="savedPreset">Saved</button></div>
+<label>I²C bus<select id="bus"></select></label>
+<label><span>Active target<small>Actual cycle can be longer</small></span><select id="target"></select></label>
+<label><span>Finger split<small>Higher may split one finger in two</small></span><select id="split"></select></label>
+<label>Position filtering<select id="filter"><option value="11">Default</option><option value="9">Light</option><option value="10">Average only</option><option value="8">Off</option></select></label>
+<label><span>Touch threshold<small>Higher reduces sensitivity</small></span><select id="threshold"></select></label>
+<label><span>Palm threshold<small>Lower rejects smaller areas</small></span><select id="palm"></select></label>
+<div class="row"><button id="apply">Apply</button><button id="save">Save current</button></div>
+<span class="caption" id="notice">Changes stay in sensor RAM. Apply with fingers lifted.</span>
+</div>
+<div id="axes" hidden>
+<h2>Finger separation</h2>
+<p>Start wide. Slide two fingers together until one dot appears, then apart again. Keep both touching. Repeat 3 times across and 3 times vertically.</p>
+<div id="step">Start with two fingers spread apart</div>
+<div class="row"><div class="axisBox" id="horizontal"></div><div class="axisBox" id="vertical"></div></div>
+<p>Median spacing just before merging, as a percentage of the full coordinate span. Smaller is better. A lifted finger can mimic a merge.</p>
+<button id="clearAxes">Clear results</button>
+</div>
+<div class="row"><span class="caption">Nearest pair · est.</span><span id="spacing">—</span></div>
 </aside>
 </main>
 <footer><span id="info">IQS572 <span class="sep">/</span> USB CDC</span>
@@ -94,7 +140,7 @@ TPS43 Live <small>Right Corne</small>
 const $=s=>document.getElementById(s);
 const colors=['#65e2ba','#83baff','#ffc779','#d7a1ff','#fa8798'];
 const modes=['Active','Idle touch','Idle','Low power 1','Low power 2'];
-let online=false,frozen=false,showTrail=true,turns=0,mirrored=false;
+let online=false,frozen=false,showTrail=true,turns=2,mirrored=false;
 let coords=[1024,1024],limit=4,points=[],paths=new Map(),history=[],last=null,lastOK=0,lastRx=0;
 let retry=0,invalid=0,lost=0,skipped=0,skipBase=0,frames=0,latest=null,message='',dirty=true,rendered=0;
 let fixture=false;
@@ -112,7 +158,59 @@ function reset(){
  points=[];paths.clear();history=[];last=null;latest=null;lastOK=0;
  retry=invalid=lost=0;skipBase=skipped;dirty=true;
 }
+let current=null,saved=null;
+const params=['bus','target','split','filter','threshold','palm'];
+function options(id,items,unit=''){for(const v of items)$(id).add(new Option(v+unit,v))}
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+options('bus',[100,250,390],' kHz');options('target',range(5,20),' ms');
+options('split',range(0,12)); options('threshold',range(8,32));options('palm',range(8,64));
+function loadProfile(p){if(!p)return;params.forEach((k,i)=>$(k).value=p[i===5?6:i])}
+function axisReport(r){
+ for(const [i,name] of ['horizontal','vertical'].entries()){
+  const key=(turns+i)%2===0?'X':'Y',v=r[key];
+  $(name).innerHTML=(i?'Vertical':'Horizontal')+' · '+key+'<b>'+(v.n?v.median+'%':'—')+'</b>'+v.n+' trials';
+ }
+ set('step',r.state);
+}
+function tabs(tune,axes=false){
+ if(axes!==!$('axes').hidden)window.webkit.messageHandlers.tune.postMessage([axes?1:0]);
+ $('axes').hidden=!axes;$('axesTab').setAttribute('aria-pressed',axes);
+ if(axes){
+  $('readings').hidden=$('tuner').hidden=true;
+  $('viewTab').setAttribute('aria-pressed',false);$('tuneTab').setAttribute('aria-pressed',false);
+  return;
+ }
+
+ $('readings').hidden=tune;$('tuner').hidden=!tune;
+ $('viewTab').setAttribute('aria-pressed',!tune);$('tuneTab').setAttribute('aria-pressed',tune);
+ dirty=true;rendered=0;
+}
+$('axesTab').onclick=()=>tabs(false,true);
+$('clearAxes').onclick=()=>window.webkit.messageHandlers.tune.postMessage([2]);
+$('viewTab').onclick=()=>tabs(false);$('tuneTab').onclick=()=>tabs(true);
+$('fastPreset').onclick=()=>loadProfile([390,6,6,9,16,12,25]);
+$('basePreset').onclick=()=>loadProfile([100,13,3,11,16,12,25]);
+$('savedPreset').onclick=()=>{if(saved)loadProfile(saved);else set('notice','No saved profile yet.')};
+function change(values){
+ if(!online || !current)return;
+ $('apply').disabled=true;set('notice','Applying and checking readback…');
+ window.webkit.messageHandlers.tune.postMessage(values);
+}
+$('apply').onclick=()=>{const v=params.map(k=>Number($(k).value));v.splice(5,0,v[4]-4);change(v)};
+$('save').onclick=()=>{if(current)change([...current,1])};
 function accept(f,now){
+ if(f.separation&&!frozen)axisReport(f.separation);
+ if(f.saved){saved=f.saved;set('notice','Current profile saved on this Mac.');return}
+ if(f.profile){
+  if(!$('axes').hidden)window.webkit.messageHandlers.tune.postMessage([1]);
+  current=f.profile;saved=f.favorite||saved;
+  loadProfile(current);
+  set('profile',current[0]+' kHz · '+current[1]+' ms · Split '+current[2]);
+  set('notice','Verified on sensor. Lift fingers before applying changes.');
+  $('apply').disabled=false;
+  if(frozen)freeze();
+ }
+
  if(f.offline){online=false;message=f.offline;reset();return}
  if(f.bounds){coords=f.bounds;limit=f.max;reset();message='';return}
  lastRx=now;online=true;frames++;retry+=f.retry;lost+=f.lost;
@@ -176,6 +274,12 @@ function drawPad(now){
  set('help',!online?(message||'Checking the USB connection'):stale?message:'Move one to four fingers on the right trackpad');
 }
 function slots(){
+ let d=Infinity;
+ for(let i=0;i<points.length;i++)for(let j=0;j<i;j++)d=Math.min(d,Math.hypot((points[i][3]-points[j][3])*43/coords[0],(points[i][4]-points[j][4])*40/coords[1]));
+ $('distance').hidden=!isFinite(d);
+ set('spacing',isFinite(d)?d.toFixed(1)+' mm':'—');
+ if(isFinite(d))set('distance','≈ '+d.toFixed(1)+' mm');
+
  const n=Math.max(limit,...points.map(e=>e[0]+1));
  while(contacts.children.length>n)contacts.lastChild.remove();
  while(contacts.children.length<n){
@@ -227,11 +331,11 @@ function render(now,force=false){
 function animate(){if(!fixture)render(performance.now());requestAnimationFrame(animate)}
 function freeze(){frozen=!frozen;set('freeze',frozen?'▶  Resume':'Ⅱ  Freeze');dirty=true}
 $('freeze').onclick=freeze;
-document.onkeydown=e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();freeze()}};
+document.onkeydown=e=>{if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='SELECT'){e.preventDefault();freeze()}};
 $('rotate').onclick=()=>{turns=(turns+1)%4;dirty=true};
 $('flip').onclick=()=>{mirrored=!mirrored;$('flip').setAttribute('aria-pressed',mirrored);dirty=true};
 $('trail').onclick=()=>{showTrail=!showTrail;$('trail').setAttribute('aria-pressed',showTrail);dirty=true};
-$('reset').onclick=()=>{turns=0;if(mirrored)$('flip').click();if(!showTrail)$('trail').click();if(frozen)freeze();reset()};
+$('reset').onclick=()=>{turns=2;if(mirrored)$('flip').click();if(!showTrail)$('trail').click();if(frozen)freeze();reset()};
 window.onresize=()=>{dirty=true};
 window.health=()=>({frames,online,lost,skipped,invalid,contacts:points.length,readout:$('rate').textContent});
 render(performance.now(),true);animate();

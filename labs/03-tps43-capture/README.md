@@ -2,13 +2,13 @@
 
 > **Archived experiment.** This record describes the original bench setup. See the [experiment index](../../docs/experiments.md) for omitted files and recovery requirements. Use the [current firmware](../../README.md) for the keyboard.
 
-[Experiment 3 hardware results](HANDOFF.md) · Interactive trace · Current image
+[Experiment 3 hardware results](HANDOFF.md) · Interactive trace · [Fast results and ordering advice](FAST.md) · Current image
 
 Standalone Zephyr application for this right nRF52840. No ZMK application, matrix, HID, radio, settings or flash writer is linked. Only the board definition and pinned Zephyr environment come from the ZMK workspace. The Mac client validates the USB product, VID/PID, interface classes, serial port and firmware handshake. It only reads and writes this lab's serial protocol. The firmware never starts a capture on boot.
 
 ## See the physical trackpad live
 
-The right controller now runs capture v5. Open **build/TPS43 Live.app** in this checkout. To rebuild the viewer, close it first and run the following from this lab on macOS after setup.
+The right controller now runs capture v6. Open **build/TPS43 Live.app** in this checkout. To rebuild the viewer, close it first and run the following from this lab on macOS after setup.
 
 ```sh
 ./viewer/build.sh
@@ -17,11 +17,13 @@ open "build/TPS43 Live.app"
 
 The local WebKit window uses [live.py](live.py) through an anonymous pipe. No server, Internet connection, browser permission or host input is involved. The app stays in the lab's build directory because it loads the HTML, Python virtual environment and serial reader from the checkout. Closing the window quits the reader and frees the port. **Close the viewer before using capture.py**, including for software bootloader entry.
 
-Touch the pad to see the active slots. Each dot has a one-based slot number and a separate contact ID in the sidebar. Color follows the slot. Raw coordinates stay unchanged when rotating or mirroring the display. Outer ring size follows area, the bar shows relative strength, and trails fade after 450 ms. Space toggles Freeze while acquisition continues. Reset view clears the display transform and counters without resetting hardware. Lost connections clear the contact display and the reader retries automatically.
+Touch the pad to see the active slots. Each dot has a one-based slot number and a separate contact ID in the sidebar. Color follows the slot. Raw coordinates stay unchanged when rotating or mirroring the display. Outer ring size follows area, the bar shows relative strength, and trails fade after 450 ms. Space toggles Freeze while acquisition continues. Reset view restores the default 180° display rotation and clears counters without resetting hardware. Lost connections clear the contact display and the reader retries automatically.
 
 The instantaneous sensor cycle comes from register 000C. The readout and chart use differences between valid MCU read-completion timestamps, with one second of data for Hz and two seconds for the plot and p95. USB gaps count skipped live sequence numbers. UI skipped counts messages discarded when the web view falls behind. Idle reads can far outpace actual sensing. These numbers cannot measure touch-to-display latency. No live trace is saved.
 
-The viewer checks the v5 identity, probes the sensor and reapplies volatile streaming and default-address settings if needed. The live command returns P then CRC-protected L rows with sequence, elapsed microseconds modulo 2^32, previous cycle ms, mode, retry flag, error and the same events as batch capture. The reader sends a heartbeat every 350 ms. DTR loss, a stop byte, or 1.5 s without heartbeats ends live mode under normal USB operation. No bootloader command is exposed in the UI. The standalone check mode in the app executable uses a real idle connection and a separate two-dot drawing fixture from viewer/check.js.
+The viewer checks the v6 identity, probes the sensor and reapplies volatile streaming and default-address settings if needed. The viewer uses the [binary fast protocol](FAST.md). The older live command remains available and returns P then CRC-protected L rows with sequence, elapsed microseconds modulo 2^32, previous cycle ms, mode, retry flag, error and the same events as batch capture. The reader sends a heartbeat every 350 ms. DTR loss, a stop byte, or 1.5 s without heartbeats ends live mode under normal USB operation. No bootloader command is exposed in the UI. The standalone check mode in the app executable uses a real idle connection and a separate two-dot drawing fixture from viewer/check.js.
+
+Choose **Tune** to compare a 100 kHz baseline with Fast at 390 kHz. Presets populate the controls. Apply commits them to volatile sensor registers and rechecks the readback. Save current writes only the active numeric profile to the ignored .local/preferred-profile.json and loads it at next launch. The viewer defaults to split 6. The first fast trial used 5. Touch threshold sets the global multiplier and the release multiplier four counts lower. The I²C speed applies only during fast streaming. See **Axes** to measure horizontal and vertical merging. Current timing and trial aggregates update in build/fast-stats.json. No finger paths are saved.
 
 ## Local use
 
@@ -66,11 +68,11 @@ Choose a new name each time. The active window starts about 100 ms after the pro
 
 ### Software reset and recovery
 
-`python capture.py restart` requests a warm application restart. **`python capture.py bootloader` enters NICENANO** using GPREGRET 0x57 and a warm reset. This worked on the right controller during v1→v2, v2→v3, v3→v4 and v4→v5 transfers. v4 uses the same path and was tested for ordinary restart on hardware. If USB or the application stops responding, the physical double reset is still required. The user reports that the reset switch is intermittent.
+`python capture.py restart` requests a warm application restart. **`python capture.py bootloader` enters NICENANO** using GPREGRET 0x57 and a warm reset. This worked on the right controller during v1→v2, v2→v3, v3→v4, v4→v5 and v5→v6 transfers. v4 uses the same path and was tested for ordinary restart on hardware. If USB or the application stops responding, the physical double reset is still required. The user reports that the reset switch is intermittent.
 
 The original right device presented as Corne TPS43 at 02100000, USB 1D50/615E. The right bootloader reported nRF52840-nicenano, UF2 0.6.0, S140 6.1.1, 239A/00B3. Confirm physical side and INFO_UF2.TXT before any install. Both halves may have identical bootloader names. [verify.py](verify.py) checks the built image's bounds, vectors, binary, ELF sections, config, USB descriptor and each UF2 block. [Image hashes](images/SHA256SUMS) identify the exact transferred files. Only use the verified right app image on the matched device. Do not erase, update the bootloader or write the full export.
 
-The original app's flash-area table puts MBR/S140 below 0x26000, application at 0x26000–0xebfff, storage at 0xec000–0xf3fff and boot at 0xf4000–0xfffff. Capture restricts the linker to 0x26000–0x45fff. v5 payload ends at 0x306ff, last page end 0x30fff. Finder reported −36 as the volume disappeared on each transfer. The changed USB descriptor, firmware version handshake and successful recordings confirmed installation. Readbacks also verified v1 and v3 payloads and untouched exported regions outside their pages.
+The original app's flash-area table puts MBR/S140 below 0x26000, application at 0x26000–0xebfff, storage at 0xec000–0xf3fff and boot at 0xf4000–0xfffff. Capture restricts the linker to 0x26000–0x45fff. v6 payload ends at 0x30bff, last page end 0x30fff. Finder reported −36 as the volume disappeared on each transfer. The changed USB descriptor, firmware version handshake and successful recordings confirmed installation. Readbacks also verified v1 and v3 payloads and untouched exported regions outside their pages.
 
 Two identical private reads of the original CURRENT.UF2 are kept only in the ignored private folder. The bootloader export covers 0x1000–0xacfff and **does not contain the settings partition**. Existing settings are protected by avoiding writes, with no independent readback of the settings themselves. [recovery.py](recovery.py) verifies these copies, vectors and partition table, and extracts the application only to `private/right-application.uf2` (0x26000–0x6dfff). See recovery checks. This candidate is byte-checked but has never been restore-tested. It would restore the old application's input behavior. Keep private files out of shared reports and commits.
 
@@ -82,7 +84,7 @@ Two identical private reads of the original CURRENT.UF2 are kept only in the ign
 
 Each ASCII line ends in a space, eight hexadecimal CRC32 digits over the preceding bytes, and LF. The lossless wire file has one P header, one S line per bus read attempt, then END with count and reason. A probe-only file contains P. The P fields are result, period in µs, explicit VCC flag, probe retry count, reset acknowledgement, ID bytes from 0000, rate/config bytes from 057A, XY bytes from 0669 and pre-ack status from 000F. S fields are sequence, deadline, attempt (0 or 1), start, read, end, read result, close result, raw hex or dash, validity code, gap and zero or more slot,id,phase,x,y,strength,area groups. Decode enums with [analyze.py](analyze.py). It checks CRC, sequence, times, retry grouping, count, identity and raw contact agreement. It exports a full JSONL and a summary JSON. JSONL is reproducible and ignored in Git.
 
-The preliminary idle10 trace uses 45 bytes from 000C and has 19 suspect readings. Exclude it from conclusions. v3 through v5 use 57 bytes from 0000 and verify all seven ID bytes. Byte 000C reports previous cycle time. 000F/0010 hold mode and status. RR_MISSED is bit 3 of 0010. SNAP_TOGGLE is unrelated to scan sequence. The summaries count adjacent equal 45-byte report bodies, apparent position/phase changes, losses in host transport and skipped deadlines separately. Sensor duplicate and drop counts remain null. Mode-based Hz is 1000 divided by mean reported cycle length, subject to quantization, repeated reads and mode boundaries.
+The preliminary idle10 trace uses 45 bytes from 000C and has 19 suspect readings. Exclude it from conclusions. v3 through v6 use 57 bytes from 0000 and verify all seven ID bytes. Byte 000C reports previous cycle time. 000F/0010 hold mode and status. RR_MISSED is bit 3 of 0010. SNAP_TOGGLE is unrelated to scan sequence. The summaries count adjacent equal 45-byte report bodies, apparent position/phase changes, losses in host transport and skipped deadlines separately. Sensor duplicate and drop counts remain null. Mode-based Hz is 1000 divided by mean reported cycle length, subject to quantization, repeated reads and mode boundaries.
 
 ## Sources and provenance
 

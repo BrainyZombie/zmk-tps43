@@ -2,7 +2,7 @@
 
 > **Archived experiment.** This record describes the original bench setup. See the [experiment index](../../docs/experiments.md) for omitted files and recovery requirements. Use the [current firmware](../../README.md) for the keyboard.
 
-**Passed for real contact capture and partial lifts over the existing I²C wiring.** On 1 January 2027 the right nRF52840 captured raw, independent contact records without RDY, a new PCB or soldering. The Mac received USB serial data only. The right board subsequently moved to [capture v5 with the live WebKit viewer](README.md#see-the-physical-trackpad-live) and software entry to UF2. Physical trial statistics below refer to v3 and v4. The left, spare and previous labs were left alone.
+**Passed for real contact capture and partial lifts over the existing I²C wiring.** On 1 January 2027 the right nRF52840 captured raw, independent contact records without RDY, a new PCB or soldering. The Mac received USB serial data only. The right board subsequently moved to [capture v6 with a live tuning viewer](FAST.md) and software entry to UF2. The fast run measured 117, 92, 82 and 76 valid reads/s with one through four contacts. Physical trial statistics below refer to v3 and v4. The left, spare and previous labs were left alone.
 
 Replay the three-finger trial · Raw trial · [Measurements](results/measurements.txt) · [Reproduction and recovery](README.md)
 

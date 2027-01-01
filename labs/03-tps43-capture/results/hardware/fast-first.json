@@ -1,0 +1,42 @@
+{
+  "profile": [
+    390,
+    6,
+    5,
+    9,
+    16,
+    12,
+    25
+  ],
+  "totals": {
+    "samples": 7486,
+    "gaps": 0,
+    "invalid": 0,
+    "retries": 3612,
+    "touch": 3811,
+    "touch_retries": 0
+  },
+  "active": {
+    "1": {
+      "n": 2669,
+      "read_hz": 120.0,
+      "median_us": 8209,
+      "p95_us": 8942,
+      "cycle_ms": 8,
+      "cycle_mean_hz": 126.5,
+      "missed": 2669,
+      "moving": 2452
+    },
+    "2": {
+      "n": 1122,
+      "read_hz": 93.9,
+      "median_us": 10681.0,
+      "p95_us": 11811,
+      "cycle_ms": 10.0,
+      "cycle_mean_hz": 99.1,
+      "missed": 1122,
+      "moving": 1047
+    }
+  },
+  "min_pair_estimate_mm": 13.51
+}

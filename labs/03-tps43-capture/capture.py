@@ -74,7 +74,7 @@ def run(args):
     ) as port:
         time.sleep(0.18)
         version = checked(ask(port, "status"))
-        require(version in (["TPS43/4"], ["TPS43/5"]), "unexpected image")
+        require(version in (["TPS43/4"], ["TPS43/5"], ["TPS43/6"]), "unexpected image")
         if args.command == "status":
             print(*version)
             return

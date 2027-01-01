@@ -1,12 +1,21 @@
 import Cocoa
 import WebKit
 
-final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWindowDelegate {
+final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWindowDelegate, WKScriptMessageHandler {
     let root = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
     let check = CommandLine.arguments.contains("--check")
     var window: NSWindow!
     var web: WKWebView!
     var reader: Process?
+    let controls = Pipe()
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "tune", message.frameInfo.isMainFrame,
+              let values = message.body as? [Int], (values.count == 1 || values.count == 7 || values.count == 8),
+              reader?.isRunning == true, var data = try? JSONEncoder().encode(values) else { return }
+        data.append(10)
+        try? controls.fileHandleForWriting.write(contentsOf:data)
+    }
     var busy = false
     var pending = [String]()
     var skipped = 0
@@ -20,16 +29,17 @@ final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWin
         item.submenu = appMenu
         NSApp.mainMenu = menu
 
-        window = NSWindow(contentRect: NSRect(x:0,y:0,width:970,height:680),
+        window = NSWindow(contentRect: NSRect(x:0,y:0,width:1100,height:730),
             styleMask: [.titled,.closable,.miniaturizable,.resizable], backing:.buffered,defer:false)
         window.title = "TPS43 Live"
         window.appearance = NSAppearance(named:.darkAqua)
-        window.contentMinSize = NSSize(width:760,height:550)
+        window.contentMinSize = NSSize(width:850,height:615)
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.add(self, name:"tune")
         web = WKWebView(frame: window.contentView!.bounds,configuration:configuration)
         web.navigationDelegate = self
         web.setValue(false,forKey:"drawsBackground")
@@ -50,6 +60,8 @@ final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWin
         child.currentDirectoryURL = root
         let pipe = Pipe()
         child.standardOutput = pipe
+        child.standardInput = controls
+        child.environment = ProcessInfo.processInfo.environment.merging(["TPS43_CONTROLS":"1"]) { _,new in new }
         reader = child
         do { try child.run() } catch { fatalError(error.localizedDescription) }
         DispatchQueue.global(qos:.userInteractive).async {
@@ -68,6 +80,9 @@ final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWin
             }
             DispatchQueue.main.async { self.accept("{\"offline\":\"Reader stopped. Reopen the viewer.\"}") }
         }
+        if CommandLine.arguments.contains("--axes") {
+            webView.evaluateJavaScript("tabs(false,true)")
+        }
         if !check {
             DispatchQueue.main.asyncAfter(deadline:.now()+3) {
                 webView.evaluateJavaScript("window.health()") { value, error in
@@ -83,7 +98,11 @@ final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWin
                     self.snapshot("idle") {
                         let test = try! String(contentsOf:self.root.appendingPathComponent("viewer/check.js"),encoding:.utf8)
                         webView.evaluateJavaScript(test) { _,_ in
-                            self.snapshot("fixture") { NSApp.terminate(nil) }
+                            self.snapshot("fixture") {
+                                webView.evaluateJavaScript("tabs(true)") { _,_ in
+                                    self.snapshot("tune") { NSApp.terminate(nil) }
+                                }
+                            }
                         }
                     }
                 }
@@ -102,7 +121,12 @@ final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWin
 
     func accept(_ row:String) {
         // While WebKit is drawing, batch only a few recent samples.
-        if pending.count >= 6 { pending.removeFirst(); skipped += 1 }
+        if pending.count >= 6 {
+            if let index = pending.firstIndex(where: { $0.contains("\"seq\"") }) {
+                pending.remove(at:index)
+                skipped += 1
+            } else { pending.removeFirst() }
+        }
         pending.append(row)
         flush()
     }

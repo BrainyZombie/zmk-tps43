@@ -18,3 +18,7 @@ int close_window(void);
 
 enum operation { SENSOR_RESET, STREAM, POINTER_ZERO, POINTER_DEFAULT };
 int configure_sensor(struct probe *p, enum operation op);
+
+// Volatile, bounded tuning of identified B000 modules. No arbitrary register access.
+enum { PARAMS = 6 };
+int tuning(uint8_t out[PARAMS], const uint8_t *requested);

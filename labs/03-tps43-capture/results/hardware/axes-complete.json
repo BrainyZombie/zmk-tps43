@@ -1,0 +1,55 @@
+{
+  "profile": [
+    390,
+    6,
+    6,
+    9,
+    16,
+    12,
+    25
+  ],
+  "totals": {
+    "samples": 8287,
+    "gaps": 0,
+    "invalid": 0,
+    "retries": 2480,
+    "touch": 5789,
+    "touch_retries": 0
+  },
+  "active": {
+    "1": {
+      "n": 1028,
+      "read_hz": 104.7,
+      "median_us": 9552.0,
+      "p95_us": 10742,
+      "cycle_ms": 9.0,
+      "cycle_mean_hz": 110.3,
+      "missed": 1028,
+      "moving": 457
+    },
+    "2": {
+      "n": 4726,
+      "read_hz": 98.9,
+      "median_us": 10132.0,
+      "p95_us": 10986,
+      "cycle_ms": 10.0,
+      "cycle_mean_hz": 104.3,
+      "missed": 4726,
+      "moving": 4067
+    }
+  },
+  "min_pair_estimate_mm": 9.44,
+  "separation": {
+    "state": "Start with two fingers spread apart",
+    "X": {
+      "n": 4,
+      "median": 29.9,
+      "last": 31.3
+    },
+    "Y": {
+      "n": 5,
+      "median": 39.6,
+      "last": 40.6
+    }
+  }
+}
