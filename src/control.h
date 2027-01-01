@@ -4,11 +4,15 @@
 
 struct touch_status {
     atomic_t armed, synced, paired, sec, mtu, interval, subscribed, selected;
+    atomic_t wired, feature, usb_tx, ble_tx;
     atomic_t valid, last_ms, contacts, faults, dropped, error;
 };
 extern struct touch_status stats;
 void output_arm(bool enabled);
 void output_reset(void);
+void output_usb_changed(void);
+void output_ble_changed(void);
+void output_wake(void);
 bool tps43_pairing_open(void);
 
 extern atomic_t split_security, key_drops, key_failures;

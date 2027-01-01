@@ -4,16 +4,17 @@
 #endif
 #include "control.h"
 #include <hal/nrf_power.h>
+#include <string.h>
+#include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/sys/crc.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/reboot.h>
-#include <zephyr/bluetooth/bluetooth.h>
 #include <zmk/ble.h>
 #include <zmk/endpoints.h>
-#include <string.h>
 
-BUILD_ASSERT(IS_ENABLED(CONFIG_USB_DEVICE_STACK) && !IS_ENABLED(CONFIG_USB_DEVICE_INITIALIZE_AT_BOOT));
+BUILD_ASSERT(IS_ENABLED(CONFIG_USB_DEVICE_STACK) &&
+             !IS_ENABLED(CONFIG_USB_DEVICE_INITIALIZE_AT_BOOT));
 BUILD_ASSERT(CONFIG_ZMK_BOOTMODE_BOOTLOADER_MAGIC_VALUE == 0x57);
 static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(recovery));
 #ifdef CONFIG_TPS43
@@ -48,7 +49,8 @@ K_WORK_DEFINE(usb_work, select_usb);
 
 #endif
 
-// No waits for a peer, sensor, endpoint or system workqueue on the recovery path.
+// No waits for a peer, sensor, endpoint or system workqueue on the recovery
+// path.
 static bool reply(const char *s) {
     char line[384];
     int n = snprintk(line, sizeof line, "%s %08x\n", s, crc32_ieee((const uint8_t *)s, strlen(s)));
@@ -63,7 +65,7 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         nrf_power_gpregret_set(NRF_POWER, 0, dfu ? 0x57 : 0x00);
         sys_reboot(SYS_REBOOT_WARM);
     } else if (!strcmp(cmd, "e5 version")) {
-        reply(IS_ENABLED(CONFIG_TPS43_LEFT) ? "TPS43/6BL-mac1" : "TPS43/6BR-mac1");
+        reply(IS_ENABLED(CONFIG_TPS43_LEFT) ? "TPS43/6BL-mac2" : "TPS43/6BR-mac2");
     } else if (!strcmp(cmd, "e5 identity")) {
         char id[13];
         reply(local_identity(id) ? id : "NOT READY");
@@ -78,7 +80,8 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         reply(s);
 #ifdef CONFIG_TPS43
     } else if (!strcmp(cmd, "e5 usb") || !strcmp(cmd, "e5 ble")) {
-        // Diagnostic routing never overrides a live trial. Keymap routing is independent.
+        // Diagnostic routing never overrides a live trial. Keymap routing is
+        // independent.
         if (atomic_get(&stats.armed)) {
             reply("DISARM FIRST");
             return;
@@ -89,22 +92,28 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         char s[360];
 #define V(x) ((unsigned)atomic_get(&stats.x))
         snprintk(s, sizeof s,
-                 "armed=%u sync=%u paired=%u pairing=%u sec=%u mtu=%u interval=%u sub=%u ble=%u "
+                 "armed=%u sync=%u paired=%u pairing=%u sec=%u mtu=%u interval=%u "
+                 "sub=%u ble=%u "
+                 "usb=%u feature=%u usb_tx=%u ble_tx=%u "
                  "valid=%u age=%u contacts=%u faults=%u dropped=%u err=%u up=%u",
                  V(armed), V(synced), V(paired), tps43_pairing_open(), V(sec), V(mtu), V(interval),
-                 V(subscribed), V(selected), V(valid), k_uptime_get_32() - V(last_ms),
-                 V(contacts), V(faults), V(dropped), V(error), k_uptime_get_32());
+                 V(subscribed), V(selected), V(wired), V(feature), V(usb_tx), V(ble_tx), V(valid),
+                 k_uptime_get_32() - V(last_ms), V(contacts), V(faults), V(dropped), V(error),
+                 k_uptime_get_32());
         reply(s);
     } else if (!strcmp(cmd, "e5 pair")) {
         k_work_submit(&open_work);
         reply("PAIR requested");
-    } else if (!strcmp(cmd, "e5 arm")) {
-        if (V(error) || !V(subscribed) || !V(paired) || V(mtu) < TOUCH_MTU || !V(valid) ||
-            k_uptime_get_32() - V(last_ms) > 500) {
+    } else if (!strcmp(cmd, "e5 arm") || !strcmp(cmd, "e5 arm-usb")) {
+        bool usb = !strcmp(cmd, "e5 arm-usb");
+        bool ready =
+            usb ? V(wired) && V(feature) : V(subscribed) && V(paired) && V(mtu) >= TOUCH_MTU;
+        if (V(error) || !ready || !V(valid) || k_uptime_get_32() - V(last_ms) > 500) {
             reply("NOT READY");
             return;
         }
-        k_work_submit(&select_work);
+        if (!usb)
+            k_work_submit(&select_work);
         output_arm(true);
         reply("ARM requested");
     } else if (!strcmp(cmd, "e5 disarm")) {

@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "control.h"
 #include "apple/encoder.h"
 #include "apple/service.h"
+#include "apple/usb.h"
 #include "clock.h"
+#include "control.h"
 #include "profile.h"
 #include "queue.h"
 #include "supervisor.h"
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zmk/endpoints.h>
-#include <zmk/events/endpoint_changed.h>
 #include <zmk/event_manager.h>
+#include <zmk/events/endpoint_changed.h>
 
 struct touch_status stats;
 static struct k_spinlock lock;
 static struct pending queue;
 static unsigned epoch = 1, flight;
-// A deliberate CDC disarm holds across route changes for maintenance and trials.
-// Normal operation needs no USB command. Only the selected BLE route arms touch.
-static bool accepting, inhibited;
+// A deliberate CDC disarm holds across route changes for maintenance and
+// trials. Normal operation needs no USB command. Only the selected route arms
+// touch.
+static bool accepting, inhibited, wired;
 static uint64_t since;
 static unsigned budget = CONFIG_TPS43_MIN_BUDGET_US;
 #define STALE_US (CONFIG_TPS43_CONTACT_TIMEOUT_MS * 1000u)
@@ -38,10 +40,22 @@ void output_reset(void) {
     K_SPINLOCK(&lock) { invalidate(); }
     wake(NULL);
 }
+void output_wake(void) { wake(NULL); }
+static void link_changed(bool usb) {
+    K_SPINLOCK(&lock) {
+        if (accepting && wired == usb)
+            invalidate();
+    }
+    wake(NULL);
+}
+void output_usb_changed(void) { link_changed(true); }
+void output_ble_changed(void) { link_changed(false); }
+
 void output_arm(bool enabled) {
     K_SPINLOCK(&lock) {
         inhibited = !enabled;
-        atomic_set(&stats.armed, enabled && atomic_get(&stats.selected));
+        atomic_set(&stats.armed,
+                   enabled && (atomic_get(&stats.selected) || atomic_get(&stats.feature)));
         invalidate();
     }
     wake(NULL);
@@ -90,10 +104,11 @@ static void sample_thread(void *a, void *b, void *c) { sensor_run(&default_profi
 K_THREAD_DEFINE(tps43_sensor, 4096, sample_thread, NULL, NULL, NULL, 7, 0, 500);
 
 // Only the system workqueue owns the encoder and retained reference. On this
-// Zephyr revision ATT allocates without blocking there. One submission per turn.
+// Zephyr revision ATT allocates without blocking there. One submission per
+// turn.
 static struct {
     struct bt_conn *peer;
-    unsigned generation, tail, attempts;
+    unsigned generation, tail, attempts, usb;
     uint64_t end, due, last_us;
     struct encoder enc;
     struct report last;
@@ -126,16 +141,33 @@ static bool inspect_link(struct bt_conn *c, unsigned *us) {
     atomic_set(&stats.interval, ci.le.interval);
     atomic_set(&stats.subscribed, sub);
     atomic_set(&stats.selected, ble);
+    atomic_set(&stats.wired, selected.transport == ZMK_TRANSPORT_USB);
     *us = CLAMP(ci.le.interval * 1250u, CONFIG_TPS43_MIN_BUDGET_US, CONFIG_TPS43_MAX_BUDGET_US);
     return ble && paired && sub && mtu >= TOUCH_MTU;
 }
 
+// USB shares a cable with recovery and Studio. Never disconnect it to cancel.
+// Clear each record's type, state and shape in place, then send a bare header.
+// No synthesized state-7 lift or button. Verify tap rejection on the Mac.
+static struct {
+    unsigned session;
+    struct report report;
+} clearing;
+
 static void abandon(void) {
-    // Never turn CANCEL into an observed lift. A link teardown clears a held
-    // gesture without completing a tap. macOS behavior needs hardware validation.
-    if (tx.exposed)
-        bt_conn_disconnect(tx.peer, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
-    bt_conn_unref(tx.peer);
+    if (tx.peer) {
+        if (tx.exposed)
+            bt_conn_disconnect(tx.peer, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+        bt_conn_unref(tx.peer);
+    } else if (tx.usb && tx.exposed) {
+        clearing.session = tx.usb;
+        clearing.report = tx.last;
+        clearing.report.active = false;
+        for (unsigned i = HEADER_BYTES; i < clearing.report.len; i += RECORD_BYTES) {
+            clearing.report.data[i + 3] &= 3;
+            memset(&clearing.report.data[i + 4], 0, 4);
+        }
+    }
     uint8_t next = tx.enc.next;
     memset(&tx, 0, sizeof tx);
     tx.enc.next = next;
@@ -149,15 +181,41 @@ static void pump(struct k_work *work) {
     unsigned us;
     bool usable = inspect_link(c, &us);
     uint64_t now = now_us();
+    unsigned ready = apple_usb_ready();
+    // The old host may be asleep. Retry its clear on resume, never on a new host.
+    // A stalled USB endpoint must not block BLE or the recovery thread.
+    if (clearing.session && clearing.session != apple_usb_session())
+        clearing.session = 0;
+    if (clearing.session && ready == clearing.session) {
+        struct report *r = &clearing.report;
+        apple_tail(r, 1, now / 1000);
+        if (!apple_usb_send(ready, r)) {
+            atomic_inc(&stats.usb_tx);
+            if (r->len == HEADER_BYTES)
+                clearing.session = 0;
+            else
+                r->len = HEADER_BYTES;
+        }
+    }
+    unsigned usb = atomic_get(&stats.wired) ? ready : 0;
+    atomic_set(&stats.feature, !!ready);
+    if (usb) {
+        usable = !clearing.session;
+        us = CONFIG_TPS43_MIN_BUDGET_US;
+    }
     bool obsolete = false;
     K_SPINLOCK(&lock) {
-        atomic_set(&stats.armed, !inhibited && atomic_get(&stats.selected));
+        atomic_set(&stats.armed, !inhibited && (atomic_get(&stats.selected) || usb));
         usable = usable && atomic_get(&stats.armed);
         budget = us;
-        if (tx.peer)
-            obsolete = tx.generation != epoch || !usable || c != tx.peer;
+        if (tx.peer || tx.usb)
+            obsolete =
+                tx.generation != epoch || !usable || usb != tx.usb || (tx.peer && c != tx.peer);
         else if (usable) {
-            tx.peer = bt_conn_ref(c);
+            wired = usb != 0;
+            tx.usb = usb;
+            if (!wired)
+                tx.peer = bt_conn_ref(c);
             tx.generation = epoch;
             since = now;
             accepting = true;
@@ -169,8 +227,8 @@ static void pump(struct k_work *work) {
         abandon();
         return;
     }
-    if (!tx.peer) {
-        later(250000);
+    if (!tx.peer && !tx.usb) {
+        later(clearing.session && ready ? 2000 : 250000);
         return;
     }
 
@@ -226,7 +284,8 @@ static void pump(struct k_work *work) {
     bool send = false;
     K_SPINLOCK(&lock) {
         if (epoch == tx.generation) {
-            flight++;
+            if (!tx.usb)
+                flight++;
             send = true;
         }
     }
@@ -239,7 +298,9 @@ static void pump(struct k_work *work) {
                                            .len = r.len,
                                            .func = completed,
                                            .user_data = (void *)(uintptr_t)tx.generation};
-    int rc = bt_gatt_notify_cb(tx.peer, &params);
+    int rc = tx.usb ? apple_usb_send(tx.usb, &r) : bt_gatt_notify_cb(tx.peer, &params);
+    if (!rc)
+        atomic_inc(tx.usb ? &stats.usb_tx : &stats.ble_tx);
     K_SPINLOCK(&lock) {
         if (epoch == tx.generation) {
             if (rc) {

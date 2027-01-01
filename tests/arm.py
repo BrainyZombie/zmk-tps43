@@ -114,7 +114,7 @@ if __name__ == "__main__":
         execute(
             "status",
             b"armed=0 sync=0 paired=0 pairing=0 sec=0 mtu=0 interval=0 sub=0 ble=0 "
-            b"valid=0 age=0 contacts=0 faults=0 dropped=0 err=0 up=0",
+            b"usb=0 feature=0 usb_tx=0 ble_tx=0 valid=0 age=0 contacts=0 faults=0 dropped=0 err=0 up=0",
         )
     for row in range(4):
         for col in range(6):

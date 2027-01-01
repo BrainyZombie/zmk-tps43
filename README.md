@@ -1,18 +1,19 @@
-# Corne TPS43 · macOS candidate 1
+# Corne TPS43 · macOS candidate 2
 
 The right half runs ZMK, the TPS43 and the Mac connection. The left half
 sends keys over the encrypted split and exposes only USB recovery. A single
 Mac pairing carries keyboard, consumer reports and native Apple multitouch.
 No companion app or serial command is required for daily use.
 
-**Installed on both halves on 2 January 2027.** See the [handoff](HANDOFF.md)
-for mac1 recovery and Studio checks. The [earlier gesture and typing trials](results/6b/README.md)
+**Right mac2 and unchanged left mac1 on 2 January 2027.** See the [handoff](HANDOFF.md)
+for USB trials, recovery and Studio checks. The [earlier gesture and typing trials](results/6b/README.md)
 belong to `corne-6b-verified`.
 
 ## Everyday use
 
-- Connecting the **right** USB data cable selects USB keyboard and consumer
-  output, with touch off. The left half still uses the wireless split. A
+- Connecting the **right** USB data cable selects USB keyboard, consumer
+  and native multitouch. Touch waits for a successful Mac feature read
+  and a new valid clear scan. The left half still uses the wireless split. A
   charge-only connection does not select USB keyboard mode.
 - Without USB HID, ZMK uses the connected BLE profile. Touch starts after
   encryption, subscription, a sufficient MTU and a new, valid all-clear scan.
@@ -30,8 +31,8 @@ belong to `corne-6b-verified`.
 
 ### ZMK Studio
 
-Use the right half in USB mode. The first serial function (interfaces 0/1)
-is reserved for recovery, followed by keyboard HID (2) and Studio (3/4).
+Use the right half in USB mode. The first serial function (interfaces 2/3)
+is reserved for recovery, followed by keyboard HID (4) and Studio (5/6).
 Choose the Studio port in ZMK Studio and press Lower+D when asked to unlock.
 Keep a reachable Studio unlock binding when editing. Save to persist changes
 on the right. Studio relocks when leaving USB or after ten idle minutes.
@@ -60,10 +61,10 @@ for image in 6BR 6BL; do
 done
 ```
 
-The default is 6BR. Output goes to `build/macos/<image>/zephyr/`, separate
+The default is 6BR. Output goes to `build/mac2/<image>/zephyr/`, separate
 from the tagged and rollback files. Always rebuild with `./build.sh`. It
-checks dependency revisions, applies `zmk.patch` to the pinned ZMK checkout
-and reverses it on exit. Direct Ninja misses the patch. The optional
+checks dependency revisions, applies `zmk.patch` and `zephyr.patch` to the
+pinned checkouts and reverses them on exit. Direct Ninja misses the patch. The optional
 [stock comparisons](BASELINE.md) lack recovery and must never be installed.
 
 `examples/corne/6b.conf` and `6b.dtsi` hold shared settings. The role
@@ -83,22 +84,26 @@ hash, interface classes, the recovery interface, exclusive port access,
 location, CRC and firmware version. Never enroll an unknown device or
 substitute the other side's pin.
 
-`TPS43_IMAGE=6BR` and `TPS43_IMAGE=6BL` select the mac1 versions by default.
+`TPS43_IMAGE=6BR` and `TPS43_IMAGE=6BL` select mac2 by default.
+Use `--mac1` for the installed left or a mac1 predecessor.
 Use `--baseline` only for a board still on the older tagged 6B firmware.
 For example, `TPS43_IMAGE=6BR python control.py --baseline status` expects
-`TPS43/6BR`. Without the flag it expects `TPS43/6BR-mac1`.
+`TPS43/6BR`. Without the flag it expects `TPS43/6BR-mac2`.
 
 | `python control.py` command | Effect |
 | --- | --- |
 | `status` | Right touch and host state, or left split state. Uptime and scan age are milliseconds. |
 | `keys` | Split security, queue drops and notification failures including retries. |
 | `arm` | Right only. Clear the diagnostic inhibit and request BLE. Wait for `sync=1` after a valid clear scan. |
+| `arm-usb` | Clear the inhibit on an already selected USB route with a successful feature read. |
 | `disarm` | Right only. Inhibit touch until arm or restart. An exposed contact can disconnect the shared host link. |
 | `usb` or `ble` | Select keyboard preference on the disarmed right. Release all keys first. |
 | `pair` | Request 120 seconds of host pairing on an empty right profile. |
 | `restart` or `bootloader` | Independent warm restart or direct UF2 on the selected side. See recovery below. |
 
-- If touch stays silent, check `paired=1`, `sec>=2`, `sub=1`, `mtu>=59`,
+- On USB check `usb=1 feature=1 armed=1 sync=1`. The `usb_tx` and `ble_tx`
+  counters count accepted touch submissions, including idle packets.
+  On BLE check `paired=1`, `sec>=2`, `sub=1`, `mtu>=59`,
   `ble=1`, advancing `valid`, fresh `age` and `err=0`. Lift all fingers
   after arm or reconnect. `interval` uses 1.25 ms units. `faults` includes
   palm rejection. `dropped` includes superseded and late samples.
@@ -111,8 +116,8 @@ For example, `TPS43_IMAGE=6BR python control.py --baseline status` expects
   images, **Lower+Ctrl clears the host bond**. Do not use it on those images.
   Never erase working bonds to repeat a trial.
 - During authorized diagnostic trials, explicitly disarm before selecting BLE
-  over CDC. The inhibit survives route changes until arm or restart. USB mode
-  alone only suppresses touch while USB is selected.
+  over CDC. The inhibit survives route changes until arm or restart. For USB trials
+  select `usb` while disarmed and use `arm-usb`.
 
 ## Recovery and authorized installation
 
@@ -132,7 +137,8 @@ The IQS sensor reset is separate.
 2. Select one role at a time with `export TPS43_IMAGE=6BR` or `6BL`.
    Confirm a clear, disarmed right, release all keys and unlock macOS.
    `python install.py --from-6b` requires the tagged predecessor on that side.
-   `python install.py` alone requires the mac1 version for a reinstall.
+   Use `python install.py --from-mac1` for the mac1 predecessor.
+   `python install.py` alone requires mac2 for a reinstall.
    It rechecks the image and both handlers, requests CDC UF2 entry and checks
    the sole associated boot volume at the same location and its metadata.
 3. Use `--resume` only for that uninterrupted installer session. A standalone
@@ -171,7 +177,7 @@ The IQS sensor reset is separate.
   transitions invalidate the output session. A retained connection reference
   and generation isolate reconnects and callbacks. Submitted data cannot be
   recalled. Local completion does not prove delivery to macOS.
-- Touch follows the ZMK BLE endpoint. Output requires an encrypted subscribed
+- Touch follows the selected ZMK endpoint. BLE requires an encrypted subscribed
   active profile, MTU at least 59 and a new valid empty scan. The encoder maps
   1024 × 1024 through the 180° orientation into a centered contact region.
   The module defaults to the full advertised 150 × 90 mm surface.
@@ -187,11 +193,30 @@ The IQS sensor reset is separate.
   A final lift starts the repeated and cleared lift records
   at +10 ms and idle headers from +20 through roughly 242 ms. A retouch
   interrupts the idle tail. No button bit or keyboard gesture is synthesized.
-- Cancellation while exposed tears down the BLE link to avoid completing
+- On BLE, cancellation while exposed tears down the BLE link to avoid completing
   a possible tap. This also interrupts the keyboard on that connection.
   Endpoint loss, disarm and unrecoverable delivery errors use the same
   conservative recovery. Confirm on macOS that cancellation never clicks.
   After reconnect, held fingers remain suppressed until a new empty scan.
+
+## Wired implementation
+
+The right uses all seven non-control IN endpoints. The installed Mac
+AppleUSBTopCase driver matches management on interface 0 and multitouch on 1.
+The Rust USB experiment's actuator had no physical output and is omitted on
+USB. BLE retains its three Apple services. Management answers the synthetic
+battery poll and rejects writes. The 110-byte USB map, ID-prefixed feature
+responses and 1 ms interrupt polling follow the Corne Rust USB experiment
+and ELAN reference. USB adds report ID 2 to the shared encoder payload.
+The maximum 57-byte packet fits one 64-byte interrupt transfer. The 72-byte
+device record uses EP0. Zephyr's CDC patch corrects the call management
+data interface for both relocated functions.
+
+USB cancellation clears state, type and shape before an idle header without
+sending a normal lift. Same-host clears can wait for resume. A new session
+discards old clears and requires a fresh handshake. The linked tests exercise
+this logic. False-click rejection during an active cancellation still needs
+hardware validation.
 
 ## Provenance
 
@@ -203,5 +228,6 @@ identity pattern, probe and verifier adapt zmk-multitouch-lab
 [ELAN-Magic-Trackpad](https://github.com/coelacant1/ELAN-Magic-Trackpad/tree/1852a569828aa1f690b21d7665c845a558c07474).
 ZMK patch context retains upstream MIT terms. Zephyr and modules retain
 their own licenses. See sources.lock for exact upstream revisions. USB
-1209/0006 and Apple-compatible BLE identification are personal test values.
+05ac/0265 on the right and Apple-compatible BLE identification are personal
+compatibility experiments. Revisit identifiers before distribution.
 Management battery data is synthetic and actuator writes have no effect.

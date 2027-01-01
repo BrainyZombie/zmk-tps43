@@ -8,6 +8,7 @@ if IMAGE not in ("6BR", "6BL"):
     raise ValueError("Select 6BR or 6BL")
 LEFT = IMAGE == "6BL"
 BASELINE = "TPS43/" + IMAGE
-VERSION = BASELINE + "-mac1"
+MAC1 = BASELINE + "-mac1"
+VERSION = BASELINE + "-mac2"
 ROOT = Path(__file__).resolve().parent
-Z = ROOT / "build" / "macos" / IMAGE / "zephyr"
+Z = ROOT / "build" / "mac2" / IMAGE / "zephyr"

@@ -118,7 +118,7 @@ def run(condition):
         (directory / "status.log").open("x") as log,
         (directory / "windows.log").open("x") as windows,
         subprocess.Popen(
-            [str(BUILD / "contacts"), "170", "--tps43"],
+            [str(BUILD / "mac2/contacts"), "170", "--tps43"],
             stdout=subprocess.DEVNULL,
             stderr=contacts,
         ) as proc,

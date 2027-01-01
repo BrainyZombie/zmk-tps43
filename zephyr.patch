@@ -1,0 +1,11 @@
+diff --git a/subsys/usb/device/class/cdc_acm.c b/subsys/usb/device/class/cdc_acm.c
+--- a/subsys/usb/device/class/cdc_acm.c
++++ b/subsys/usb/device/class/cdc_acm.c
+@@ -459,6 +459,7 @@
+ 		CONTAINER_OF(if_desc, struct usb_cdc_acm_config, if0);
+
+ 	desc->if0.bInterfaceNumber = bInterfaceNumber;
++	desc->if0_cm.bDataInterface = bInterfaceNumber + 1;
+ 	desc->if0_union.bControlInterface = bInterfaceNumber;
+ 	desc->if1.bInterfaceNumber = bInterfaceNumber + 1;
+ 	desc->if0_union.bSubordinateInterface0 = bInterfaceNumber + 1;

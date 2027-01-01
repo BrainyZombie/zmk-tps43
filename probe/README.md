@@ -6,13 +6,18 @@ after setup. Only the offline analysis tests run as part of ./test.sh.
 ```sh
 source env.sh
 ./probe/build.sh
-clang -O2 -Wall -Werror -F/System/Library/PrivateFrameworks -framework CoreFoundation -framework MultitouchSupport probe/contacts.c -o build/contacts
+mkdir -p build/mac2
+clang -O2 -Wall -Werror -F/System/Library/PrivateFrameworks -framework CoreFoundation -framework IOKit -framework MultitouchSupport probe/contacts.c -o build/mac2/contacts
 ```
 
-Use live tools only for coordinated, authorized trials of the mac1 pair.
+Use live tools only for coordinated, authorized trials of the mac2 right.
 Select 6BR. Keep both halves on USB with the sensor clear and both links
 encrypted. First use `python control.py disarm`, then `python control.py ble`.
-Verify `armed=0` and `ble=1`. The diagnostic inhibit survives route changes
+Verify `armed=0` and `ble=1`. For USB use `python control.py usb` instead,
+check `usb=1 feature=1`, and add `--usb` to recognition and trial commands.
+The observer labels the selected transport TPS43 and the alternate other-route.
+Check the header for `other_observed=1` before drawing conclusions about
+inactive-route silence. The diagnostic inhibit survives route changes
 until arm or restart. Avoid Lower+Ctrl on tagged hardware. Use only test
 keys. AppKit records local events without device attribution. Save any
 existing build/events.log before reopening the app. Keep all logs private.

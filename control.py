@@ -11,7 +11,7 @@ import zlib
 import serial
 from serial.tools import list_ports
 
-from image_config import BASELINE, LEFT, ROOT, VERSION
+from image_config import BASELINE, LEFT, MAC1, ROOT, VERSION
 
 PIN = ROOT / ".work" / ("left.sha256" if LEFT else "right.sha256")
 PRODUCT = "Corne 6B Left" if LEFT else "Corne TPS43 E5"
@@ -50,7 +50,7 @@ def fields(line):
     }
 
 
-def recovery_port(tree, *, baseline):
+def recovery_port(tree, *, baseline, mac1=False):
     ports = {n["IOCalloutDevice"] for n in tree if "IOCalloutDevice" in n}
     # Both tagged roles and the new left have only recovery. On the Studio
     # right, match the first CDC function by USB interface, never port suffix.
@@ -59,7 +59,8 @@ def recovery_port(tree, *, baseline):
         return ports.pop()
     require(len(ports) in (1, 2), "Unexpected CDC ports")
     functions = []
-    for first in (0, 3):
+    recovery = 0 if mac1 else 2
+    for first in (recovery, recovery + 3):
         matches = {
             entry["IOCalloutDevice"]
             for node in tree
@@ -68,7 +69,7 @@ def recovery_port(tree, *, baseline):
             for entry in walk(node)
             if "IOCalloutDevice" in entry
         }
-        if first and not matches:
+        if first != recovery and not matches:
             continue  # The Studio port need not be available to recover.
         require(len(matches) == 1, "Ambiguous CDC interface")
         functions.append(matches.pop())
@@ -79,13 +80,17 @@ def recovery_port(tree, *, baseline):
     return functions[0]
 
 
-def identify(*, baseline):
-    pid, classes = (7, {2, 10}) if LEFT else (6, {2, 3, 10})
+def identify(*, baseline, mac1=False):
+    require(not (baseline and mac1), "Select one predecessor")
+    classes = {2, 10} if LEFT else {2, 3, 10}
+    vid, pid = (
+        (0x1209, 7 if LEFT else 6) if LEFT or baseline or mac1 else (0x05AC, 0x0265)
+    )
     devices = [
         d
         for d in inventory()
         if (d.get("USB Product Name"), d.get("idVendor"), d.get("idProduct"))
-        == (PRODUCT, 0x1209, pid)
+        == (PRODUCT, vid, pid)
     ]
     require(len(devices) == 1, "Expected exactly one " + PRODUCT)
     device = devices[0]
@@ -101,11 +106,11 @@ def identify(*, baseline):
         {n["bInterfaceClass"] for n in tree if "bInterfaceClass" in n} == classes,
         "USB class mismatch",
     )
-    name = recovery_port(tree, baseline=baseline)
+    name = recovery_port(tree, baseline=baseline, mac1=mac1)
     require(
         name.startswith("/dev/cu.usbmodem")
         and any(
-            (p.device, p.product, p.vid, p.pid) == (name, PRODUCT, 0x1209, pid)
+            (p.device, p.product, p.vid, p.pid) == (name, PRODUCT, vid, pid)
             for p in list_ports.comports()
         ),
         "Unexpected CDC port",
@@ -124,21 +129,24 @@ def exchange(port, command):
 
 
 @contextlib.contextmanager
-def opened(*, baseline=False):
-    name, location = identify(baseline=baseline)
+def opened(*, baseline=False, mac1=False):
+    name, location = identify(baseline=baseline, mac1=mac1)
     with serial.Serial(
         name, 115200, timeout=1, write_timeout=0.5, exclusive=True
     ) as port:
         time.sleep(0.18)
         port.reset_input_buffer()
-        expected = BASELINE if baseline else VERSION
+        expected = BASELINE if baseline else MAC1 if mac1 else VERSION
         require(exchange(port, "version") == expected, "Unexpected firmware")
-        require(identify(baseline=baseline) == (name, location), "USB identity changed")
+        require(
+            identify(baseline=baseline, mac1=mac1) == (name, location),
+            "USB identity changed",
+        )
         yield port, location
 
 
-def request(command, *, baseline=False):
-    with opened(baseline=baseline) as (port, location):
+def request(command, *, baseline=False, mac1=False):
+    with opened(baseline=baseline, mac1=mac1) as (port, location):
         result = exchange(port, command)
         if command in ("restart", "bootloader"):
             require(
@@ -159,14 +167,19 @@ if __name__ == "__main__":
             "bootloader",
             "pair",
             "arm",
+            "arm-usb",
             "disarm",
             "keys",
             "usb",
             "ble",
         ],
     )
-    p.add_argument(
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--mac1", action="store_true", help="Expect the installed mac1 firmware"
+    )
+    mode.add_argument(
         "--baseline", action="store_true", help="Expect the tagged 6B firmware"
     )
     args = p.parse_args()
-    request(args.command, baseline=args.baseline)
+    request(args.command, baseline=args.baseline, mac1=args.mac1)

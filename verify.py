@@ -211,7 +211,8 @@ def verify():
                     )
         usb = elf.get_section_by_name("usb_descriptor").data()
         check(
-            struct.unpack_from("<HH", usb, 8) == (0x1209, 7 if LEFT else 6)
+            struct.unpack_from("<HH", usb, 8)
+            == ((0x1209, 7) if LEFT else (0x05AC, 0x0265))
             and (b"Corne 6B Left" if LEFT else b"Corne TPS43 E5") in usb,
             "USB ID",
         )
@@ -220,8 +221,12 @@ def verify():
             if usb[1] == 4:
                 classes.append(usb[5])
             usb = usb[usb[0] :]
-        check(classes == ([2, 10] if LEFT else [2, 10, 3, 2, 10]), "role USB classes")
+        check(
+            classes == ([2, 10] if LEFT else [3, 3, 2, 10, 3, 2, 10]),
+            "role USB classes",
+        )
         if not LEFT:
+            check(int(cfg["USB_REQUEST_BUFFER_SIZE"]) >= 72, "USB feature buffer")
             check("zmk,studio-rpc-uart = &studio;" in dts, "Studio UART")
             headers = (
                 Z / "include/generated/zephyr/devicetree_generated.h"
@@ -375,6 +380,21 @@ def check_elf(elf, payload):
         "zmk_studio_core_unlock",
         "set_layer_binding",
         "zmk_keymap_save_changes",
+    ):
+        check(name in syms, name)
+    check(
+        syms["pad_if"] == syms["__usb_descriptor_start"] + 27
+        and syms["cdc_acm_cfg_0"] == syms["pad_if"] + 50
+        and syms["hid_cfg_0"] == syms["cdc_acm_cfg_0"] + 66
+        and syms["cdc_acm_cfg_1"] == syms["hid_cfg_0"] + 25,
+        "USB function order",
+    )
+    for name in (
+        "pad_request",
+        "pad_descriptor",
+        "pad_complete",
+        "pad_status",
+        "apple_usb_send",
     ):
         check(name in syms, name)
     services = ["apple01_management", "apple02_touch", "apple03_actuator"]

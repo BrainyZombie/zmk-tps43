@@ -326,7 +326,7 @@ diff --git a/app/src/endpoints.c b/app/src/endpoints.c
 
  // Type for the deprecated SETTING_PREFERRED_TRANSPORT_V1 setting. To maintain backwards
  // compatibility when ZMK_TRANSPORT_NONE was inserted into the beginning of enum zmk_transport, the
-@@ -422,6 +422,21 @@
+@@ -422,6 +422,23 @@
  }
 
  static enum zmk_transport get_selected_transport(void) {
@@ -336,7 +336,9 @@ diff --git a/app/src/endpoints.c b/app/src/endpoints.c
 +    static bool wired_session;
 +    if (!zmk_usb_is_powered()) {
 +        wired_session = false;
-+    } else if (!wired_session && is_usb_ready()) {
++    }
++    extern bool tps43_new_usb_session(void);
++    if (is_usb_ready() && (tps43_new_usb_session() || !wired_session)) {
 +        wired_session = true;
 +        preferred_transport = ZMK_TRANSPORT_USB;
 +    }
@@ -348,7 +350,7 @@ diff --git a/app/src/endpoints.c b/app/src/endpoints.c
      switch (preferred_transport) {
      case ZMK_TRANSPORT_NONE:
          LOG_DBG("No endpoint transport selected");
-@@ -459,7 +474,7 @@
+@@ -459,7 +476,7 @@
  }
 
  static int zmk_endpoints_init(void) {
@@ -488,3 +490,153 @@ diff --git a/app/src/studio/rpc.c b/app/src/studio/rpc.c
      }
 
      framing_byte = FRAMING_EOF;
+diff --git a/app/src/usb.c b/app/src/usb.c
+--- a/app/src/usb.c
++++ b/app/src/usb.c
+@@ -21,6 +21,12 @@
+
+ static enum usb_dc_status_code usb_status = USB_DC_UNKNOWN;
+ static bool is_configured;
++#if IS_ENABLED(CONFIG_TPS43)
++// A rapid reset/replug can coalesce the disconnect and configure notifications.
++static atomic_t new_session;
++bool tps43_new_usb_session(void) { return atomic_clear(&new_session); }
++extern void tps43_keyboard_status(enum usb_dc_status_code status);
++#endif
+
+ static void raise_usb_status_changed_event(struct k_work *_work) {
+     raise_zmk_usb_conn_state_changed(
+@@ -66,6 +72,18 @@
+         zmk_usb_hid_set_protocol(HID_PROTOCOL_REPORT);
+     }
+ #endif
++#if IS_ENABLED(CONFIG_TPS43)
++    if (status == USB_DC_CONFIGURED) {
++        if (params && !*params) {
++            status = USB_DC_RESET; // SET_CONFIGURATION(0) removes the data route.
++        } else {
++            atomic_set(&new_session, 1);
++        }
++    }
++    if (status == USB_DC_INTERFACE || status == USB_DC_SET_HALT || status == USB_DC_CLEAR_HALT) {
++        return; // These requests do not change the cable session or resume a suspended bus.
++    }
++#endif
+     usb_status = status;
+     if (zmk_usb_get_conn_state() == ZMK_USB_CONN_HID) {
+         is_configured |= usb_status == USB_DC_CONFIGURED;
+@@ -73,6 +91,9 @@
+         is_configured = false;
+     }
+     k_work_submit(&usb_status_notifier_work);
++#if IS_ENABLED(CONFIG_TPS43)
++    tps43_keyboard_status(status);
++#endif
+ };
+
+ static int zmk_usb_init(void) {
+diff --git a/app/src/usb_hid.c b/app/src/usb_hid.c
+--- a/app/src/usb_hid.c
++++ b/app/src/usb_hid.c
+@@ -11,6 +11,7 @@
+ #include <zephyr/usb/class/usb_hid.h>
+
+ #include <zmk/usb.h>
++#include <zmk/endpoints.h>
+ #include <zmk/hid.h>
+ #include <zmk/keymap.h>
+
+@@ -87,6 +88,12 @@
+         }
+         break;
+     case HID_REPORT_TYPE_INPUT:
++#if IS_ENABLED(CONFIG_TPS43)
++        // GET_REPORT must never expose the other transport's keystrokes.
++        if (zmk_endpoint_get_selected().transport != ZMK_TRANSPORT_USB) {
++            return -ENOTSUP;
++        }
++#endif
+         switch (setup->wValue & HID_GET_REPORT_ID_MASK) {
+         case ZMK_HID_REPORT_ID_KEYBOARD: {
+             size_t size;
+@@ -184,7 +191,49 @@
+     .set_report = set_report_cb,
+ };
+
++#if IS_ENABLED(CONFIG_TPS43)
++static void retry_keyboard(struct k_work *work);
++K_WORK_DELAYABLE_DEFINE(keyboard_retry, retry_keyboard);
++static atomic_t dirty;
++static uint8_t dma_report[CONFIG_HID_INTERRUPT_EP_MPS];
++
++void tps43_keyboard_status(enum usb_dc_status_code status) {
++    if (status == USB_DC_RESET || status == USB_DC_DISCONNECTED || status == USB_DC_CONFIGURED) {
++        atomic_clear(&dirty);
++        k_sem_give(&hid_sem);
++    } else if (status == USB_DC_RESUME && atomic_get(&dirty)) {
++        k_work_reschedule(&keyboard_retry, K_NO_WAIT);
++    }
++}
++#endif
++
+ static int zmk_usb_hid_send_report(const uint8_t *report, size_t len) {
++#if IS_ENABLED(CONFIG_TPS43)
++    unsigned bit = report[0] == ZMK_HID_REPORT_ID_KEYBOARD ? 0 : 1;
++    if (zmk_usb_get_status() == USB_DC_SUSPEND) {
++        atomic_set_bit(&dirty, bit);
++        return usb_wakeup_request();
++    }
++    if (!zmk_usb_is_hid_ready() || len > sizeof(dma_report)) {
++        return -ENODEV;
++    }
++    int err = k_sem_take(&hid_sem, K_MSEC(30));
++    if (!err) {
++        // nrfx can retain the source until the IN completion callback.
++        memcpy(dma_report, report, len);
++        err = hid_int_ep_write(hid_dev, dma_report, len, NULL);
++        if (err) {
++            k_sem_give(&hid_sem);
++        }
++    }
++    if (err) {
++        atomic_set_bit(&dirty, bit);
++        k_work_reschedule(&keyboard_retry, K_MSEC(5));
++    } else {
++        atomic_clear_bit(&dirty, bit);
++    }
++    return err;
++#else
+     switch (zmk_usb_get_status()) {
+     case USB_DC_SUSPEND:
+         return usb_wakeup_request();
+@@ -203,7 +252,29 @@
+
+         return err;
+     }
+-}
++#endif
++}
++
++#if IS_ENABLED(CONFIG_TPS43)
++// Recover a missed release after suspend or backpressure. Once routed away,
++// only all-up reports may go to the old host. Never replay queued presses.
++static void retry_keyboard(struct k_work *work) {
++    if (!zmk_usb_is_hid_ready() || zmk_usb_get_status() == USB_DC_SUSPEND) {
++        return;
++    }
++    bool selected = zmk_endpoint_get_selected().transport == ZMK_TRANSPORT_USB;
++    if (atomic_test_bit(&dirty, 0)) {
++        struct zmk_hid_keyboard_report up = {.report_id = ZMK_HID_REPORT_ID_KEYBOARD};
++        zmk_usb_hid_send_report((uint8_t *)(selected ? zmk_hid_get_keyboard_report() : &up),
++                                sizeof(up));
++    }
++    if (atomic_test_bit(&dirty, 1)) {
++        struct zmk_hid_consumer_report up = {.report_id = ZMK_HID_REPORT_ID_CONSUMER};
++        zmk_usb_hid_send_report((uint8_t *)(selected ? zmk_hid_get_consumer_report() : &up),
++                                sizeof(up));
++    }
++}
++#endif
+
+ int zmk_usb_hid_send_keyboard_report(void) {
+     size_t len;

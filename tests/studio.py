@@ -10,7 +10,7 @@ from chords import call, hook, m, reports, symbols, test_chords
 
 root = Path(__file__).resolve().parents[1]
 proto = root / ".work/zmk/modules/msgs/zmk-studio-messages/proto/zmk"
-out = root / "build/macos/studio"
+out = root / "build/mac2/studio"
 out.mkdir(exist_ok=True)
 subprocess.run(
     ["protoc", f"--python_out={out}", *sorted(p.name for p in proto.glob("*.proto"))],

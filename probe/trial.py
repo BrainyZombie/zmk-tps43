@@ -8,6 +8,7 @@ from pathlib import Path
 
 from control import exchange, fields, opened, require
 from image_config import IMAGE, VERSION
+
 from .guide import guide, observe
 
 BUILD = Path("build")
@@ -20,8 +21,20 @@ SPLIT = """1   Move one finger, keep it down, add a second and scroll up and dow
 4   With three fingers, swipe all the way across to switch Spaces. Lift and stop."""
 
 
-def compare(path, steps):
-    require((BUILD / "contacts").is_file(), "Build the contact observer first")
+def compare(path, steps, usb):
+    route = "usb" if usb else "ble"
+    inactive = "ble_tx" if usb else "usb_tx"
+
+    def ready(s):
+        return s[route] and (
+            s["feature"] if usb else s["sub"] and s["sec"] >= 2 and s["mtu"] >= 59
+        )
+
+    if usb:
+        from .recognition import inspect_usb
+
+        inspect_usb()
+    require((BUILD / "mac2/contacts").is_file(), "Build the contact observer first")
     guide(f"{VERSION}   ·   Keep the pad clear until the instructions appear.")
     subprocess.run(["open", str(BUILD / "TPS43 Probe.app")], check=True)
     time.sleep(3)
@@ -34,9 +47,7 @@ def compare(path, steps):
             port,
             "ready",
             lambda s: (
-                s["sub"]
-                and s["sec"] >= 2
-                and s["mtu"] >= 59
+                ready(s)
                 and s["age"] < 500
                 and not s["err"]
                 and not s["armed"]
@@ -48,28 +59,36 @@ def compare(path, steps):
             require(before["split_sec"] >= 2, "Split unavailable")
             print("before", before, flush=True)
         with subprocess.Popen(
-            [str(BUILD / "contacts"), str(DURATION), "--tps43"],
+            [
+                str(BUILD / "mac2/contacts"),
+                str(DURATION),
+                "--usb" if usb else "--tps43",
+            ],
             stdout=subprocess.DEVNULL,
             stderr=out,
         ) as proc:
             try:
                 time.sleep(0.4)
                 require(proc.poll() is None, "Check the external trackpad identity")
-                observe(
+                clear = observe(
                     port,
                     "clear",
                     lambda s: (
                         not s["contacts"]
                         and not s["err"]
                         and s["age"] < 500
-                        and s["sub"]
-                        and s["sec"] >= 2
+                        and ready(s)
                     ),
                 )
-                require(exchange(port, "arm") == "ARM requested", "Arm failed")
-                observe(port, "armed", lambda s: s["armed"] and s["sync"], 5)
+                require(
+                    exchange(port, "arm-usb" if usb else "arm") == "ARM requested",
+                    "Arm failed",
+                )
+                observe(
+                    port, "armed", lambda s: ready(s) and s["armed"] and s["sync"], 5
+                )
                 guide(
-                    f"{VERSION} armed   ·   TPS43 only   ·   Keep the pointer inside the grid\n{steps}\nReturn to chat with ⌘Tab when finished."
+                    f"{VERSION} {route.upper()} armed   ·   TPS43 only   ·   Keep the pointer inside the grid\n{steps}\nReturn to chat with ⌘Tab when finished."
                 )
                 end = time.monotonic() + (38 if steps == SEATED else DURATION - 7)
                 started = None
@@ -81,14 +100,13 @@ def compare(path, steps):
                     print(time.monotonic(), status, file=log, flush=True)
                     if "armed=1 sync=1" not in status:
                         break
+                    state = fields(status)
+                    require(
+                        ready(state) and state[inactive] == clear[inactive],
+                        "Unexpected route or cross-route submission",
+                    )
                     if steps == SEATED:
-                        state = fields(status)
-                        if (
-                            state["err"]
-                            or state["age"] > 500
-                            or not state["ble"]
-                            or state["sec"] < 2
-                        ):
+                        if state["err"] or state["age"] > 500:
                             break
                         if state["contacts"] == 2 and started is None:
                             started = time.monotonic()
@@ -112,6 +130,7 @@ def compare(path, steps):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--usb", action="store_true")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--split", dest="steps", action="store_const", const=SPLIT)
     mode.add_argument("--seated", dest="steps", action="store_const", const=SEATED)
@@ -120,4 +139,4 @@ if __name__ == "__main__":
     path = BUILD / time.strftime("trial-%Y%m%d-%H%M%S")
     path.mkdir()
     print(path, flush=True)
-    compare(path, args.steps)
+    compare(path, args.steps, args.usb)

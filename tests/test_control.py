@@ -5,7 +5,7 @@ import zlib
 from unittest.mock import patch
 
 import control
-from image_config import BASELINE, LEFT, VERSION
+from image_config import BASELINE, LEFT, MAC1, VERSION
 
 
 def reply(body):
@@ -22,13 +22,14 @@ class PortSelection(unittest.TestCase):
                 "IORegistryEntryChildren": [{"IOCalloutDevice": port}],
             }
 
-        recovery = interface(1, "z")
-        studio = interface(4, "a")
+        recovery = interface(3, "z")
+        studio = interface(6, "a")
 
-        def choose(*nodes, baseline=False):
+        def choose(*nodes, baseline=False, mac1=False):
             return control.recovery_port(
                 list(control.walk({"IORegistryEntryChildren": nodes})),
                 baseline=baseline,
+                mac1=mac1,
             )
 
         self.assertEqual(choose(recovery, baseline=True), "z")
@@ -40,10 +41,15 @@ class PortSelection(unittest.TestCase):
                 choose(recovery, studio)
         else:
             self.assertEqual(choose(studio, recovery), "z")
+            old = interface(1, "z"), interface(4, "a")
+            self.assertEqual(choose(*old, mac1=True), "z")
+            with self.assertRaises(ValueError):
+                choose(studio, recovery, mac1=True)
             for bad in [
+                old,
                 (studio,),
-                (recovery, interface(1, "q")),
-                (recovery, interface(4, "z")),
+                (recovery, interface(3, "q")),
+                (recovery, interface(6, "z")),
             ]:
                 with self.assertRaises(ValueError):
                     choose(*bad)
@@ -71,6 +77,14 @@ class Client(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Unexpected firmware"):
                     control.request("restart", baseline=baseline)
                 self.port.write.assert_called_with(b"e5 version\n")
+
+    def test_mac1_predecessor(self):
+        self.port.read_until.return_value = reply(MAC1)
+        with control.opened(mac1=True):
+            pass
+        with self.assertRaisesRegex(ValueError, "Unexpected firmware"):
+            control.request("restart")
+        self.port.write.assert_called_with(b"e5 version\n")
 
     def test_reject_corruption_or_changed_port(self):
         self.port.read_until.return_value = reply(VERSION)[:-2] + b"x\n"

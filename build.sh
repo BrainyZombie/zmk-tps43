@@ -19,7 +19,9 @@ cd .work/zmk
 git diff --exit-code HEAD -- app
 git apply "$ROOT/zmk.patch"
 trap 'git apply -R "$ROOT/zmk.patch"' EXIT
-west build -s app -d "$ROOT/build/macos/$image" -b nice_nano@2.0.0/nrf52840/zmk -- \
+git -C zephyr apply "$ROOT/zephyr.patch"
+trap 'git -C zephyr apply -R "$ROOT/zephyr.patch"; git apply -R "$ROOT/zmk.patch"' EXIT
+west build -s app -d "$ROOT/build/mac2/$image" -b nice_nano@2.0.0/nrf52840/zmk -- \
   -DSHIELD=corne_$side -DKEYMAP_FILE="$cfg/macos.keymap" -DZMK_CONFIG="$cfg/config" -DZMK_EXTRA_MODULES="$ROOT" \
   -DEXTRA_DTC_OVERLAY_FILE="$cfg/6b-$side.overlay" \
   -DEXTRA_CONF_FILE="$conf"

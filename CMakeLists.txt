@@ -4,7 +4,7 @@ if(CONFIG_TPS43)
   target_sources(app PRIVATE
     src/sensor/bus.c src/sensor/iqs.c src/sensor/profile.c src/sensor/sensor_config.c
     src/sensor/supervisor.c src/sensor/track.c src/transport.c
-    src/apple/service.c src/apple/encoder.c src/apple/features.c)
+    src/apple/usb.c src/apple/service.c src/apple/encoder.c src/apple/features.c)
 endif()
 if(CONFIG_TPS43_LEFT OR CONFIG_TPS43)
   target_sources(app PRIVATE src/control.c src/split.c)

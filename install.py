@@ -80,6 +80,8 @@ def unlocked():
 def checked_build():
     image = verify()
     subprocess.run([sys.executable, "tests/arm.py"], check=True)
+    if not LEFT:
+        subprocess.run([sys.executable, "tests/usb_host.py"], check=True)
     return image
 
 
@@ -97,14 +99,14 @@ def resume():
     copy(image, location)
 
 
-def run(from_6b):
+def run(from_6b, from_mac1):
     require(unlocked(), "Unlock macOS before entering UF2")
     require(
         not bootloader() and not list(VOLUME.parent.glob("NICENANO*")),
         "An existing boot volume is present",
     )
     image = checked_build()
-    with opened(baseline=from_6b) as (port, location):
+    with opened(baseline=from_6b, mac1=from_mac1) as (port, location):
         if not LEFT:
             require("armed=0 " in exchange(port, "status"), "Disarm first")
         require(
@@ -197,6 +199,7 @@ def copy(image, location):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--from-mac1", action="store_true", help="Require installed mac1")
     mode.add_argument(
         "--from-6b",
         action="store_true",
@@ -211,4 +214,4 @@ if __name__ == "__main__":
     if args.resume:
         resume()
     else:
-        run(args.from_6b)
+        run(args.from_6b, args.from_mac1)

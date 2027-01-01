@@ -12,6 +12,12 @@
 #include "control.h"
 #include "service.h"
 
+const uint8_t management_map[] = {
+    0x06, 0x00, 0xff, 0x09, 0x0b, 0xa1, 0x01, 0x85, 0x90, 0x05, 0x85, 0x15,
+    0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x01, 0x09, 0x44, 0x81, 0x02,
+    0x09, 0x65, 0x25, 0x64, 0x81, 0x02, 0xc0,
+};
+
 // Give each GATT topology its own static address before ZMK calls bt_enable.
 // Use the device ID, distinct from the default Nordic device address.
 static int tps43_identity(void) {
@@ -33,7 +39,7 @@ static void reset_session(struct bt_conn *c, uint8_t reason) {
     struct bt_conn_info info;
     if (bt_conn_get_info(c, &info) || info.role != BT_CONN_ROLE_PERIPHERAL)
         return;
-    output_reset();
+    output_ble_changed();
     features = (struct features){.mode = 1};
 }
 BT_CONN_CB_DEFINE(tps43_link) = {.disconnected = reset_session};
@@ -92,7 +98,7 @@ static const uint8_t info[] = {0x11, 1, 0, 3};
     BT_GATT_DESCRIPTOR(BT_UUID_HIDS_REPORT_REF, ENC_R, read_ref, NULL, REF(id, type))
 static void subscription(const struct bt_gatt_attr *attr, uint16_t value) {
     if (!value)
-        output_reset();
+        output_ble_changed();
 }
 #define INPUT(id)                                                                                  \
     BT_GATT_CHARACTERISTIC(BT_UUID_HIDS_REPORT, BT_GATT_CHRC_READ | BT_GATT_CHRC_NOTIFY, ENC_R,    \

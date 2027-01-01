@@ -383,3 +383,174 @@ assert struct.unpack("<I", m.mem_read(q + 32, 4))[0] == 96
 print(
     "Linked split ignored insecure, malformed and host packets. All 21 lost-link releases fit under pressure."
 )
+
+# Same linked sensor sink, real USB descriptors, simultaneous subscribed Mac.
+# Exercise the nrfx boundary with explicit IN completions and a retained buffer.
+import usb_host
+
+usb_host.enumerate_usb()
+packets = []
+in_flight = None
+usb_errors = []
+
+
+def write_usb(ep, buf, n):
+    global in_flight
+    assert ep == 0x82 and 12 <= n <= 57 and in_flight is None
+    if usb_errors:
+        return usb_errors.pop(0)
+    m.mem_write(m.reg_read(UC_ARM_REG_R3), struct.pack("<I", n))
+    in_flight = buf
+    packets.append(bytes(m.mem_read(buf, n)))
+
+
+def complete_usb():
+    global in_flight
+    raw = packets[-1]
+    assert bytes(m.mem_read(in_flight, len(raw))) == raw
+    in_flight = None
+    call("pad_complete", 0x82, 2)
+
+
+def wired(t=0, complete=True):
+    before = len(packets)
+    assert not pump(t)
+    if len(packets) > before:
+        if complete:
+            complete_usb()
+        raw = packets[-1]
+        assert raw[:7] == b"\x02" + bytes(6)
+        return raw[1:]
+
+
+hook("usb_write", write_usb)
+endpoint = 1
+ble_count = len(sent)
+teardowns = len(disconnect)
+usb_host.bus(3)
+wired()
+publish()
+assert not wired()
+assert usb_host.request(1, 0x3D9)[1:9] == bytes.fromhex("98 3a 00 00 28 23 00 00")
+assert not wired()
+publish(2)
+assert not wired()
+publish()
+assert len(wired()) == 11
+publish(0, positions=[(512, 512)])
+start = wired(complete=False)
+assert coords(start) == [(128, -55)] and start[14] >> 5 == 3
+publish(1, 0)
+assert not wired()
+complete_usb()
+second = wired()
+assert second[19] == start[19] and second[14] >> 5 == 4 and second[23] >> 5 == 3
+publish(1, 1, 0, 0)
+assert len(wired()) == 47
+publish(1, 3, 1, 1, 0)
+usb_errors.append(-11)
+assert not wired()
+five = wired(2000)
+assert len(five) == 56 and five[23] >> 5 == 7 and five[50] >> 5 == 3
+# A BLE outage cannot cancel a USB gesture or require BLE to continue.
+call("reset_session", peer, 8)
+security = 0
+subscribed = False
+publish(3, 3, 3, 3, 3)  # invalid repeated lift for slot 1 cancels without a tap
+assert not wired()
+clear = wired()
+assert len(clear) == 56 and all(not (b & 0xFC) for b in clear[14::9])
+assert len(wired()) == 11
+publish()
+assert len(wired()) == 11
+publish(0)
+assert wired()[14] >> 5 == 3
+publish(3)
+assert wired()[14] >> 5 == 7
+assert wired(10000)[14] >> 5 == 7
+assert not (wired()[14] & 0xFC)
+assert len(wired(10000)) == 11
+print(
+    "USB shared encoder, staggered landing, DMA ownership, five records, retries and normal lift tail passed"
+)
+
+publish(0)
+assert wired()[14] >> 5 == 3
+usb_host.bus(5)
+assert not wired()
+publish(2)
+assert not wired()
+usb_host.bus(6)
+assert not (wired()[14] & 0xFC)
+assert len(wired()) == 11
+publish(2)
+assert not wired()
+publish()
+assert len(wired()) == 11
+publish(0)
+assert wired()[14] >> 5 == 3
+execute("disarm", b"DISARM")
+assert not wired()
+assert not (wired()[14] & 0xFC)
+assert len(wired()) == 11
+publish()
+assert not wired()
+execute("arm-usb", b"ARM requested")
+wired()
+publish()
+assert len(wired()) == 11
+publish(0)
+assert wired()[14] >> 5 == 3
+publish(3)
+assert not wired(51000)
+assert not (wired()[14] & 0xFC)
+assert len(wired()) == 11
+publish()
+assert len(wired()) == 11
+publish(0)
+assert wired()[14] >> 5 == 3
+usb_host.bus(4)
+assert not wired()
+usb_host.bus(3)
+assert not wired()
+publish()
+assert not wired()
+usb_host.request(1, 0x302)
+assert not wired()
+publish(2)
+assert not wired()
+publish()
+assert len(wired()) == 11
+assert len(sent) == ble_count and len(disconnect) == teardowns
+print(
+    "USB suspend, resume, disarm, stale lift, cable loss and fresh clear without BLE notifications passed"
+)
+
+security, subscribed = 2, True
+publish(0)
+assert wired()[14] >> 5 == 3
+endpoint = 2
+assert not wired()
+assert not (wired()[14] & 0xFC)
+assert len(wired()) == 11
+count = len(packets)
+publish(2)
+assert not pump()
+publish()
+assert len(pump()) == 11
+publish(0)
+assert pump()[14] >> 5 == 3
+usb_host.bus(5)
+usb_host.bus(6)
+publish(1)
+assert pump()[14] >> 5 == 4 and len(packets) == count
+endpoint = 1
+assert not wired() and len(disconnect) == teardowns + 1
+wired()
+publish(2)
+assert not wired()
+publish()
+assert len(wired()) == 11
+print(
+    "USB to BLE and back with live contacts, no cross-route motion, split isolated and fresh clear passed"
+)

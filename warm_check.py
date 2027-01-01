@@ -45,7 +45,7 @@ def restart():
             after == location
             and old != new
             and state["up"] < s["up"]
-            and (LEFT or not state["armed"]),
+            and (LEFT or not state["contacts"]),
             "Restart not confirmed",
         )
         print("New session, same hardware pin and location", VERSION, line, flush=True)
