@@ -148,3 +148,30 @@ both fingers and wait for the next prompt. Extra contacts or mixed
 direction events complicate scoring. The time difference between sampled
 CDC contacts and matching AppKit events includes the user's motion,
 host scheduling and polling. It is not transport latency.
+
+### Comparing the MacBook trackpad and TPS43
+
+Only run during a coordinated trial with the local probe in front. The
+optional observer uses the private macOS MultitouchSupport ABI described
+in the sibling Rust reference's ble-elan tools/padtest/src/macos/ffi.rs.
+It checks for one built-in and one external family 129 device of the
+expected size. Run recognition.py first to check the E5 driver. Keep
+other external trackpads disconnected. The observer logs all callbacks
+for these pads during the requested interval, including empty callbacks,
+transient contact IDs, states, shape and separation. It skips absolute
+coordinates and device identifiers. Keep recordings in ignored build.
+Use a new filename for a new trial. A reconnection needs a fresh observer.
+
+```sh
+clang -O2 -Wall -Werror -F/System/Library/PrivateFrameworks -framework CoreFoundation -framework MultitouchSupport probe/contacts.c -o build/contacts
+python recognition.py
+build/contacts 120 >/dev/null 2>build/compare-mt.log
+python probe/compare.py build/compare-mt.log build/events.log
+python probe/test_compare.py
+```
+
+The probe must already be running and touch deliberately armed. Move one
+finger and add the other while keeping the first down. Move both vertically.
+Lift and repeat on each device separately. Check the window focus log before
+interpreting results. AppKit has no source attribution here. The observer
+runs for up to 180 seconds and does not arm, disarm or reset the board.

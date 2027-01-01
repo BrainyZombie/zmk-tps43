@@ -186,3 +186,41 @@ over 100 ms and view changes, and ignores the first 80 ms of scrolling
 and first 250 ms of pointer samples to reduce boundary effects. The probe
 samples pointer totals every 250 ms. Local logs remain ignored. No image
 or setting changed during this investigation. Free practice remains armed.
+
+## Built-in trackpad comparison · 5A1
+
+[Host-side results](results/5a1/native-comparison.txt) from a two-minute
+coordinated test on macOS 27.2.1. The probe received ordinary AppKit
+events while a separate local process observed MultitouchSupport callbacks
+for the built-in pad and the sole matching external device. This is a
+private, version-dependent framework. The data are downstream of the
+drivers, not raw hardware packets. No firmware, BLE identity or settings
+changed. The comparison logger exited and free practice remained armed.
+
+The analyzer selects pairs with stable active IDs for at least 180 ms
+and one active contact within the preceding 150 ms. It counts empty
+callbacks, active-state loss, changes of ID and callback sequence gaps
+from that single contact through the pair. It treats states 3 and 4 as
+active. One uninterrupted first finger can participate in several pair
+intervals. The seven MacBook intervals come from two longer contact
+sequences. All three TPS43 intervals share one continuous first contact.
+These are descriptive observations, not independent success-rate trials.
+
+- Seven built-in intervals scrolled, all without blank callbacks, sequence
+  gaps, loss or replacement of the first active contact. The new contact
+  appeared in state 1 before state 3, sometimes through state 2. In two
+  windows only the arriving contact briefly stopped and restarted.
+- The three staggered TPS43 intervals also kept the initial contact
+  throughout with no gap or blank callback. All three moved the pointer
+  without scrolling. The new contact went directly to state 3 then 4.
+  A subsequent simultaneous two-finger start on the TPS43 scrolled.
+- The reported first/new type fields settled at 3/2 on the built-in pad
+  and 2/3 on TPS43. The incoming size varied on the built-in pad and was
+  fixed at 0.918 on TPS43. Median separations per pair were 16.4–35.1 mm
+  and 66.7–73.1 mm respectively, derived from normalized distances and
+  reported dimensions (124.8 × 76.8 and 150 × 90 mm). Even the wider
+  built-in attempt did not match TPS43 virtual spacing. The comparison
+  cannot isolate a cause. Do not synthesize a blank frame. A useful
+  next control is to match apparent spacing and landing order before
+  varying the second contact's onset alone. Pinch remains untested in
+  this comparison.

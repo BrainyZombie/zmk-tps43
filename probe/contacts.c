@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Local diagnostic only. ABI follows ble-elan tools/padtest/src/macos/ffi.rs.
+// Capture counts (including zero), transient contact IDs, state and geometry.
+// Do not record device identifiers, absolute finger positions or key events.
+#include <CoreFoundation/CoreFoundation.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+typedef struct {
+    int frame;
+    double stamp;
+    int id, state, type, hand;
+    float x, y, vx, vy, size;
+    int unused;
+    float angle, major, minor, mmx, mmy, mmvx, mmvy;
+    int extra[2];
+    float unk;
+} touch;
+_Static_assert(sizeof(touch) == 96 && offsetof(touch, id) == 16 && offsetof(touch, mmx) == 68,
+               "ABI");
+extern CFArrayRef MTDeviceCreateList(void);
+extern int MTDeviceGetFamilyID(void *, int *);
+extern bool MTDeviceIsBuiltIn(void *);
+extern int MTDeviceGetSensorSurfaceDimensions(void *, int *, int *);
+extern void MTRegisterContactFrameCallback(void *,
+                                           int (*)(void *, const touch *, int, double, int));
+extern int MTDeviceStart(void *, int);
+struct pad {
+    void *dev;
+    double w, h;
+    const char *name;
+};
+static struct pad pads[2] = {{.name = "built-in"}, {.name = "TPS43"}};
+
+static int frame(void *dev, const touch *t, int n, double stamp, int number) {
+    if (n < 0 || n > 16 || (!t && n))
+        return 0;
+    struct pad *p = dev == pads[0].dev ? &pads[0] : &pads[1];
+    if (dev != p->dev)
+        return 0;
+    double ts = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) * 1e-9;
+    double distance = n == 2 ? hypot((t[0].x - t[1].x) * p->w, (t[0].y - t[1].y) * p->h) : 0;
+    flockfile(stderr);
+    fprintf(stderr, "%.6f %s %d %.6f %d %.2f", ts, p->name, number, stamp, n, distance);
+    for (int i = 0; i < n; i++) {
+        fprintf(stderr, " %d/%d/%d/%d/%.3f/%.3f/%.3f", t[i].id, t[i].state, t[i].type, t[i].hand,
+                t[i].size, t[i].major, t[i].minor);
+    }
+    fputc('\n', stderr);
+    funlockfile(stderr);
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    int duration = argc == 2 ? atoi(argv[1]) : 0;
+    if (duration < 0 || duration > 180)
+        return 1;
+    CFArrayRef list = MTDeviceCreateList();
+    if (!list)
+        return 2;
+    for (int i = 0; i < CFArrayGetCount(list); i++) {
+        void *d = (void *)CFArrayGetValueAtIndex(list, i);
+        if (!d)
+            continue;
+        int f = 0, w = 0, h = 0;
+        MTDeviceGetFamilyID(d, &f);
+        MTDeviceGetSensorSurfaceDimensions(d, &w, &h);
+        int which = MTDeviceIsBuiltIn(d) ? 0 : 1;
+        if (which && !(f == 129 && w == 15000 && h == 9000))
+            continue;
+        struct pad *p = &pads[which];
+        if (p->dev || w <= 0 || h <= 0)
+            return 3;
+        p->dev = d;
+        p->w = w / 100.;
+        p->h = h / 100.;
+        fprintf(stderr, "# %s %.2f x %.2f\n", p->name, p->w, p->h);
+    }
+    if (!pads[0].dev || !pads[1].dev)
+        return 4;
+    if (!duration)
+        return 0;
+    for (int i = 0; i < 2; i++) {
+        MTRegisterContactFrameCallback(pads[i].dev, frame);
+        MTDeviceStart(pads[i].dev, 0);
+    }
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, duration, false);
+    return 0;
+}
