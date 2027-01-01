@@ -254,7 +254,7 @@ print("Linked 43 x 40 mm centered corners, midpoint, direct down and lift passed
 if VERSION.startswith("TPS43/6A"):
     from arm import output
 
-    from link_watch import fields
+    from link_watch import decoded, fields
 
     def metrics():
         # Execute the real CDC handler with an independently reconstructed reply.
@@ -272,7 +272,7 @@ if VERSION.startswith("TPS43/6A"):
     mtu = 23
     call("link_connected", peer)
     mtu = 247
-    call("link_mtu", peer, mtu, mtu)
+    call("link_mtu", peer, 527, mtu)
     now += 5000000
     call("link_updated", peer, 6, 0, 400)
     call("link_disconnected", peer, 19)
@@ -291,12 +291,21 @@ if VERSION.startswith("TPS43/6A"):
     )
     execute(
         "link 3",
-        b"seq=2 session=1 up=4000 kind=3 interval=24 latency=0 timeout=400 mtu=247 reason=0",
+        b"seq=2 session=1 up=4000 kind=3 interval=24 latency=0 timeout=400 mtu=527 reason=0",
     )
     execute(
         "link 4",
         b"seq=1 session=1 up=4000 kind=1 interval=24 latency=0 timeout=400 mtu=23 reason=0",
     )
+    setup, _, exchange = decoded(
+        [
+            {"session": 0, "kind": 3, "mtu": 23},
+            {"session": 1, "kind": 1, "mtu": 23},
+            {"session": 1, "kind": 3, "mtu": 527},
+        ]
+    )
+    assert setup["session"] == 1 and setup["mtu"] == 23
+    assert exchange["peer_rx"] == 527 and exchange["mtu"] == 247
     execute("link 10", b"ERR command")
     for _ in range(20):
         call("link_updated", peer, 9, 3, 401)

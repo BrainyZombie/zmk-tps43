@@ -1,0 +1,11 @@
+before {'armed': 0, 'sync': 0, 'paired': 1, 'pairing': 0, 'sec': 2, 'mtu': 247, 'interval': 12, 'sub': 1, 'ble': 1, 'valid': 367, 'age': 29, 'mode': 2, 'contacts': 0, 'down': 0, 'lift': 0, 'cancel': 0, 'faults': 0, 'sent': 0, 'dropped': 0, 'resets': 1, 'pressure': 0, 'err': 0, 'up': 19409}
+after armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=5849 age=17 mode=2 contacts=0 down=10 lift=10 cancel=0 faults=0 sent=5087 dropped=0 resets=4 pressure=0 err=0 up=94234
+round=1 fingers=1 n=969 seq_gaps=0 host_hz=121.53 device_hz=121.11 groups_hz=64.78 median_ms=14.307 p95_ms=15.462 p99_ms=29.996 max_ms=30.627 gt25ms=15 gt40ms=0
+round=1 fingers=2 n=773 seq_gaps=0 host_hz=96.75 device_hz=96.68 groups_hz=65.54 median_ms=14.494 p95_ms=15.625 p99_ms=29.969 max_ms=30.600 gt25ms=9 gt40ms=0
+round=2 fingers=1 n=987 seq_gaps=0 host_hz=123.57 device_hz=123.47 groups_hz=64.29 median_ms=13.299 p95_ms=15.434 p99_ms=30.051 max_ms=45.027 gt25ms=18 gt40ms=1
+round=2 fingers=2 excluded (contact count or identity changed)
+CDC samples 1139 interval, MTU, BLE, security, subscription {(12, 247, 1, 2, 1): 1139}
+round 1 fingers 1 pointer samples 32 precise vertical scroll 0
+round 1 fingers 2 pointer samples 0 precise vertical scroll 469
+round 2 fingers 1 pointer samples 32 precise vertical scroll 0
+round 2 fingers 2 pointer samples 0 precise vertical scroll 466

@@ -1,9 +1,54 @@
 # zmk-tps43
 
-Experiment 5 connects the right Corne's IQS572 to an Apple-compatible HID
+Experiments 5 and 6A connect the right Corne's IQS572 to an Apple-compatible HID
 service on the same encrypted Bluetooth LE connection as ZMK. This is an
 experimental personal compatibility build. See [current hardware status](HANDOFF.md)
 before doing anything with a board.
+
+## Experiment 6A · standalone right BLE host
+
+Read [HANDOFF.md](HANDOFF.md) for the installed version. Set
+`export TPS43_IMAGE=6A9` (default, request 9–12) or `export TPS43_IMAGE=6A6`
+(request 6–12) before building, testing or addressing that version.
+Each has its own build/right-6A* directory. For the saved original only,
+`export TPS43_IMAGE=5A5` selects build/right for verification and rollback.
+The installer verifies the original digest. The 6A build script refuses
+to overwrite it. Rebuild original sources at ddbc912 separately if needed.
+With the ignored pinned dependencies and toolchain in place, run serially
+
+```sh
+source env.sh
+for image in 6A9 6A6; do
+  TPS43_IMAGE=$image ./build.sh && TPS43_IMAGE=$image ./test.sh || exit 1
+done
+diff -u build/right-6A9/zephyr/.config build/right-6A6/zephyr/.config
+```
+
+Only BT_PERIPHERAL_PREF_MIN_INT should differ. The 5 s Zephyr automatic
+update remains enabled, including its upstream fallback behavior. No extra
+requests. Run `python link_watch.py --seconds 25` disarmed for status and the
+last 16 connection events. `python control.py metrics` reads the latest arm's
+delivery counters. See the [field definitions](results/6a/README.md).
+`python warm_check.py` deliberately restarts the selected pinned right and
+watches its return. For an authorized switch from 6A6 to 6A9 use
+`TPS43_IMAGE=6A9 python install.py --from-6a6`. To roll back from 6A9 use
+`TPS43_IMAGE=5A5 python install.py --from-6a9`. Keep the same image selected
+for any --resume. Follow the hardware rules below.
+
+Only with the user present and ready, run `python host_trial.py 6A9` (or
+6A6 or 5A5). It deliberately arms touch after focus, link and clear checks.
+Follow two rounds of 9 s motions. ⌘Tab ends the trial. Confirm disarm.
+Use --second-only after a completed first round if interrupted, or
+--last-pair for just the final pair. Analyze
+`python probe/windows.py <printed-directory>` for the middle 8 s per prompt.
+A contacts.log file argument instead selects the shorter historical analysis.
+Do not combine windows across lifts. The private framework and AppKit logs
+stay local. Use `python trial.py --host` for gestures and `python trial.py --spaces`
+with the two probe windows already set up. The switch can end the test on
+loss of focus. Check the active Space event separately from a partial reveal.
+Use `python probe/gestures.py <trial-directory>` on the captured trial. Check
+build/events.log for delayed Space changes. Save host_trial.py stdout for the
+before/after status and metrics. On 5A5, only status is available.
 
 ## Offline build
 
@@ -104,7 +149,8 @@ learned from an unconfirmed board. Keep the USB host trusted.
 | `python recognition.py` | Verify the native Apple driver and HID interfaces at one BLE location. |
 
 For authorized installs run ./test.sh against the exact candidate, then use
-`python install.py` from disarmed 5A5. For earlier disarmed images, use
+`python install.py --from-5a5` from disarmed 5A5. Use the exact predecessor
+flag for a different image. No flag expects the selected candidate already running. For earlier disarmed images, use
 the matching flag (`--from-5a4`, `--from-5a3`, `--from-5a2`, `--from-5a1`
 or `--from-4b4`). The installer enters UF2 by CDC,
 checks the sole bootloader and its associated disk on the same USB port,

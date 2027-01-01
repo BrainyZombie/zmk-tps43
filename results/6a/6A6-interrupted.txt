@@ -1,0 +1,10 @@
+before {'armed': 0, 'sync': 0, 'paired': 1, 'pairing': 0, 'sec': 2, 'mtu': 247, 'interval': 12, 'sub': 1, 'ble': 1, 'valid': 1640, 'age': 44, 'mode': 2, 'contacts': 0, 'down': 6, 'lift': 6, 'cancel': 0, 'faults': 0, 'sent': 0, 'dropped': 0, 'resets': 2, 'pressure': 0, 'err': 0, 'up': 46539}
+before replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=0 frames=0 max_us=0 over5=0 over10=0 over15=0 latency=22 timeout=200 budget=15000
+after armed=0 sync=0 paired=1 pairing=0 sec=0 mtu=0 interval=12 sub=0 ble=1 valid=5285 age=7 mode=0 contacts=1 down=11 lift=10 cancel=0 faults=0 sent=3388 dropped=0 resets=5 pressure=0 err=0 up=91540
+after replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=1 frames=3328 max_us=1618 over5=0 over10=0 over15=0 latency=22 timeout=200 budget=15000
+Incomplete trial 2 of 4 windows
+round=1 fingers=1 n=971 seq_gaps=0 host_hz=121.33 device_hz=121.20 groups_hz=64.79 median_ms=14.359 p95_ms=15.432 p99_ms=29.940 max_ms=59.980 gt25ms=14 gt40ms=1
+round=1 fingers=2 n=796 seq_gaps=0 host_hz=99.63 device_hz=99.57 groups_hz=65.04 median_ms=14.465 p95_ms=15.624 p99_ms=30.421 max_ms=45.605 gt25ms=15 gt40ms=1
+CDC samples 681 interval, MTU, BLE, security, subscription {(12, 247, 1, 2, 1): 681}
+round 1 fingers 1 pointer samples 32 precise vertical scroll 0
+round 1 fingers 2 pointer samples 0 precise vertical scroll 471

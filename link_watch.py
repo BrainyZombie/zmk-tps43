@@ -27,6 +27,19 @@ def history(port):
     raise RuntimeError("Connection history changing too fast")
 
 
+def decoded(events):
+    # Zephyr calls att_mtu_updated with the peer's receive limit (TX), including
+    # a 23-byte initialization before .connected. One UATT bearer, local RX 247.
+    for i, raw in enumerate(events):
+        e = raw.copy()
+        if e["kind"] == 3:
+            e["peer_rx"] = e["mtu"]
+            e["mtu"] = min(247, e["peer_rx"])
+            if i + 1 < len(events) and events[i + 1]["kind"] == 1:
+                e["session"] = events[i + 1]["session"]
+        yield e
+
+
 def watch(seconds):
     with opened() as (port, _):
         start = time.monotonic()
@@ -51,7 +64,7 @@ def watch(seconds):
                 break
             time.sleep(0.25)
         if IMAGE != "5A5":
-            for event in history(port):
+            for event in decoded(history(port)):
                 print("event", *[f"{k}={v}" for k, v in event.items()])
         print("final", exchange(port, "status"))
 

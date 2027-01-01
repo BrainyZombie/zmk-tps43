@@ -1,0 +1,6 @@
+before {'armed': 0, 'sync': 0, 'paired': 1, 'pairing': 0, 'sec': 2, 'mtu': 247, 'interval': 12, 'sub': 1, 'ble': 1, 'valid': 6202, 'age': 18, 'mode': 2, 'contacts': 0, 'down': 10, 'lift': 10, 'cancel': 0, 'faults': 0, 'sent': 5087, 'dropped': 0, 'resets': 4, 'pressure': 0, 'err': 0, 'up': 111914}
+after armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=7279 age=50 mode=2 contacts=0 down=12 lift=12 cancel=0 faults=0 sent=6128 dropped=0 resets=7 pressure=0 err=0 up=125896
+Incomplete trial 1 of 4 windows
+round=2 fingers=2 n=756 seq_gaps=0 host_hz=94.80 device_hz=94.64 groups_hz=65.67 median_ms=14.548 p95_ms=15.561 p99_ms=30.255 max_ms=30.617 gt25ms=8 gt40ms=0
+CDC samples 207 interval, MTU, BLE, security, subscription {(12, 247, 1, 2, 1): 207}
+round 2 fingers 2 pointer samples 0 precise vertical scroll 477

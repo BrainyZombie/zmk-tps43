@@ -1,0 +1,13 @@
+36077.06102 A state key=1 active=1 full=0 visible=1 inside=1
+36097.33569 A pointer
+36097.58614 A pointer
+36097.83616 A pointer
+36098.08619 A pointer
+36098.33631 A pointer
+36098.58660 A pointer
+36098.83618 A pointer
+36099.08616 A pointer
+36099.33636 A pointer
+36099.58620 A pointer
+36099.83648 A pointer
+36105.73606 A state key=0 active=1 full=0 visible=1 inside=1

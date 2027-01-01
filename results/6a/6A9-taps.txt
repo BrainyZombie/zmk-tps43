@@ -1,0 +1,15 @@
+ready armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=10360 age=42 mode=2 contacts=0 down=38 lift=38 cancel=0 faults=0 sent=8694 dropped=0 resets=10 pressure=0 err=0 up=184783
+clear armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=10369 age=4 mode=2 contacts=0 down=38 lift=38 cancel=0 faults=0 sent=8694 dropped=0 resets=10 pressure=0 err=0 up=185196
+armed armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=10370 age=13 mode=2 contacts=0 down=38 lift=38 cancel=0 faults=0 sent=8695 dropped=0 resets=11 pressure=0 err=0 up=185255
+armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=10800 age=21 mode=2 contacts=0 down=44 lift=44 cancel=0 faults=0 sent=9063 dropped=0 resets=13 pressure=0 err=0 up=198580
+replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=1 frames=189 max_us=1525 over5=0 over10=0 over15=0 latency=22 timeout=200 budget=15000
+Focused events {'click-down': 5, 'click-up': 5, 'pointer': 5}
+Magnify {}
+Maximum active contacts 1
+New contacts per callback {1: 6} departures {1: 6}
+Short single contact, host ms 60 click down/up 1 1
+Short single contact, host ms 47 click down/up 1 1
+Short single contact, host ms 90 click down/up 1 1
+Short single contact, host ms 104 click down/up 1 1
+Short single contact, host ms 60 click down/up 1 1
+TPS43

@@ -1,0 +1,13 @@
+before {'armed': 0, 'sync': 0, 'paired': 1, 'pairing': 0, 'sec': 2, 'mtu': 247, 'interval': 12, 'sub': 1, 'ble': 1, 'valid': 368, 'age': 37, 'mode': 3, 'contacts': 0, 'down': 0, 'lift': 0, 'cancel': 0, 'faults': 0, 'sent': 0, 'dropped': 0, 'resets': 1, 'pressure': 0, 'err': 0, 'up': 19666}
+before replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=0 frames=0 max_us=0 over5=0 over10=0 over15=0 latency=22 timeout=200 budget=15000
+after armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=6312 age=20 mode=2 contacts=0 down=8 lift=8 cancel=0 faults=0 sent=5709 dropped=0 resets=4 pressure=0 err=0 up=92890
+after replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=1 frames=5559 max_us=1526 over5=0 over10=0 over15=0 latency=22 timeout=200 budget=15000
+round=1 fingers=1 n=993 seq_gaps=0 host_hz=124.08 device_hz=123.95 groups_hz=65.42 median_ms=14.250 p95_ms=15.387 p99_ms=29.723 max_ms=45.133 gt25ms=12 gt40ms=1
+round=1 fingers=2 n=789 seq_gaps=0 host_hz=98.75 device_hz=98.66 groups_hz=64.91 median_ms=14.467 p95_ms=15.648 p99_ms=30.026 max_ms=30.744 gt25ms=16 gt40ms=0
+round=2 fingers=1 n=996 seq_gaps=0 host_hz=124.45 device_hz=124.25 groups_hz=65.67 median_ms=14.364 p95_ms=15.386 p99_ms=16.965 max_ms=30.526 gt25ms=8 gt40ms=0
+round=2 fingers=2 n=799 seq_gaps=0 host_hz=100.00 device_hz=99.84 groups_hz=65.54 median_ms=14.454 p95_ms=15.610 p99_ms=29.860 max_ms=30.886 gt25ms=10 gt40ms=0
+CDC samples 1114 interval, MTU, BLE, security, subscription {(12, 247, 1, 2, 1): 1114}
+round 1 fingers 1 pointer samples 32 precise vertical scroll 0
+round 1 fingers 2 pointer samples 0 precise vertical scroll 430
+round 2 fingers 1 pointer samples 32 precise vertical scroll 0
+round 2 fingers 2 pointer samples 0 precise vertical scroll 434

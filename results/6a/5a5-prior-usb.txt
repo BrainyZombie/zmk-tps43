@@ -1,0 +1,10 @@
+first_seq=2 fingers=1 n=70 seq_gaps=0 host_hz=117.99 device_hz=117.35 groups_hz=63.27 median_ms=14.323 p95_ms=15.487 p99_ms=30.154 max_ms=30.154 gt25ms=2 gt40ms=0
+first_seq=98 fingers=2 n=55 seq_gaps=0 host_hz=92.29 device_hz=90.30 groups_hz=64.95 median_ms=14.614 p95_ms=15.700 p99_ms=29.836 max_ms=29.836 gt25ms=1 gt40ms=0
+first_seq=296 fingers=1 n=71 seq_gaps=0 host_hz=119.64 device_hz=115.13 groups_hz=64.97 median_ms=13.962 p95_ms=15.555 p99_ms=30.028 max_ms=30.028 gt25ms=1 gt40ms=0
+first_seq=512 fingers=2 n=54 seq_gaps=0 host_hz=90.69 device_hz=89.98 groups_hz=63.31 median_ms=14.618 p95_ms=15.833 p99_ms=30.501 max_ms=30.501 gt25ms=2 gt40ms=0
+first_seq=673 fingers=1 n=72 seq_gaps=0 host_hz=121.25 device_hz=119.93 groups_hz=59.78 median_ms=2.217 p95_ms=27.430 p99_ms=30.809 max_ms=30.809 gt25ms=4 gt40ms=0
+first_seq=819 fingers=2 n=54 seq_gaps=0 host_hz=90.59 device_hz=90.60 groups_hz=61.53 median_ms=14.533 p95_ms=29.873 p99_ms=30.383 max_ms=30.383 gt25ms=3 gt40ms=0
+first_seq=1015 fingers=1 n=72 seq_gaps=0 host_hz=118.42 device_hz=118.14 groups_hz=65.05 median_ms=14.412 p95_ms=15.521 p99_ms=30.618 max_ms=30.618 gt25ms=1 gt40ms=0
+first_seq=1101 fingers=2 n=54 seq_gaps=0 host_hz=90.56 device_hz=90.29 groups_hz=64.94 median_ms=14.641 p95_ms=15.481 p99_ms=30.483 max_ms=30.483 gt25ms=1 gt40ms=0
+first_seq=1232 fingers=1 n=70 seq_gaps=0 host_hz=117.94 device_hz=116.75 groups_hz=64.96 median_ms=14.441 p95_ms=15.397 p99_ms=30.171 max_ms=30.171 gt25ms=1 gt40ms=0
+first_seq=1361 fingers=2 n=57 seq_gaps=0 host_hz=95.70 device_hz=96.05 groups_hz=64.94 median_ms=14.509 p95_ms=15.574 p99_ms=30.417 max_ms=30.417 gt25ms=1 gt40ms=0

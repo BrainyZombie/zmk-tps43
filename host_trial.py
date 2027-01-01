@@ -36,12 +36,14 @@ def status(port, log):
     return now, s
 
 
-def motion(port, proc, log, windows):
-    for repeat in (1, 2):
+def motion(port, proc, log, windows, first, pair_only):
+    for repeat in range(first, 3):
         for count, task in [
             (1, "ONE finger in small circles"),
             (2, "TWO fingers up and down together"),
         ]:
+            if pair_only and count == 1:
+                continue
             start = None
             deadline = time.monotonic() + 32
             last = ""
@@ -74,16 +76,18 @@ def motion(port, proc, log, windows):
                 time.sleep(0.055)
 
 
-def run(version):
+def run(version, first, pair_only):
     inspect()
     directory = BUILD / time.strftime(f"host-{version}-%Y%m%d-%H%M%S")
     directory.mkdir()
     print(directory, flush=True)
-    guide(f"{version}   ·   Keep the TPS43 clear. Wait for the motion prompts.")
+    guide(
+        f"{version}   ·   Center the pointer with the Mac trackpad. Keep TPS43 clear until prompted."
+    )
     if (BUILD / "events.log").exists():
         shutil.copyfile(BUILD / "events.log", directory / "previous.log")
     subprocess.run(["open", str(BUILD / "TPS43 Probe.app")], check=True)
-    time.sleep(1)
+    time.sleep(5)
     with (
         opened(predecessor=version) as (port, _),
         (directory / "contacts.log").open("x") as contacts,
@@ -122,7 +126,7 @@ def run(version):
                     time.sleep(0.04)
                 else:
                     raise RuntimeError("No sync")
-                motion(port, proc, log, windows)
+                motion(port, proc, log, windows, first, pair_only)
             finally:
                 require(exchange(port, "disarm") == "DISARM", "Check disarm manually")
                 after = exchange(port, "status")
@@ -139,4 +143,7 @@ def run(version):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", choices=("5A5", "6A9", "6A6"))
-    run(parser.parse_args().version)
+    parser.add_argument("--second-only", action="store_true")
+    parser.add_argument("--last-pair", action="store_true")
+    args = parser.parse_args()
+    run(args.version, 2 if args.second_only or args.last_pair else 1, args.last_pair)

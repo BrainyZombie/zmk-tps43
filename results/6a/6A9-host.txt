@@ -1,0 +1,23 @@
+ready armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=6564 age=49 mode=2 contacts=0 down=8 lift=8 cancel=0 faults=0 sent=5709 dropped=0 resets=4 pressure=0 err=0 up=105539
+clear armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=6573 age=12 mode=2 contacts=0 down=8 lift=8 cancel=0 faults=0 sent=5709 dropped=0 resets=4 pressure=0 err=0 up=105953
+armed armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=6574 age=20 mode=2 contacts=0 down=8 lift=8 cancel=0 faults=0 sent=5710 dropped=0 resets=5 pressure=0 err=0 up=106011
+armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=9262 age=17 mode=2 contacts=0 down=22 lift=22 cancel=0 faults=0 sent=8216 dropped=0 resets=7 pressure=0 err=0 up=150299
+replaced=0 late=0 skipped=0 overflow=0 stale=0 failed=0 peak_depth=1 frames=2237 max_us=1587 over5=0 over10=0 over15=0 latency=22 timeout=200 budget=15000
+Focused events {'pointer': 15, 'scroll': 323, 'magnify': 312, 'rotate': 15, 'click-down': 4, 'click-up': 4}
+Magnify {'in': 158, 'out': 154}
+Maximum active contacts 2
+New contacts per callback {1: 10, 2: 2} departures {1: 10, 2: 2}
+Short single contact, host ms 120 click down/up 1 1
+Short single contact, host ms 105 click down/up 1 1
+Short single contact, host ms 75 click down/up 1 1
+Short single contact, host ms 75 click down/up 0 0
+Short single contact, host ms 75 click down/up 1 1
+35986.23 prior=1 prior_s=0.73 pair_s=1.97 pointer_samples=0 scroll_events=77 magnify_events=0 dropped=0
+35990.06 prior=1 prior_s=1.80 pair_s=2.07 pointer_samples=0 scroll_events=98 magnify_events=0 dropped=0
+35996.71 prior=1 prior_s=0.92 pair_s=10.17 pointer_samples=0 scroll_events=0 magnify_events=311 dropped=0
+36007.82 prior=0 prior_s=0.86 pair_s=1.64 pointer_samples=0 scroll_events=61 magnify_events=0 dropped=0
+36009.97 prior=0 prior_s=0.44 pair_s=1.59 pointer_samples=0 scroll_events=71 magnify_events=0 dropped=0
+TPS43
+pair_frame=98 duration_ms=2011 seq_gaps=0 blank=0 inactive=0 original_active=True new_states=3->4 spacing_mm=20.5 first/new_types=2/3 new_size_at_start=0.477 scroll=79 pointer_samples=0
+pair_frame=520 duration_ms=2085 seq_gaps=0 blank=0 inactive=0 original_active=True new_states=3->4 spacing_mm=20.4 first/new_types=2/3 new_size_at_start=0.398 scroll=98 pointer_samples=0
+pair_frame=875 duration_ms=10200 seq_gaps=0 blank=0 inactive=0 original_active=True new_states=3->4 spacing_mm=39.4 first/new_types=2/3 new_size_at_start=0.398 scroll=0 pointer_samples=0

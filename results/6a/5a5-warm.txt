@@ -1,0 +1,6 @@
+Before TPS43/5A5 armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=10752 age=12 mode=3 contacts=0 down=49 lift=45 cancel=4 faults=21958 sent=0 dropped=0 resets=2 pressure=0 err=0 up=894751
+RESTART acknowledged
+New session, same right pin and location TPS43/5A5 armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=19 age=96 mode=3 contacts=0 down=0 lift=0 cancel=0 faults=1 sent=0 dropped=0 resets=2 pressure=0 err=0 up=3636
+sample 5217 sec=2 sub=1 ble=1 interval=12 mtu=247
+sample 30414 sec=2 sub=1 ble=1 interval=12 mtu=247
+final armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=198 age=17 mode=3 contacts=0 down=0 lift=0 cancel=0 faults=1 sent=0 dropped=0 resets=2 pressure=0 err=0 up=30423

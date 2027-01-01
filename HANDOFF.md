@@ -1,6 +1,118 @@
+# Experiment 6A · right host BLE · 1 January 2027
+
+**Keep 5A5 settings. Original 5A5 restored on the right, disarmed.**
+For this checkout use `source env.sh` and `export TPS43_IMAGE=5A5` for
+CDC control of that board. The default 6A9 client rejects older versions.
+The original firmware commit is ddbc912. The instrumented builds use
+62ee8c4 on experiment/6a-host-ble, branched from clean a5db25d.
+No split, matrix, other controllers, new pairing or battery work.
+
+## What changed and what the Mac chose
+
+[Reproduce](README.md#experiment-6a--standalone-right-ble-host) and
+[read the measurements and recovery log](results/6a/README.md).
+Use 9–12 × 1.25 ms, preferred latency 0, supervision timeout 400 × 10 ms,
+MTU 247, ATT and ACL TX counts 12. Same bond, HID layout, direct landings,
+measured shape, centered 43 × 40 mm, 390 kHz, split factor 8, 6 ms target,
+thresholds and Follow schedule. No application renegotiation or sensor changes.
+All dependencies checked against sources.lock, SDK 0.17.0. Both links used
+209368 flash bytes and 88156 RAM bytes. Resolved 6A9 config matches 5A5.
+The only config difference for 6A6 is minimum 6 instead of 9.
+
+- Before updates, 5A5 returned at 15 ms, encrypted MTU 247 on
+  [two](results/6a/5a5-warm.txt) [restarts](results/6a/5a5-warm-repeat.txt).
+  Its status lacks latency and timeout. Initially PALM was asserted for over
+  six minutes while disarmed. It cleared before any reset. Cause unknown.
+  One fault was already counted at first reconnect and did not increase.
+- All seven recorded instrumented connections (four 6A9, three 6A6)
+  started at 30 ms, latency 0, timeout 720 ms and MTU 23. The peer RX
+  limit rose to 527 with effective MTU 247. By about 1.2 s after connection,
+  the Mac selected 15 ms, latency 22 and timeout 2 s. Another parameter
+  callback about 5 s after connection reported the same values, consistent
+  with Zephyr's delayed update. The first two installs were observed past
+  30 s uptime. Peripheral latency is permission to skip events.
+  Actual skips, air traffic and touch-to-screen latency were not measured.
+- No consistent improvement from 6–12. In equal 32 s active interiors,
+  6A6 had 44 gaps over 25 ms, worst 59.980 ms. 6A9 had 46, worst
+  45.133 ms. Both were around 65 groups/s at a 3 ms cutoff. Manual
+  motion, Mac scheduling and few long gaps limit attribution. No queue
+  replacements, late motion, overflow, submission errors or cancellations
+  during the instrumented motion trials. Peak queue depth one, maximum
+  sampled age 1.618 ms on 6A6 and 1.526 ms on 6A9. Keep the separate
+  15 ms motion budget floor. A narrower interval or changed latency
+  preference is a separate experiment if a repeatable deficit emerges.
+
+The [restored original](results/6a/5a5-restored.txt) ran the same two
+rounds **after** both instrumented trials because the user was available
+for motion after installation. Initial 5A5 measurements were idle and
+reconnect plus [prior USB motion](results/6a/5a5-prior-usb.txt).
+The matched 5A5 reference gave 121.53 and 123.57 callbacks/s with one
+finger and 96.75 and 94.80 with two. One [pair window](results/6a/5A5-first.txt)
+had a transient contact change and was [repeated](results/6a/5A5-motion.txt).
+No synthetic input or cable removal. No claim of a throughput gain
+from instrumentation. Two rounds per build cannot control changes in
+motion or RF conditions. [Final state](results/6a/final.txt).
+
+## Focused hardware checks on 6A9
+
+[Two staggered joins](results/6a/6A9-host.txt) kept the original contact
+and produced 79 and 98 precise moving vertical scroll events. Adding the
+second after about 0.92 s of pointing yielded zoom. AppKit recorded 158
+positive and 154 negative magnification events across the trial. Two
+callbacks each introduced two contacts and two callbacks each removed
+two. Five short contacts yielded four click pairs. A separate
+[isolated repeat](results/6a/6A9-taps.txt) gave five of five and pointer
+movement. No drop or fault explains the missing pair. AppKit is not
+source-specific. Do not infer a reliable recognition rate.
+
+[Three contacts](results/6a/6A9-spaces-out.txt) and a
+[completed switch from A to B](results/6a/6A9-spaces-events.txt)
+were seen at corrected scale. Five contact lifetimes included changes
+between two and three active fingers. The Space notification followed the
+guard disarm as the first view disappeared. No reverse swipe claimed.
+
+[Held reconnect](results/6a/6A9-hold.txt) was a deliberate disarm with
+one finger present. Between disconnected and subscribed status samples
+were 2.760 s. Submissions stayed at 9073 through the 8.025 s re-arm check,
+advanced once on release and resumed on fresh touch. [Pointer samples,
+no click](results/6a/6A9-hold-events.txt). See [link history](results/6a/6A9-hold-link.txt).
+The callback timestamps describe stack notifications, not RF outage length.
+
+## Offline limits and recovery for every next experiment
+
+[6A9](results/6a/6A9-offline.txt), [6A6](results/6a/6A6-offline.txt)
+and [5A5 rollback](results/6a/5A5-offline.txt) passed linked and host checks.
+Both 6A UF2 payloads span 0x26000–0x591FF, last page through 0x59FFF.
+5A5 ends at 0x58CFF. Keep 0x80000–0x83FFF experimental NVS isolated.
+Preserve MBR, S140, bootloader, settings and bonds. Simulated 7.5 and
+11.25 ms links retained the 15 ms floor. Linked tests covered delayed
+updates, ring wrap, motion coalescing, late motion, transitions, 50 ms
+stale cancellation, retries and overflow. These were injected conditions.
+
+Every experimental image, **including probes and both future split roles**,
+requires its own independent dedicated USB CDC recovery thread for warm
+restart and direct UF2 entry without BLE, sensor, viewer, keymap, matrix
+or input. Only ZMK enables USB, exactly once. Verify linked handlers armed
+and disarmed, image identity, application bounds and target boot request
+before installing. Test both on the confirmed board and record them.
+Use software routinely. The right switch is unreliable. On this right
+nRF52840-nicenano UF2 0.6.0 S140 6.1.1, ACK then 250 ms, GPREGRET[0]
+0x00/0x57 then SYS_REBOOT_WARM. Verify separately for any other target.
+
+6B has not started. Plan right as split central and host peripheral.
+Separate inter-half pairing from the host profile. Budget two simultaneous
+links, bonds, ATT/ACL buffers, controller time and RAM. Replace the
+single-link history assumption with role-aware records. Compare host-only,
+idle split and busy split with the same motion protocol. Confirm the
+left target and obtain separate authorization before any left operation.
+Keep the spare untouched. Use USB power with BLE selected. Do not rely on
+pressure or disconnect USB for these tests.
+
+---
+
 # Experiment 5 · 5A5 installed on the right
 
-**Current state on 1 January 2027** — 5A5, disarmed after a battery trial, USB restored.
+**Historical state before 6A on 1 January 2027** — 5A5, disarmed after a battery trial, USB restored.
 The existing encrypted bond reconnected with MTU 247 and a 15 ms interval.
 [Native driver and keyboard](results/5a5/driver.txt) verified after reinstall.
 Earlier references to armed practice below apply to 5A1 only.
