@@ -1,0 +1,2 @@
+29258.75 prior=1 prior_s=2.26 pair_s=2.42 pointer_samples=7 scroll_events=0 magnify_events=0 dropped=37
+29261.64 prior=0 prior_s=0.43 pair_s=4.30 pointer_samples=0 scroll_events=99 magnify_events=0 dropped=61

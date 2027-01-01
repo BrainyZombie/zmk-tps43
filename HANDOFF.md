@@ -141,3 +141,48 @@ practice. At uptime 569837 ms, armed=1, sync=1, MTU 247, interval 12,
 security 2, 199 downs and lifts, 11515 submissions and three drops.
 **Touch remains active outside the probe.** Confirm live status before
 further work. Disarm before battery work or updates. No cable-free test yet.
+
+## Adding a finger during pointer motion · 5A1
+
+The user reports that the built-in trackpad can switch from pointer motion
+to a two-finger gesture, whereas the TPS43 often continues pointing. We
+reproduced this for vertical scrolling. The earlier zoom experiment did
+not isolate a staggered pinch.
+
+- [First comparison](results/5a1/staggered.txt). After 3.16, 0.90 and
+  0.99 seconds of one-finger tracking, the board saw two contacts for
+  3.22, 2.17 and 2.11 seconds respectively. The probe continued receiving
+  pointer motion and no nonzero vertical scroll in those intervals.
+  The drop counter did not change during them. Two simultaneous starts
+  produced 115 and 74 precise vertical scroll events. One interval with
+  a single one-finger sample had neither result and is inconclusive.
+- [Closer pair](results/5a1/close.txt). A temporary, local, read-only
+  MultitouchSupport observer used the external family 129 device with
+  the reported 150 × 90 mm dimensions. In the 2.42 s interval it observed
+  an active finger plus a new one, then two active contacts with distinct
+  stable IDs, finger types 2 and 3 and the same hand. Median apparent
+  spacing was about 60 mm and the probe still received pointer motion.
+  In the next trial both contacts started together, with about 65 mm
+  median spacing, and the probe received 99 scroll events. These are
+  virtual distances. This weakens a spacing-only explanation. It does not
+  establish which macOS recognition heuristic is responsible.
+- The close trials included 37 and 61 software drops respectively.
+  The link also lost security and subscription after motion and returned
+  to encrypted, subscribed and synchronized state. This merits separate
+  investigation. A local submission does not establish delivery.
+- tests/live.c reproduces a moving contact followed by a new finger in
+  the encoder. The new down is protected from coalescing. The original
+  ID continues, the new contact gets a distinct ID and both stay active.
+  This checks the transmitted format, not how macOS classifies the gesture.
+  The current slot-based type assignment also maps hardware slot 4 to
+  type 6 (palm). The failing observed pair used types 2 and 3.
+  Do not infer that fixing slot 4 alone resolves the transition.
+
+To repeat, keep the app focused and the pointer inside. Run
+`python probe/staggered.py build/new-trial.log --seconds 60` from the
+repository root in the activated environment. It only reads status and the
+probe's own events. The comparison excludes sync loss, samples with gaps
+over 100 ms and view changes, and ignores the first 80 ms of scrolling
+and first 250 ms of pointer samples to reduce boundary effects. The probe
+samples pointer totals every 250 ms. Local logs remain ignored. No image
+or setting changed during this investigation. Free practice remains armed.

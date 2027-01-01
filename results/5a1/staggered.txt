@@ -1,0 +1,6 @@
+29107.97 prior=1 prior_s=3.16 pair_s=3.22 pointer_samples=12 scroll_events=0 magnify_events=0 dropped=0
+29112.14 prior=1 prior_s=0.90 pair_s=2.17 pointer_samples=8 scroll_events=0 magnify_events=0 dropped=0
+29120.32 prior=1 prior_s=0.00 pair_s=1.24 pointer_samples=0 scroll_events=0 magnify_events=0 dropped=1
+29126.82 prior=0 prior_s=0.28 pair_s=2.35 pointer_samples=0 scroll_events=115 magnify_events=0 dropped=0
+29130.68 prior=1 prior_s=0.99 pair_s=2.11 pointer_samples=7 scroll_events=0 magnify_events=0 dropped=0
+29133.23 prior=0 prior_s=0.38 pair_s=1.54 pointer_samples=0 scroll_events=74 magnify_events=0 dropped=0

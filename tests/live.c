@@ -6,7 +6,41 @@
 #include <stdio.h>
 #include <string.h>
 
+// An arriving finger must survive coalescing and leave the first ID intact.
+static void staggered_contact(void) {
+    struct encoder e = {0};
+    struct report r;
+    struct frame f = {.n = 1,
+                      .time_us = 1000,
+                      .events = {{.id = 33, .slot = 0, .phase = DOWN, .x = 450, .y = 512}}};
+    assert(apple_frame(&e, &f, &r));
+    uint8_t first = r.data[19];
+    f.events[0].phase = MOVE;
+    for (unsigned i = 1; i <= 120; i++) {
+        f.time_us += 8300;
+        f.events[0].y++;
+        assert(apple_frame(&e, &f, &r) && r.data[19] == first);
+    }
+    f.time_us += 10000;
+    f.n = 2;
+    f.events[1] = (struct point){.id = 34, .slot = 1, .phase = DOWN, .x = 860, .y = 632};
+    assert(transition(&f));
+    assert(apple_frame(&e, &f, &r) && r.len == 29 && r.data[19] == first);
+    uint8_t second = r.data[28];
+    assert(first != second && r.data[14] >> 5 == 4 && r.data[23] >> 5 == 3);
+    f.events[1].phase = MOVE;
+    for (unsigned i = 0; i < 200; i++) {
+        f.time_us += 10000;
+        f.events[0].y--;
+        f.events[1].y--;
+        assert(apple_frame(&e, &f, &r) && r.len == 29 && r.data[19] == first &&
+               r.data[28] == second);
+        assert(r.data[14] >> 5 == 4 && r.data[23] >> 5 == 4);
+    }
+}
+
 int main(void) {
+    staggered_contact();
     struct encoder e = {0};
     struct frame f = {.time_us = 1000, .n = 4};
     struct report r;
