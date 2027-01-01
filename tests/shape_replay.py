@@ -1,9 +1,10 @@
 """Optional macOS host replay against the last fixed-profile encoder.
-Run from the repository root. Reads only the sibling lab's local hardware fixtures.
+Run from the repository root. Set TPS43_REPLAY_DIR to the private hardware fixture directory if needed.
 """
 
 import ctypes as ct
 import json
+import os
 import struct
 import subprocess
 import tempfile
@@ -15,12 +16,19 @@ if not __debug__:
     raise RuntimeError("Run replay checks without Python optimization")
 
 rows = defaultdict(list)
-for f in Path("../tps43-capture-lab/results/hardware").glob("*.jsonl"):
+fixtures = Path(
+    os.environ.get("TPS43_REPLAY_DIR", "labs/03-tps43-capture/results/hardware")
+)
+if "TPS43_REPLAY_DIR" not in os.environ and not any(fixtures.glob("*.jsonl")):
+    fixtures = Path("../tps43-capture-lab/results/hardware")
+for f in fixtures.glob("*.jsonl"):
     for line in f.open():
         for p in json.loads(line).get("events", []):
             rows[f.stem, p["id"]].append(p)
 if len(rows) != 62:
-    raise RuntimeError("Expected the original 62 contact tracks")
+    raise RuntimeError(
+        "Expected 62 private contact tracks. Set TPS43_REPLAY_DIR to the fixture directory."
+    )
 with tempfile.TemporaryDirectory() as tmp:
     old_src = Path(tmp) / "fixed.c"
     old_src.write_bytes(

@@ -1,3 +1,16 @@
 /.work/
 /build/
 __pycache__/
+
+# Local lab captures, private device data and generated firmware
+/labs/*/results/
+/labs/*/images/
+/labs/*/logs/
+/labs/*/private/
+/labs/*/recovery/
+/labs/*/target/
+/labs/*/*.zip
+*.uf2
+*.wire
+*.jsonl
+.DS_Store

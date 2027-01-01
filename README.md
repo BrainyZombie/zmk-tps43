@@ -19,6 +19,13 @@ prove physical reset and UF2 access before installing it. Set
 `TPS43_RECOVERY=1` to restore both commands. Every experiment still
 requires independent CDC recovery.
 
+## Firmware and experiments
+
+Build and test the current keyboard from this directory. The
+[experiment index](docs/experiments.md) links the four earlier labs,
+their measurements and offline checks. The archived builds are separate
+from the daily firmware.
+
 ## Everyday use
 
 - Connecting the **right** USB data cable selects USB keyboard, consumer
@@ -243,10 +250,10 @@ hardware validation.
 ## Provenance
 
 GPL-3.0-only. Sensor code, CDC patterns, tests and verification adapt
-tps43-ble-lab 6c92d7f407bcff5adafc9aaa2d46a5b41a04a791, derived from
-tps43-capture-lab 398eb13. The BLE maps, feature values, GATT behavior,
-identity pattern, probe and verifier adapt zmk-multitouch-lab
-5617c7754f01d44aebae0642c1b18929a4abf711, its Rust reference and
+[tps43-ble-lab](labs/04-ble-transport/README.md) at 6c92d7f, derived from
+[tps43-capture-lab](labs/03-tps43-capture/README.md) at 398eb13. The BLE maps, feature values, GATT behavior,
+identity pattern, probe and verifier adapt [zmk-multitouch-lab](labs/02-zmk-multitouch/README.md) at 5617c77,
+its [Rust reference](labs/01-usb-multitouch/README.md) and
 [ELAN-Magic-Trackpad](https://github.com/coelacant1/ELAN-Magic-Trackpad/tree/1852a569828aa1f690b21d7665c845a558c07474).
 ZMK patch context retains upstream MIT terms. Zephyr and modules retain
 their own licenses. See sources.lock for exact upstream revisions. USB
