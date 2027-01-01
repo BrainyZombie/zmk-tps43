@@ -11,7 +11,7 @@ BUILD_ASSERT(VALID_PERIOD(CONFIG_TPS43_IDLE_MS) && VALID_PERIOD(CONFIG_TPS43_LP1
                  VALID_PERIOD(CONFIG_TPS43_LP2_MS),
              "Scan periods must be multiples of 5 ms");
 
-const struct lab_profile default_profile = {
+const struct sensor_config default_profile = {
     .speed = CONFIG_TPS43_BUS_KHZ == 390   ? BUS_390
              : CONFIG_TPS43_BUS_KHZ == 250 ? BUS_250
                                            : BUS_100,
@@ -35,15 +35,7 @@ const struct lab_profile default_profile = {
         },
 };
 
-bool allowed_idle(struct idle_config v) {
-    return VALID_PERIOD(v.idle) && VALID_PERIOD(v.lp1) && VALID_PERIOD(v.lp2) &&
-           v.idle_seconds >= 1 && v.idle_seconds <= 240 && v.lp1_units >= 1 && v.lp1_units <= 60;
-}
-
-bool valid_profile(const struct lab_profile *p) {
-    const struct touch_config *t = &p->touch;
+bool valid_profile(const struct sensor_config *p) {
     return p->speed <= BUS_390 && p->cadence <= FOLLOW && allowed_idle(p->idle) &&
-           t->active_ms >= 5 && t->active_ms <= 20 && t->split <= 12 && t->filter >= 8 &&
-           t->filter <= 11 && t->touch_set >= 8 && t->touch_set <= 32 && t->touch_clear >= 1 &&
-           t->touch_clear < t->touch_set && t->palm >= 8 && t->palm <= 64;
+           valid_touch(p->touch);
 }

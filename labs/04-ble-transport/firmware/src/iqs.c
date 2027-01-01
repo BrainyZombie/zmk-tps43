@@ -9,6 +9,8 @@ enum iqs_register {
     REG_REPORT_START = 0x0000,
     REG_REPORT_STATUS = 0x000f,
     REG_ACK_RESET = 0x0431,
+    REG_SYSTEM_CONTROL_1 = 0x0432,
+    REG_SYSTEM_CONFIG = 0x058e,
     REG_RATES = 0x057a,
     REG_ACTIVE_PERIOD = 0x057b,
     REG_IDLE_PERIOD = 0x057f,
@@ -50,7 +52,7 @@ static int closed_read(uint16_t reg, uint8_t *buf, unsigned len) {
     return rc ? rc : close_window();
 }
 
-static int inspect(struct probe *p, bool prepare) {
+static int inspect(struct probe *p, bool initial) {
     *p = (struct probe){0};
     int rc = fetch(REG_REPORT_START, p->id, sizeof p->id);
     if (rc)
@@ -64,6 +66,9 @@ static int inspect(struct probe *p, bool prepare) {
         return rc;
     if ((rc = closed_read(REG_XY_SETTINGS, p->xy, sizeof p->xy)))
         return rc;
+    // Only the exact legacy manual-mode signature is eligible for soft reset.
+    if (be16(p->rates + 20) == 0xb804)
+        return IQS_LEGACY_MANUAL;
     p->limits =
         (struct limits){.x = be16(p->xy + 5), .y = be16(p->xy + 7), .max_fingers = p->xy[1]};
     memcpy(p->limits.identity, p->id, sizeof p->id);
@@ -73,8 +78,26 @@ static int inspect(struct probe *p, bool prepare) {
         return -EINVAL;
     if ((rc = fetch(REG_REPORT_STATUS, p->status, 2)))
         return rc;
-    if (prepare && (p->status[0] & 0x80))
-        rc = bus_write(REG_ACK_RESET, 0x80);
+    // A reset during configuration invalidates the whole readback. Only
+    // acknowledge it at the beginning of the next verified setup pass.
+    if (p->status[0] & 0x80)
+        rc = initial ? bus_write(REG_ACK_RESET, 0x80) : -EAGAIN;
+    int end = close_window();
+    return rc ? rc : end;
+}
+
+int sensor_reset_stale(void) {
+    // Recheck device and signature immediately before the volatile IQS reset.
+    // This is unrelated to either USB controller recovery command.
+    struct probe p;
+    int rc = inspect(&p, false);
+    if (rc != IQS_LEGACY_MANUAL)
+        return rc ? rc : -EAGAIN;
+    uint8_t cfg[2];
+    rc = fetch(REG_SYSTEM_CONFIG, cfg, sizeof cfg);
+    if (rc)
+        return rc;
+    rc = be16(cfg) == 0xb804 ? bus_write(REG_SYSTEM_CONTROL_1, 2) : -EAGAIN;
     int end = close_window();
     return rc ? rc : end;
 }
@@ -177,23 +200,22 @@ static int set_idle(struct probe *p, struct idle_config wanted) {
     return 0;
 }
 
-int sensor_prepare(struct sensor *sensor, const struct lab_profile *profile) {
+int sensor_prepare(struct sensor *sensor, struct touch_config touch, struct idle_config idle) {
     struct probe p;
     struct idle_config current;
-    if (!valid_profile(profile))
+    if (!valid_touch(touch) || !allowed_idle(idle))
         return -EINVAL;
-    int rc = inspect(&p, false);
+    int rc = inspect(&p, true);
     if (rc || !read_idle(&p, &current))
         return rc ? rc : -EINVAL;
 
     // Force streaming and align the default pointer with the start of the burst.
     if ((rc = write_checked(REG_EVENT_MODE, p.rates[21], 0x06)) ||
-        (rc = write_checked(REG_DEFAULT_POINTER, p.xy[13], 0)) ||
-        (rc = set_idle(&p, profile->idle)) || (rc = set_touch(&p, profile->touch)) ||
-        (rc = inspect(&p, true)))
+        (rc = write_checked(REG_DEFAULT_POINTER, p.xy[13], 0)) || (rc = set_idle(&p, idle)) ||
+        (rc = set_touch(&p, touch)) || (rc = inspect(&p, false)))
         return rc;
     if (p.rates[21] != 0x06 || be16(p.xy + 12) || !read_idle(&p, &current) ||
-        memcmp(&current, &profile->idle, sizeof current))
+        memcmp(&current, &idle, sizeof current))
         return -EIO;
     *sensor = (struct sensor){.limits = p.limits};
     for (unsigned i = 0; i < sizeof sensor->periods; i++)
@@ -201,19 +223,15 @@ int sensor_prepare(struct sensor *sensor, const struct lab_profile *profile) {
     return 0;
 }
 
-void sensor_read(struct sensor *s, struct sample *out) {
-    uint8_t raw[REPORT_BYTES] = {0};
-    int rc = bus_read(REG_REPORT_START, raw, sizeof raw);
-    out->retried = rc != 0;
-    if (rc) {
+void sensor_read(struct reading *r) {
+    *r = (struct reading){0};
+    r->read_rc = bus_read(REG_REPORT_START, r->data, sizeof r->data);
+    if (r->read_rc) {
+        r->retried = true;
         wait_retry();
-        rc = bus_read(REG_REPORT_START, raw, sizeof raw);
+        r->read_rc = bus_read(REG_REPORT_START, r->data, sizeof r->data);
     }
-    uint64_t stamp = now_us();
-    int close = rc ? 0 : close_window();
-    track(&s->tracker, &out->frame, s->limits, stamp, rc, close, raw);
-    bool trusted = !rc && !memcmp(raw, s->limits.identity, sizeof s->limits.identity);
-    out->mode = trusted ? raw[15] & 7 : 7;
-    out->cycle = trusted ? raw[12] : 0;
-    out->missed = trusted && (raw[16] & 8);
+    r->time_us = now_us();
+    if (!r->read_rc)
+        r->close_rc = close_window();
 }

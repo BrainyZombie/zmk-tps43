@@ -15,8 +15,14 @@ ERRORS = [
     "range",
     "mode",
     "alignment",
+    "stale",
+    "offline",
+    "stopped",
 ]
 MAGIC = b"T4B4"
+LIFECYCLE_MAGIC = b"T4B6"
+TAGS = (MAGIC, LIFECYCLE_MAGIC)
+CANCEL = 4
 SIZE = 176
 META = [
     "valid",
@@ -54,20 +60,26 @@ def checked(line):
 def decode(packet, source, ns, run):
     require(
         len(packet) == SIZE
-        and packet[:4] == MAGIC
+        and packet[:4] in TAGS
         and zlib.crc32(packet[:-4]) == int.from_bytes(packet[-4:], "little"),
         "Bad frame",
     )
     session, seq, us, cycle, flags, error, depth = struct.unpack_from(
         "<IIQ4B", packet, 4
     )
-    require(session == run and seq and error < len(ERRORS), "Wrong session or flags")
+    lifecycle = packet[:4] == LIFECYCLE_MAGIC
+    require(
+        session == run and seq and (error < len(ERRORS) if lifecycle else error <= 10),
+        "Wrong session or flags",
+    )
     fields = dict(zip(META, struct.unpack_from("<15IHH", packet, 84), strict=True))
-    period, expired, switches, lp2, cadence, reason = struct.unpack_from(
-        "<IIIHBB", packet, 148
+    period, expired, switches, lp2, health, cadence, reason = struct.unpack_from(
+        "<IIIBBBB", packet, 148
     )
     require(
-        cadence <= 1
+        health & ~0x78 == 0
+        and (lifecycle or not health)
+        and cadence <= 1
         and reason <= 3
         and 10 <= lp2 <= 250
         and lp2 % 5 == 0
@@ -79,6 +91,7 @@ def decode(packet, source, ns, run):
         failed <= fields["retries"] <= seq and immediate < seq, "Invalid retry counts"
     )
     fields.update(
+        health=health,
         retry_failed=failed,
         immediate=immediate,
         period=period,
@@ -95,7 +108,17 @@ def decode(packet, source, ns, run):
         )
         if ident:
             require(
-                not error and strength and phase <= 3 and max(x, y) <= 1024,
+                strength
+                and max(x, y) <= 1024
+                and (
+                    (not error and phase <= 3)
+                    or (
+                        lifecycle
+                        and phase == CANCEL
+                        and ERRORS[error]
+                        in ("palm", "excess", "reset", "stale", "offline", "stopped")
+                    )
+                ),
                 "Invalid contact",
             )
             points.append([i, ident, phase, x, y, strength, area])
@@ -121,6 +144,7 @@ def decode(packet, source, ns, run):
         missed=int(bool(flags & 16)),
         gap=bool(flags & 32),
         sync=sync,
+        cancelled=any(p[2] == CANCEL for p in points),
         error=ERRORS[error],
         depth=depth,
         points=points,
@@ -136,7 +160,7 @@ def extract(buf):
             line = bytes(buf.partition(b"\n")[0]) + b"\n"
             if line.startswith(b"ERR halted "):
                 raise ValueError("Sensor halted. Check the pad and reconnect.")
-        if buf[:4] != MAGIC:
+        if buf[:4] not in TAGS:
             del buf[:1]
             continue
         if len(buf) < SIZE:

@@ -161,3 +161,32 @@ class TestPressure(unittest.TestCase):
         for i in range(1, 20):
             t.observe_delay(i * 30_000_000, 80)
         self.assertFalse(t.pressure)
+
+
+class TestLifecycle(unittest.TestCase):
+    def test_cancellation_is_not_a_contact_or_lift(self):
+        from monitor import active
+        from wire import LIFECYCLE_MAGIC
+
+        data = bytearray(frame(2))
+        data[:4] = LIFECYCLE_MAGIC
+        data[22] = 5
+        data[161] = 0x78
+        struct.pack_into("<IHHHBB", data, 24, 10, 400, 300, 255, 2, 4)
+        data[-4:] = struct.pack("<I", zlib.crc32(data[:-4]))
+        packet = decode(data, "usb", 0, 54)
+        self.assertEqual(packet["health"], 0x78)
+        self.assertTrue(packet["cancelled"])
+        self.assertFalse(active(packet))
+        t = Timing(DEFAULT_PROFILE.touch(), "usb", "all")
+        t.add(packet)
+        self.assertEqual(t.totals["usb_cancel"], 1)
+        self.assertEqual(t.totals["usb_lift"], 0)
+        self.assertEqual(t.totals["pad_ati_error"], 1)
+        self.assertEqual(list(extract(bytearray(frame(1) + data))), [frame(1), data])
+        for error, phase in [(0, 4), (5, 1), (1, 4)]:
+            data[22] = error
+            data[35] = phase
+            data[-4:] = struct.pack("<I", zlib.crc32(data[:-4]))
+            with self.assertRaises(ValueError):
+                decode(data, "usb", 0, 54)

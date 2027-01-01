@@ -80,7 +80,7 @@ def opened(v6=False, recovery=False):
         time.sleep(0.18)
         port.reset_input_buffer()
         send(port, "status", v6)
-        expect = [["TPS43/6"]] if v6 else [["TPS43/4B4"], ["TPS43/4B5"]]
+        expect = [["TPS43/6"]] if v6 else [["TPS43/4B4"], ["TPS43/4B5"], ["TPS43/4B6"]]
         if recovery and not v6:
             expect.extend([["TPS43/4B1"], ["TPS43/4B2"], ["TPS43/4B3"]])
         version = checked(port.read_until(b"\n", 512))

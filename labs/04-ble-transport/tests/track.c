@@ -30,7 +30,8 @@ static void step(enum validity e) {
     track(&tr, &f, lim, 123456789012ull, 0, 0, raw);
     assert(f.time_us == 123456789012ull && f.error == e);
     if (e)
-        assert(f.n == 0);
+        for (unsigned i = 0; i < f.n; i++)
+            assert(f.events[i].phase == CANCEL);
 }
 int main(void) {
     for (unsigned a = 0; a < 32; ++a)
@@ -63,25 +64,70 @@ int main(void) {
     raw[22] = 5;
     step(RANGE);
     load(1);
+    assert(contacts_active(&tr));
     raw[16] = 2;
     step(PALM);
-    raw[16] = 4;
-    step(EXCESS);
-    raw[16] = 0;
-    raw[15] = 8;
-    step(TUNING);
-    raw[15] = 6;
-    step(MODE);
-    raw[0] = 1;
-    step(ALIGNMENT);
-    load(4);
-    raw[37] = 55;
-    step(OK);
-    assert(f.gap && f.events[1].id == 2 && f.events[1].phase == MOVE);
-    raw[15] = 128;
-    step(RESET_SEEN);
+    assert(f.n == 2 && f.events[0].id == 1 && f.events[1].id == 2);
+    assert(!contacts_active(&tr));
+    step(PALM);
+    assert(!f.n);
     load(4);
     step(OK);
     assert(f.gap && f.events[0].phase == DOWN && f.events[0].id == 3);
-    puts("All 1024 slot transitions, error suppression, movement and reset identity passed");
+    raw[16] = 4;
+    step(EXCESS);
+    assert(f.n == 1 && f.events[0].id == 3);
+    step(EXCESS);
+    assert(!f.n);
+    load(4);
+    step(OK);
+    assert(f.events[0].id == 4);
+    // Every combination of the sticky calibration health and completion bits
+    // must preserve valid measurements and reject structurally corrupt ones.
+    for (unsigned bits = 0; bits <= 0x78; bits += 8) {
+        raw[15] = bits;
+        step(OK);
+        assert(f.health == bits && f.n == 1 && f.events[0].phase == HOLD && f.events[0].id == 4);
+        raw[17] = 0;
+        step(COUNT);
+        assert(!f.n);
+        raw[17] = 1;
+    }
+    raw[15] = 6;
+    step(MODE);
+    raw[15] = 0x80;
+    raw[0] = 1;
+    step(ALIGNMENT);
+    assert(f.health == 0 && contacts_active(&tr));
+    load(4);
+    raw[37] = 55;
+    step(OK);
+    assert(f.gap && f.events[0].id == 4 && f.events[0].phase == MOVE);
+    raw[15] = 128;
+    track(&tr, &f, lim, 123456789012ull, 0, -5, raw);
+    assert(f.error == RESET_SEEN && f.n == 1 && f.events[0].phase == CANCEL && f.events[0].id == 4);
+    step(RESET_SEEN);
+    assert(!f.n);
+    load(4);
+    step(OK);
+    assert(f.gap && f.events[0].phase == DOWN && f.events[0].id == 5);
+    uint64_t now = f.time_us;
+    track(&tr, &f, lim, now + 10000, -5, 0, raw);
+    assert(f.error == READ_ERROR && !f.n);
+    assert(!expire_contacts(&tr, &f, now + 49999, 50000));
+    track(&tr, &f, lim, now + 49999, 0, 0, raw);
+    assert(f.gap && f.events[0].id == 5 && f.events[0].phase == HOLD);
+    assert(!expire_contacts(&tr, &f, now + 50000, 50000));
+    assert(expire_contacts(&tr, &f, now + 99999, 50000));
+    assert(f.error == STALE && f.n == 1 && f.events[0].phase == CANCEL && f.events[0].id == 5);
+    assert(!expire_contacts(&tr, &f, now + 100000, 50000));
+    track(&tr, &f, lim, now + 105000, 0, 0, raw);
+    assert(f.gap && f.events[0].phase == DOWN && f.events[0].id == 6);
+    assert(cancel_contacts(&tr, &f, now + 105001, STOPPED));
+    assert(!cancel_contacts(&tr, &f, now + 105002, STOPPED));
+    tr.next_id = UINT32_MAX;
+    step(OK);
+    assert(f.events[0].id == 1);
+    puts("All 1024 transitions, calibration health, one-shot cancellation, timeout and fresh IDs "
+         "passed");
 }

@@ -1,5 +1,5 @@
 #pragma once
-#include "profile.h"
+#include "sensor_config.h"
 
 // Start-to-start budget, not a delay after I2C. A previous-cycle measurement
 // can belong to the old mode. Never carry a slow sleep through a wake or fault.

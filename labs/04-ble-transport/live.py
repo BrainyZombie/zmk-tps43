@@ -41,6 +41,20 @@ def emit(**fields):
     print(json.dumps(fields, separators=(",", ":")), flush=True)
 
 
+def wait_ready(port):
+    # Setup may need several backoff intervals. Keep CDC alive while the pad
+    # is absent, without hiding Stop behind a blocking serial read.
+    while True:
+        ready, _, _ = select.select([port, sys.stdin], [], [], HEARTBEAT_SECONDS)
+        if port in ready:
+            return
+        if sys.stdin in ready:
+            line = sys.stdin.buffer.readline()
+            if not line or json.loads(line) == [Control.STOP]:
+                raise ValueError("Sensor setup stopped")
+        send(port, "ping")
+
+
 def inputs(port):
     buf = bytearray()
     pipe = bytearray()
@@ -70,7 +84,7 @@ def inputs(port):
 
 
 def session(port, profile: Profile, mode, policy):
-    run, token = start(port, profile, mode, policy)
+    run, token = start(port, profile, mode, policy, wait_ready=wait_ready)
     target = f"T4{run:08x}"
     if mode:
         emit(radio=target, key=base64.b64encode(token).decode())

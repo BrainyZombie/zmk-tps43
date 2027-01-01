@@ -4,7 +4,9 @@
 
 **Current hardware** runs right-4b4.uf2. See [Idle tuning](README.md#idle-tuning) and the [adaptive delivery audit](ADAPTIVE.md). The user's saved schedule is Idle 50 ms for 60 seconds, LP1 150 ms for 240 seconds, then LP2 250 ms. This supersedes the original 4B4 trial profile below.
 
-**4B5 is an offline candidate only.** [Configuration and code flow](CONFIGURATION.md) covers the compiled defaults, named Mac preferences, independent release threshold and validation. Keep both USB software recovery commands in every experiment. Both linked handlers passed in simulation. At the next authorized install reverify the right hardware, then test and record both commands on the actual board. No firmware was installed as part of the refactor.
+**4B6 is the latest offline candidate.** [Sensor supervision](firmware/src/supervisor.c) now owns contact lifetime, stale cancellation, automatic reconfiguration and retry. Offline checks used a linked ARM image with simulated peripherals and clock, including a manually driven timeout handler. No new hardware or native input tests ran. The separate CANCEL transition must release any host state without generating a click. The next USB/BLE keyboard integration must also cancel on output changes, disconnects and unrecoverable queue loss.
+
+4B5 is also an offline build. [Configuration and code flow](CONFIGURATION.md) covers the compiled defaults, named Mac preferences, independent release threshold and validation. Keep both USB software recovery commands in every experiment. Both linked handlers passed in simulation. At the next authorized install reverify the right hardware, then test and record both commands on the actual board. No firmware was installed as part of the refactor.
 
 On 1 January 2027 readback verified a custom 25/65/210 ms schedule with 35/180 second timers and the original 4B4 defaults. The measured deep idle gaps averaged 209.99 and 250.00 ms. Timer settings were read back, without timing a full custom transition. [Live BLE](results/idle-tuning/live.json) resumed with MTU 247 and 15 ms link interval.
 

@@ -78,7 +78,7 @@ __attribute__((noinline)) void command(const char *cmd) {
         sys_reboot(SYS_REBOOT_WARM);
     }
     if (!strcmp(cmd, "lab4 status")) {
-        send_line("TPS43/4B5");
+        send_line("TPS43/4B6");
         return;
     }
     if (!strcmp(cmd, "lab4 stop")) {

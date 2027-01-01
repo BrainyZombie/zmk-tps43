@@ -1,5 +1,5 @@
 #pragma once
-#include "profile.h"
+#include "sensor_config.h"
 
 int bus_init(void);
 void bus_speed(enum bus_speed speed);

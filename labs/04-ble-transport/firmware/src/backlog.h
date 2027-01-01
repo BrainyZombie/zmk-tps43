@@ -5,7 +5,8 @@ static inline bool edge(const struct packet *p) {
     if (p->error || (p->flags & (SYNC | GAP)))
         return true;
     for (unsigned i = 0; i < SLOTS; i++)
-        if (p->slot[i].id && (p->slot[i].phase == DOWN || p->slot[i].phase == LIFT))
+        if (p->slot[i].id &&
+            (p->slot[i].phase == DOWN || p->slot[i].phase == LIFT || p->slot[i].phase == CANCEL))
             return true;
     return false;
 }

@@ -31,7 +31,7 @@ class MockPort:
         reply = (
             f"READY 00000036 {p.touch_bytes().hex()} {p.follow} {p.idle_bytes().hex()}"
         )
-        if self.lab_version == "TPS43/4B5":
+        if self.lab_version in ("TPS43/4B5", "TPS43/4B6"):
             reply += f" {p.speed}"
         data = reply.encode()
         return data + b" %08x\n" % zlib.crc32(data)
@@ -39,7 +39,11 @@ class MockPort:
 
 class SessionTests(unittest.TestCase):
     def test_full_and_preset_sessions(self):
-        for version, verb in (("TPS43/4B4", "start"), ("TPS43/4B5", "preset")):
+        for version, verb in (
+            ("TPS43/4B4", "start"),
+            ("TPS43/4B5", "preset"),
+            ("TPS43/4B6", "preset"),
+        ):
             with self.subTest(version=version), tempfile.TemporaryDirectory() as root:
                 port = MockPort(version)
                 messages = io.StringIO()
@@ -47,6 +51,7 @@ class SessionTests(unittest.TestCase):
                 with (
                     patch("stream.secrets.randbelow", return_value=53),
                     patch("live.inputs", return_value=inputs),
+                    patch("live.wait_ready"),
                     patch("live.Path", return_value=Path(root) / "trial.json"),
                     contextlib.redirect_stdout(messages),
                 ):
@@ -72,3 +77,16 @@ class SessionTests(unittest.TestCase):
             ],
             check=True,
         )
+
+    def test_offline_heartbeat_and_stop(self):
+        port = MockPort("TPS43/4B6")
+        with patch("live.select.select", side_effect=[([], [], []), ([port], [], [])]):
+            live.wait_ready(port)
+        self.assertEqual(port.requests, [b"lab4 ping\n"])
+        with (
+            patch("live.sys.stdin") as stdin,
+            patch("live.select.select", return_value=([stdin], [], [])),
+        ):
+            stdin.buffer.readline.return_value = b"[3]\n"
+            with self.assertRaisesRegex(ValueError, "setup stopped"):
+                live.wait_ready(port)

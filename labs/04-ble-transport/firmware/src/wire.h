@@ -21,7 +21,7 @@ struct __attribute__((packed)) packet {
     uint32_t enqueue_us, submit_us, done_seq, done_us;
     uint16_t mtu, interval;
     uint32_t period_us, expired, switches;
-    uint16_t lp2;
+    uint8_t lp2, health;
     uint8_t cadence, reason;
     uint32_t retry_failed, immediate;
     uint32_t crc;

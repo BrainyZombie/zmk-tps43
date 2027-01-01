@@ -7,7 +7,7 @@
 struct __attribute__((packed)) request {
     uint32_t run;
     uint8_t mode, policy;
-    struct lab_profile profile;
+    struct sensor_config profile;
     uint8_t token[16];
 };
 _Static_assert(sizeof(struct request) == 35, "CDC start layout");

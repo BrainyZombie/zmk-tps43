@@ -1,11 +1,14 @@
-#include "bus.h"
-#include "cadence.h"
-#include "clock.h"
-#include "iqs.h"
 #include "radio.h"
 #include "session.h"
+#include "supervisor.h"
 #include <zephyr/sys/printk.h>
 #include <zmk/event_manager.h>
+
+struct capture {
+    const struct request *request;
+    struct packet packet;
+    bool wireless;
+};
 
 struct lab_sample {
     struct packet *p;
@@ -33,67 +36,44 @@ static void announce(const struct request *r) {
     send_line(msg);
 }
 
-static void stream(struct sensor *sensor, const struct request *r) {
-    struct packet packet = {.tag = {'T', '4', 'B', '4'},
-                            .run = r->run,
-                            .cadence = r->profile.cadence,
-                            .lp2 = sensor->periods[4]};
-    unsigned faults = 0;
-    while (session_running()) {
-        uint64_t start = now_us();
-        struct sample sample;
-        sensor_read(sensor, &sample);
-        if (!session_running())
-            break;
-        encode_sample(&packet, &sample);
-        packet.period_us = poll_period(packet.cadence, sample.mode, sample.cycle, !packet.error,
-                                       sample.frame.n != 0, sensor->periods);
-        raise_lab_sample((struct lab_sample){&packet, r->mode});
-
-        bool fault = packet.error == READ_ERROR || packet.error == CLOSE_ERROR;
-        faults = fault ? faults + 1 : 0;
-        if (packet.error == RESET_SEEN || faults >= CONFIG_TPS43_MAX_FAULTS) {
-            send_line("ERR halted");
-            break;
+static bool ready(void *context) {
+    struct capture *c = context;
+    const struct request *r = c->request;
+    if (r->mode != USB) {
+        if (lab_radio_start(r->run, r->policy, r->token)) {
+            send_line("ERR radio");
+            return false;
         }
-        uint32_t elapsed = now_us() - start;
-        if (elapsed < packet.period_us)
-            k_usleep(packet.period_us - elapsed);
-        else
-            packet.immediate++;
+        c->wireless = true;
     }
+    if (!session_running())
+        return false;
+    announce(r);
+    return true;
+}
+
+static void publish(void *context, const struct sample *sample) {
+    struct capture *c = context;
+    // The client may already be reading the STOP or reset acknowledgement.
+    if (!session_running())
+        return;
+    encode_sample(&c->packet, sample);
+    raise_lab_sample((struct lab_sample){&c->packet, c->request->mode});
 }
 
 void acquire(const struct request *r) {
-    struct sensor sensor;
-    if (bus_init()) {
-        send_line("ERR i2c");
-        return;
-    }
-    int err = -EIO;
-    for (unsigned attempt = 0; attempt < 4 && err && session_running(); attempt++) {
-        if (attempt)
-            k_msleep(40);
-        err = sensor_prepare(&sensor, &r->profile);
-    }
-    if (!session_running())
-        return;
-    if (err) {
+    if (!valid_profile(&r->profile)) {
         send_line("ERR sensor");
         return;
     }
-
-    bool wireless = r->mode != USB;
-    if (wireless && lab_radio_start(r->run, r->policy, r->token)) {
-        send_line("ERR radio");
-        return;
-    }
-    if (session_running()) {
-        announce(r);
-        bus_speed(r->profile.speed);
-        stream(&sensor, r);
-        bus_speed(BUS_100);
-    }
-    if (wireless)
+    struct capture c = {.request = r,
+                        .packet = {.tag = {'T', '4', 'B', '6'},
+                                   .run = r->run,
+                                   .cadence = r->profile.cadence,
+                                   .lp2 = r->profile.idle.lp2}};
+    const struct sensor_sink sink = {
+        .context = &c, .running = session_running, .ready = ready, .publish = publish};
+    sensor_run(&r->profile, &sink);
+    if (c.wireless)
         lab_radio_stop();
 }

@@ -543,13 +543,22 @@ function accept(f, now) {
     message = transport === 'ble' ? 'Waiting for Bluetooth · lift fingers' : '';
     return;
   }
+  if (f.cancelled) {
+    if (f.source === 'ble') overlay = [];
+    if (f.source !== 'ble' || transport === 'ble') {
+      points = [];
+      latest = null;
+      paths.clear();
+    }
+    dirty = true;
+  }
   if (f.source === 'ble') {
     if (f.sync) {
       overlay = [];
       paths.clear();
     }
     if (!f.error) {
-      overlay = f.points.filter((p) => p[2] !== 3);
+      overlay = f.points.filter((p) => p[2] < 3);
       blueOK = now;
       dirty = true;
     }
@@ -567,7 +576,7 @@ function accept(f, now) {
   message = '';
   lastOK = now;
   latest = f;
-  points = f.points.filter((e) => e[2] !== 3);
+  points = f.points.filter((e) => e[2] < 3);
   for (const p of points) {
     const id = p[1];
     if (!paths.has(id)) paths.set(id, []);

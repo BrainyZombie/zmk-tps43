@@ -58,6 +58,13 @@
   const blue = overlay;
   accept({ source: 'ble', points: [[0, 1, 3, 1, 1, 2, 1], blue[1]] }, now);
   assert(overlay.length === 1 && overlay[0][1] === 3 && points.length === 2);
+  const rejected = { cancelled: true, error: 'palm', points: [[2, 3, 4, 1, 1, 2, 1]], retry: 0, lost: 0 };
+  accept({ ...rejected, source: 'ble' }, now);
+  assert(!overlay.length && points.length === 2);
+  accept({ ...rejected, source: 'usb' }, now);
+  assert(!points.length && !paths.size);
+  points = blue;
+  overlay = blue;
   render(now + 300, true);
   assert(!overlay.length && !points.length);
   points = blue;

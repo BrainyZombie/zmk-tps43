@@ -57,6 +57,16 @@ endmenu
 
 menu "Acquisition"
 
+config TPS43_CONTACT_TIMEOUT_MS
+    int "Cancel contacts after this many ms without a valid scan"
+    range 30 500
+    default 50
+
+config TPS43_RETRY_MAX_MS
+    int "Maximum delay between sensor recovery attempts (ms)"
+    range 250 10000
+    default 2000
+
 config TPS43_RETRY_US
     int "I2C wake retry delay (us)"
     range 150 1000
@@ -78,7 +88,7 @@ config TPS43_ACTIVE_LEAD_US
     default 500
 
 config TPS43_MAX_FAULTS
-    int "Consecutive bus faults before halting a stream"
+    int "Consecutive bus faults before reinitialization"
     range 1 20
     default 5
 

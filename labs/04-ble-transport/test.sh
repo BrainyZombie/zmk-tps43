@@ -16,3 +16,4 @@ python evidence.py | cmp - results/measurements.txt
 shasum -a 256 -c results/adaptive/SHA256SUMS
 shasum -a 256 -c results/idle-tuning/SHA256SUMS
 shasum -a 256 -c results/configuration/SHA256SUMS
+shasum -a 256 -c results/lifecycle/SHA256SUMS

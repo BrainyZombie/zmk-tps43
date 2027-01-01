@@ -27,7 +27,7 @@ def stats(xs):
 
 
 def active(r):
-    return [p for p in r["points"] if p[2] != 3]
+    return [p for p in r["points"] if p[2] < 3]
 
 
 def elapsed(end, start):
@@ -125,6 +125,8 @@ class Timing:
             self.pair(r)
         if src == self.source:
             self._record_acquisition(r, p)
+        if r.get("cancelled"):
+            c[src + "_cancel"] += len(r["points"])
         if not r["error"]:
             for point in r["points"]:
                 if point[2] in (0, 3):
@@ -209,7 +211,17 @@ class Timing:
             "short",
         ):
             c[k] = r[k]
-        c["samples"] = r["seq"]
+        if r["error"] in ("stale", "offline", "stopped"):
+            c["synthetic_cancels"] += 1
+        c["samples"] = r["seq"] - c["synthetic_cancels"]
+        for bit, label in (
+            (8, "pad_ati_error"),
+            (16, "pad_recalibrated"),
+            (32, "lp_ati_error"),
+            (64, "lp_recalibrated"),
+        ):
+            if r.get("health", 0) & bit:
+                c[label] += 1
         if r["error"]:
             c["observed_" + r["error"]] += 1
         self.recent["valid"].append((ns, (r["us"], r["valid"])))
