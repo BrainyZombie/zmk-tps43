@@ -1,0 +1,106 @@
+"""Exercise the linked Cortex-M application. All time, I2C and USB are simulated."""
+
+import struct
+import zlib
+
+import unicorn as u
+from elftools.elf.elffile import ELFFile
+from unicorn.arm_const import (
+    UC_ARM_REG_LR,
+    UC_ARM_REG_PC,
+    UC_ARM_REG_R0,
+    UC_ARM_REG_R1,
+    UC_ARM_REG_R2,
+    UC_ARM_REG_SP,
+    UC_CPU_ARM_CORTEX_M4,
+)
+
+m = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
+m.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
+m.mem_map(0, 0x100000)
+m.mem_map(0x20000000, 0x40000)
+with open("build/right/zephyr/zmk.elf", "rb") as stream:
+    elf = ELFFile(stream)
+    for s in elf.iter_segments():
+        if s["p_type"] == "PT_LOAD" and s["p_filesz"]:
+            m.mem_write(s["p_vaddr"], s.data())
+    symbols = {
+        s.name: s["st_value"] & ~1
+        if s["st_info"]["type"] == "STT_FUNC"
+        else s["st_value"]
+        for s in elf.get_section_by_name(".symtab").iter_symbols()
+    }
+
+
+def hook(name, fn):
+    def substitute(machine, addr, size, user):
+        rc = fn(*(m.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2)))
+        m.reg_write(UC_ARM_REG_R0, (rc or 0) & 0xFFFFFFFF)
+        m.reg_write(UC_ARM_REG_PC, m.reg_read(UC_ARM_REG_LR))
+
+    m.hook_add(u.UC_HOOK_CODE, substitute, begin=symbols[name], end=symbols[name])
+
+
+output = bytearray()
+delays = []
+
+
+def fifo(dev, buf, n):
+    output.extend(m.mem_read(buf, n))
+    return n
+
+
+hook("cdc_acm_fifo_fill", fifo)
+hook(
+    "z_impl_k_sleep",
+    lambda ms, *_: delays.append((ms, bytes(output))),
+)
+m.mem_map(0x40000000, 0x1000)
+m.hook_add(
+    u.UC_HOOK_CODE,
+    lambda uc, *_: uc.emu_stop(),
+    begin=symbols["sys_reboot"],
+    end=symbols["sys_reboot"],
+)
+
+
+def execute(cmd, reply, magic=None):
+    output.clear()
+    delays.clear()
+    m.mem_write(0x2003E000, b"e5 " + cmd.encode() + b"\0")
+    m.mem_write(0x4000051C, b"\xaa" * 8)
+    m.reg_write(UC_ARM_REG_SP, 0x20040000)
+    m.reg_write(UC_ARM_REG_R0, 0x2003E000)
+    m.reg_write(UC_ARM_REG_LR, 0x20001)
+    m.emu_start(symbols["tps43_command"] | 1, 0x20000, count=100000)
+    expected = reply + b" %08x\n" % zlib.crc32(reply)
+    assert output == expected, output
+    if magic is not None:
+        assert delays == [(32768 // 4, expected)], delays
+        assert (
+            m.reg_read(UC_ARM_REG_PC) == symbols["sys_reboot"]
+            and m.reg_read(UC_ARM_REG_R0) == 0
+        )
+        assert m.mem_read(0x4000051C, 8) == struct.pack("<I", magic) + b"\xaa" * 4
+
+    else:
+        assert m.reg_read(UC_ARM_REG_PC) == 0x20000 and not delays
+        assert m.mem_read(0x4000051C, 8) == b"\xaa" * 8
+
+
+if not __debug__:
+    raise RuntimeError("Run linked tests without Python optimization")
+
+if __name__ == "__main__":
+    execute("version", b"TPS43/5A1")
+    execute("bootloader extra", b"ERR command")
+    for armed in (0, 1):
+        m.mem_write(symbols["stats"], struct.pack("<I", armed))
+        for cmd, magic, reply in [
+            ("bootloader", 87, b"UF2"),
+            ("restart", 0, b"RESTART"),
+        ]:
+            execute(cmd, reply, magic)
+            print(
+                f"Linked ARM simulated armed={armed} {cmd} -> {reply.decode()} + CRC, 250 ms, GPREGRET[0]={magic:#04x}, sys_reboot(WARM)"
+            )

@@ -1,0 +1,122 @@
+"""Local macOS client for the pinned right board. No discovery by serial path alone."""
+
+import argparse
+import contextlib
+import hashlib
+import plistlib
+import subprocess
+import time
+import zlib
+from pathlib import Path
+
+import serial
+from serial.tools import list_ports
+
+ROOT = Path(__file__).resolve().parent
+PIN = ROOT / ".work/right.sha256"
+PRODUCT = "Corne TPS43 E5"
+VERSION = "TPS43/5A1"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def walk(root):
+    yield root
+    for child in root.get("IORegistryEntryChildren", []):
+        yield from walk(child)
+
+
+def inventory():
+    return plistlib.loads(
+        subprocess.check_output(
+            ["ioreg", "-a", "-r", "-c", "IOUSBHostDevice", "-l", "-w0"]
+        )
+    )
+
+
+def identify(previous=False):
+    product, pid, classes = (
+        ("TPS43 BLE Lab", 5, {2, 10}) if previous else (PRODUCT, 6, {2, 3, 10})
+    )
+    devices = [
+        d
+        for d in inventory()
+        if (d.get("USB Product Name"), d.get("idVendor"), d.get("idProduct"))
+        == (product, 0x1209, pid)
+    ]
+    require(len(devices) == 1, "Expected exactly one " + product)
+    device = devices[0]
+    sn = device.get("USB Serial Number", "")
+    require(
+        len(sn) == 16
+        and all(c in "0123456789ABCDEF" for c in sn)
+        and hashlib.sha256(sn.encode()).hexdigest() == PIN.read_text().strip(),
+        "Right hardware pin mismatch",
+    )
+    tree = list(walk(device))
+    require(
+        {n["bInterfaceClass"] for n in tree if "bInterfaceClass" in n} == classes,
+        "USB class mismatch",
+    )
+    ports = {n["IOCalloutDevice"] for n in tree if "IOCalloutDevice" in n}
+    require(len(ports) == 1, "Expected one CDC port")
+    name = ports.pop()
+    require(
+        name.startswith("/dev/cu.usbmodem")
+        and any(
+            (p.device, p.product, p.vid, p.pid) == (name, product, 0x1209, pid)
+            for p in list_ports.comports()
+        ),
+        "Unexpected CDC port",
+    )
+    return name, device["locationID"]
+
+
+def exchange(port, command):
+    msg = (port.prefix + command + "\n").encode("ascii")
+    require(port.write(msg) == len(msg), "Short write")
+    line = port.read_until(b"\n", 512)
+    require(line.endswith(b"\n"), "No complete reply")
+    body, crc = line.rstrip(b"\r\n").rsplit(b" ", 1)
+    require(crc == b"%08x" % zlib.crc32(body), "CDC checksum failed")
+    return body.decode("ascii")
+
+
+@contextlib.contextmanager
+def opened(previous=False):
+    name, location = identify(previous)
+    with serial.Serial(
+        name, 115200, timeout=1, write_timeout=0.5, exclusive=True
+    ) as port:
+        port.prefix = "lab4 " if previous else "e5 "
+        time.sleep(0.18)
+        port.reset_input_buffer()
+        version = exchange(port, "status" if previous else "version")
+        require(
+            version == ("TPS43/4B4" if previous else VERSION), "Unexpected firmware"
+        )
+        require(identify(previous) == (name, location), "USB identity changed")
+        yield port, location
+
+
+def request(command, previous=False):
+    with opened(previous) as (port, location):
+        result = exchange(port, command)
+        if command in ("restart", "bootloader"):
+            require(
+                result == ("UF2" if command == "bootloader" else "RESTART"),
+                "Unexpected reboot acknowledgement",
+            )
+        print(result, flush=True)
+        return location
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "command", choices=["status", "restart", "bootloader", "pair", "arm", "disarm"]
+    )
+    request(p.parse_args().command)

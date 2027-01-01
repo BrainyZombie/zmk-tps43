@@ -1,0 +1,179 @@
+"""Install only the verified right application. Requires a live, pinned CDC predecessor."""
+
+import argparse
+import plistlib
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from control import exchange, inventory, opened, require, walk
+from verify import Z, verify
+
+SESSION = Path(__file__).resolve().parent / ".work/boot-session"
+
+VOLUME = Path("/Volumes/NICENANO")
+
+
+def bootloader():
+    return [
+        d
+        for d in inventory()
+        if (d.get("idVendor"), d.get("idProduct")) == (0x239A, 0xB3)
+    ]
+
+
+def check_volume(location):
+    matches = bootloader()
+    require(
+        len(matches) == 1 and matches[0]["locationID"] == location,
+        "Bootloader count or port mismatch",
+    )
+    require(
+        [p.name for p in VOLUME.parent.glob("NICENANO*")] == ["NICENANO"]
+        and VOLUME.is_mount(),
+        "Expected one mounted NICENANO",
+    )
+    vol = plistlib.loads(
+        subprocess.check_output(["diskutil", "info", "-plist", str(VOLUME)])
+    )
+    media = {n["BSD Name"] for n in walk(matches[0]) if "BSD Name" in n}
+    require(vol["DeviceIdentifier"] in media, "Mount not on confirmed USB device")
+    info = (VOLUME / "INFO_UF2.TXT").read_text()
+    for field in (
+        "UF2 Bootloader 0.6.0 ",
+        "Board-ID: nRF52840-nicenano",
+        "SoftDevice: S140 version 6.1.1",
+    ):
+        require(field in info, "Bootloader identity mismatch")
+    print(
+        "Sole matched right mount, nRF52840-nicenano UF2 0.6.0 S140 6.1.1", flush=True
+    )
+
+
+def unlocked():
+    root = plistlib.loads(subprocess.check_output(["ioreg", "-n", "Root", "-d1", "-a"]))
+    return any(
+        user.get("kCGSSessionOnConsoleKey") and not user.get("CGSSessionScreenIsLocked")
+        for user in root["IOConsoleUsers"]
+    )
+
+
+def checked_build():
+    image = verify()
+    subprocess.run([sys.executable, "tests/arm.py"], check=True)
+    return image
+
+
+def resume():
+    require(unlocked(), "Unlock macOS first")
+    image = checked_build()
+    matches = bootloader()
+    require(
+        len(matches) == 1
+        and str(matches[0]["IORegistryEntryID"]) == SESSION.read_text(),
+        "Bootloader session changed",
+    )
+    location = matches[0]["locationID"]
+    check_volume(location)
+    copy(image, location)
+
+
+def run(previous):
+    require(unlocked(), "Unlock macOS before entering UF2")
+    require(
+        not bootloader() and not list(VOLUME.parent.glob("NICENANO*")),
+        "An existing boot volume is present",
+    )
+    image = checked_build()
+    with opened(previous) as (port, location):
+        if not previous:
+            require("armed=0 " in exchange(port, "status"), "Disarm first")
+        require(
+            exchange(port, "bootloader") == "UF2", "Bootloader acknowledgement failed"
+        )
+    print("UF2 acknowledged", flush=True)
+    for _ in range(50):
+        devices = bootloader()
+        if devices:
+            require(
+                len(devices) == 1 and devices[0]["locationID"] == location,
+                "Unexpected UF2 device",
+            )
+            SESSION.write_text(str(devices[0]["IORegistryEntryID"]))
+            break
+        time.sleep(0.2)
+    else:
+        raise RuntimeError("Bootloader did not appear")
+    for _ in range(50):
+        if (VOLUME / "INFO_UF2.TXT").is_file():
+            break
+        time.sleep(0.25)
+    check_volume(location)
+    require(image == verify(), "Candidate changed")
+    copy(image, location)
+
+
+def copy(image, location):
+    path = Z / "zmk.uf2"
+    check_volume(location)
+    matches = bootloader()
+    require(
+        len(matches) == 1
+        and str(matches[0]["IORegistryEntryID"]) == SESSION.read_text(),
+        "Bootloader session changed",
+    )
+    require(path.read_bytes() == image, "Image mismatch")
+    result = subprocess.run(
+        [
+            "osascript",
+            "-e",
+            """on run argv
+        set appFile to POSIX file (item 1 of argv) as alias
+        tell application "Finder" to duplicate appFile to disk "NICENANO"
+    end run""",
+            str(path),
+        ],
+        check=False,
+        capture_output=True,
+        timeout=30,
+    )
+    if result.returncode:
+        print(
+            "Finder returned an error, checking re-enumeration. -36:",
+            b"-36" in result.stderr,
+            flush=True,
+        )
+    for _ in range(50):
+        if not bootloader():
+            try:
+                with opened() as (port, after):
+                    require(location == after, "New port location")
+                    print(
+                        "Confirmed application on same right hardware",
+                        exchange(port, "status"),
+                    )
+                    SESSION.unlink(missing_ok=True)
+                    return
+            except (OSError, ValueError):
+                pass
+        time.sleep(0.25)
+    raise RuntimeError(
+        "Transfer unconfirmed. Inspect USB before taking further action."
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--from-4b4", action="store_true")
+    mode.add_argument(
+        "--resume",
+        action="store_true",
+        help="only the same uninterrupted bootloader session",
+    )
+    args = parser.parse_args()
+    if args.resume:
+        resume()
+    else:
+        run(args.from_4b4)

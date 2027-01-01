@@ -13,6 +13,7 @@ python-can==4.7.0
 python-dateutil==4.0.0
 pyyaml==6.0.5
 ruamel-yaml==0.19.1
+ruff==0.17.8
 tzdata==2026.6
 unicorn==2.1.4
 west==1.5.0

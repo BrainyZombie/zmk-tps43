@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+source env.sh
+python verify.py
+python tests/arm.py
+python tests/link.py
+python tests/sensor.py
+flags=(-std=c11 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror -Isrc -Isrc/sensor)
+clang "${flags[@]}" tests/track.c src/sensor/track.c -o build/test-track
+./build/test-track
+clang "${flags[@]}" -include build/right/zephyr/include/generated/zephyr/autoconf.h \
+    tests/live.c src/apple/{encoder,features}.c -o build/test-live
+./build/test-live

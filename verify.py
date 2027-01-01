@@ -1,0 +1,294 @@
+"""Offline checks only. Never open a device or write to a volume."""
+
+import hashlib
+import re
+import struct
+from pathlib import Path
+
+from elftools.elf.elffile import ELFFile
+
+ROOT = Path(__file__).resolve().parent
+Z = ROOT / "build/right/zephyr"
+START, LIMIT, FAMILY = 0x26000, 0x6E000, 0xADA52840
+
+
+def check(ok, what):
+    if not ok:
+        raise ValueError(what)
+
+
+def blocks(image, base=START, limit=LIMIT, family=FAMILY):
+    n, rem = divmod(len(image), 512)
+    check(n and not rem and base + n * 256 <= limit, "UF2 length or bounds")
+    data = bytearray()
+    for i in range(n):
+        b = image[i * 512 : i * 512 + 512]
+        expected = (0x0A324655, 0x9E5D5157, 0x2000, base + 256 * i, 256, i, n, family)
+        check(struct.unpack_from("<8I", b) == expected, f"UF2 header {i}")
+        check(struct.unpack_from("<I", b, 508)[0] == 0x0AB16F30, f"UF2 trailer {i}")
+        data.extend(b[32:288])
+    return data
+
+
+def vectors(data):
+    sp, entry = struct.unpack_from("<II", data)
+    check(
+        0x20000000 < sp <= 0x20040000
+        and sp % 8 == 0
+        and entry & 1
+        and START < entry < START + len(data),
+        "application vectors",
+    )
+
+
+def verify():
+    cfg = dict(
+        re.findall(r"^CONFIG_(\w+)=(.*)$", (Z / ".config").read_text(), re.MULTILINE)
+    )
+    enabled = "SHIELD_CORNE_RIGHT BT_SMP_APP_PAIRING_ACCEPT TPS43 ZMK_BLE ZMK_USB USB_DEVICE_HID USB_CDC_ACM USB_COMPOSITE_DEVICE REBOOT BT_LL_SW_SPLIT BT_PERIPHERAL BT_SMP_SC_PAIR_ONLY BT_BONDABLE BT_SETTINGS SETTINGS_NVS BT_GATT_ENFORCE_SUBSCRIPTION BT_GATT_AUTO_SEC_REQ USE_DT_CODE_PARTITION NRFX_TWIM0 HWINFO"
+    disabled = "ZMK_SPLIT ZMK_BLE_CLEAR_BONDS_ON_START ZMK_SETTINGS_RESET_ON_START ZMK_POINTING BT_CENTRAL USB_DEVICE_INITIALIZE_AT_BOOT USB_DFU_CLASS GPIO_AS_PINRESET NFCT_PINS_AS_GPIOS SOC_FLASH_NRF_UICR NRF_APPROTECT_LOCK BT_GATT_NOTIFY_MULTIPLE BT_PRIVACY PM_DEVICE"
+    for key in enabled.split():
+        check(cfg.get(key) == "y", key)
+    for key in disabled.split():
+        check(key not in cfg, key)
+    for k, n in {
+        "BT_MAX_PAIRED": 1,
+        "BT_MAX_CONN": 1,
+        "BT_DEVICE_APPEARANCE": 969,
+        "BT_DIS_PNP_VID_SRC": 1,
+        "BT_DIS_PNP_VID": 76,
+        "BT_DIS_PNP_PID": 0x265,
+        "BT_DIS_PNP_VER": 0x110,
+        "SETTINGS_NVS_SECTOR_COUNT": 4,
+        "SETTINGS_NVS_SECTOR_SIZE_MULT": 1,
+        "BT_L2CAP_TX_MTU": 247,
+        "COMMON_LIBC_MALLOC_ARENA_SIZE": 16384,
+        "ZMK_BOOTMODE_BOOTLOADER_MAGIC_VALUE": 87,
+        "SYS_CLOCK_TICKS_PER_SEC": 32768,
+    }.items():
+        check(int(cfg[k], 0) == n, k)
+    cache = (Z.parent / "CMakeCache.txt").read_text()
+    check(
+        "boards/shields/corne/corne.keymap" in cache and "corne_right" in cache,
+        "stock right",
+    )
+    check(cfg["BOARD_TARGET"] == '"nice_nano@2.0.0/nrf52840/zmk"', "board")
+    check(
+        int(cfg["FLASH_LOAD_OFFSET"], 0) == START
+        and int(cfg["FLASH_LOAD_SIZE"], 0) == LIMIT - START,
+        "linker bounds",
+    )
+    dts = (Z / "zephyr.dts").read_text()
+    parts = {
+        k: (int(a, 16), int(b, 16))
+        for k, a, b in re.findall(
+            r"(\w+)_partition: partition@\w+\s*\{\s*reg = < (0x\w+) (0x\w+) >;", dts
+        )
+    }
+    check(
+        parts
+        == {
+            "sd": (0, START),
+            "code": (START, LIMIT - START),
+            "storage": (0x80000, 0x4000),
+            "boot": (0xF4000, 0xC000),
+        },
+        "partition map",
+    )
+    check(
+        re.search(r"i2c0_default:[^}]*0xc000011[^}]*0xb000014[^}]*bias-pull-up", dts)
+        and re.search(
+            r"i2c0:[^}]*clock-frequency = < 0x186a0 >;[^}]*zephyr,deferred-init", dts
+        ),
+        "TWIM configuration",
+    )
+    check(
+        re.search(
+            r'pad: trackpad@74\s*\{\s*compatible = "azoteq,iqs572-tps43";\s*reg = < 0x74 >;',
+            dts,
+        ),
+        "right sensor address",
+    )
+    image = (Z / "zmk.uf2").read_bytes()
+    data = blocks(image)
+    binary = (Z / "zmk.bin").read_bytes()
+    vectors(binary)
+    # Confirm the linked fixed-partition table, including its actual NVS entry.
+    offset = binary.index(struct.pack("<III", 2, 0x80000, 0x4000))
+    dev = struct.unpack_from("<I", binary, offset + 12)[0]
+    table = b"".join(
+        struct.pack("<IIII", index, *parts[name], dev)
+        for index, name in [(0, "sd"), (1, "code"), (3, "boot"), (2, "storage")]
+    )
+    check(binary.count(table) == 1, "linked flash areas")
+    check(struct.pack("<II", 0xEC000, 0x8000) not in binary, "original storage mapped")
+    check(data == binary + bytes(-len(binary) % 256), "UF2 differs from binary")
+    with (Z / "zmk.elf").open("rb") as stream:
+        elf = ELFFile(stream)
+        for seg in elf.iter_segments():
+            if seg["p_type"] != "PT_LOAD":
+                continue
+            p, v, n, m = (seg[k] for k in ("p_paddr", "p_vaddr", "p_filesz", "p_memsz"))
+            check(
+                START <= v <= v + m <= LIMIT or 0x20000000 <= v <= v + m <= 0x20040000,
+                "ELF memory range",
+            )
+            if not n:
+                continue
+            check(START <= p < p + n <= START + len(binary), "ELF flash range")
+            for section in elf.iter_sections():
+                if (
+                    seg.section_in_segment(section)
+                    and section["sh_type"] != "SHT_NOBITS"
+                ):
+                    off = p - START + section["sh_addr"] - v
+                    check(
+                        data[off : off + section["sh_size"]] == section.data(),
+                        section.name,
+                    )
+        usb = elf.get_section_by_name("usb_descriptor").data()
+        check(
+            struct.unpack_from("<HH", usb, 8) == (0x1209, 6)
+            and b"Corne TPS43 E5" in usb,
+            "USB ID",
+        )
+        classes = []
+        while usb[0]:
+            if usb[1] == 4:
+                classes.append(usb[5])
+            usb = usb[usb[0] :]
+        check(classes == [2, 10, 3], "expected CDC plus keyboard")
+
+        check(
+            "zephyr,settings-partition" not in dts
+            and "zmk,kscan =" not in dts
+            and re.search('kscan0: kscan [^}]*status = "disabled"', dts),
+            "settings or matrix",
+        )
+        check_elf(elf, data)
+    print(
+        f"Right application {START:#x}..{START + len(data) - 1:#x}, NVS 0x80000..0x83fff, USB CDC + HID, 4 HIDs over BLE"
+    )
+    print(hashlib.sha256(image).hexdigest())
+    return image
+
+
+def check_elf(elf, payload):
+    regions = []
+    for seg in elf.iter_segments():
+        if seg["p_type"] != "PT_LOAD":
+            continue
+        p, v, n = (seg[k] for k in ("p_paddr", "p_vaddr", "p_filesz"))
+        if n:
+            check(START <= p and p + n <= LIMIT, "ELF flash bounds")
+            # objcopy fills inter-section alignment holes with erased flash (0xff).
+            expected = bytearray([0xFF]) * n
+            for sec in elf.iter_sections():
+                if (
+                    seg.section_in_segment(sec)
+                    and sec["sh_type"] != "SHT_NOBITS"
+                    and sec["sh_size"]
+                ):
+                    i = sec["sh_addr"] - v
+                    expected[i : i + sec["sh_size"]] = sec.data()
+            check(
+                payload[p - START : p - START + n] == expected, "ELF differs from UF2"
+            )
+            regions.append((v, seg.data()))
+        if v >= 0x20000000:
+            check(0x20000000 <= v and v + seg["p_memsz"] <= 0x20040000, "RAM bounds")
+
+    def read(addr, size):
+        for base, data in regions:
+            if base <= addr and addr + size <= base + len(data):
+                return data[addr - base : addr - base + size]
+        raise ValueError(f"bad address {addr:x}")
+
+    syms = {
+        s.name: s["st_value"] for s in elf.get_section_by_name(".symtab").iter_symbols()
+    }
+    services = ["apple01_management", "apple02_touch", "apple03_actuator"]
+    refs = [
+        [(144, 1)],
+        [(2, 1)]
+        + [(i, 3) for i in (0, 1, 2, 219, 209, 211, 208, 161, 217, 127, 200, 241)],
+        [(34, 3), (35, 3), (83, 2)],
+    ]
+    services.append("hog_svc")
+    refs.append([(49, 1), (50, 1)])
+    for name in (
+        "tps43_command",
+        "_k_thread_data_tps43_recovery",
+        "_k_thread_data_tps43_sensor",
+        "zmk_usb_init",
+        "usb_enable",
+        "recovery_thread",
+        "zmk_usb_hid_init",
+        "zmk_ble_init",
+        "zmk_keymap_position_state_changed",
+        "zmk_hog_send_keyboard_report",
+        "zmk_hog_send_consumer_report",
+        "zmk_usb_hid_send_keyboard_report",
+        "zmk_usb_hid_send_consumer_report",
+        "zmk_event_sub_tps43_endpointzmk_endpoint_changed",
+        "sensor_run",
+        "sensor_prepare",
+        "sensor_read",
+        "track",
+        "cancel_contacts",
+        "expire_contacts",
+        "apple_frame",
+        "apple_tail",
+        "bt_gatt_notify_cb",
+        "tps43_pairing_open",
+    ):
+        check(name in syms, name)
+    check(
+        read(syms["default_profile"], 13)
+        == bytes([2, 1, 6, 8, 9, 13, 9, 15, 50, 150, 250, 60, 12]),
+        "sensor profile",
+    )
+    for sym in elf.get_section_by_name(".symtab").iter_symbols():
+        if sym.name == "zmk_hid_report_desc":
+            desc = read(sym["st_value"], sym["st_size"])
+            check(
+                bytes([0x85, 49]) in desc
+                and bytes([0x85, 50]) in desc
+                and bytes([0x85, 2]) not in desc,
+                "keyboard and consumer ID isolation",
+            )
+    check(sorted(services, key=syms.get) == services, "service order")
+    for name, expected in zip(services, refs):
+        attrs, count = struct.unpack("<II", read(syms[name], 8))
+        found = []
+        for i in range(count):
+            uuid, rd, wr, user, perm = struct.unpack("<5I", read(attrs + 20 * i, 20))
+            kind = int.from_bytes(read(uuid + 2, 2), "little")
+            if i == 0:
+                check(
+                    kind == 0x2800 and read(user + 2, 2) == b"\x12\x18", "HID primary"
+                )
+            if kind in (0x2A4B, 0x2A4D, 0x2902, 0x2908) or (
+                name != "hog_svc" and kind in (0x2A4A, 0x2A4C)
+            ):
+                check(perm >> 16 == (4 if rd else 0) | (8 if wr else 0), "encryption")
+            if kind == 0x2908:
+                found.append(tuple(read(user, 2)))
+            if name != "hog_svc" and i == 8 and expected[0][1] == 1:
+                check(
+                    kind == 0x2A4D and tuple(read(user, 2)) == expected[0],
+                    "input index",
+                )
+            if name != "hog_svc" and i == 4:
+                addr, size = struct.unpack("<II", read(user, 8))
+                check(
+                    kind == 0x2A4B and size == [31, 213, 36][services.index(name)],
+                    "map",
+                )
+                check(addr == syms[name.split("_")[1] + "_map"], "report map binding")
+        check(found == expected, f"report references {name} {found}")
+    return len(services)
+
+
+if __name__ == "__main__":
+    verify()

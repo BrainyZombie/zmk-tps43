@@ -1,0 +1,3 @@
+description: Right TPS43 IQS572 polled by the TPS43 module
+compatible: "azoteq,iqs572-tps43"
+include: i2c-device.yaml

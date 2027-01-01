@@ -16,3 +16,6 @@ The example config has no baseline assignments. These compile-only comparisons
 lack experimental recovery and must never be installed. The script discards
 their normal output images. The left is upstream's central, the right a
 peripheral with host USB disabled. No physical board is needed.
+
+Both reference links passed before integration. Right used 190572 bytes of
+flash and 36272 bytes of RAM. Left used 230460 and 52120 bytes respectively.

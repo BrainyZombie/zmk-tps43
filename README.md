@@ -1,0 +1,119 @@
+# zmk-tps43
+
+Experiment 5 connects the right Corne's IQS572 to an Apple-compatible HID
+service on the same encrypted Bluetooth LE connection as ZMK. This is an
+experimental personal compatibility build. See [current hardware status](HANDOFF.md)
+before doing anything with a board.
+
+## Offline build
+
+Use Apple Silicon macOS with uv, Git, Ninja, CMake and Xcode command line tools.
+From this repository's root run the following commands in order.
+
+```sh
+./setup.sh
+./baseline.sh
+./build.sh
+./test.sh
+./probe/build.sh
+```
+
+[The baseline](BASELINE.md) uses both upstream shields and the upstream keymap.
+Only the right target from build.sh contains the required independent recovery
+path. Never flash either stock comparison. No build or test command opens a
+serial port or sends input. Sources and SDK archives live under ignored .work.
+Do not run builds concurrently in this checkout. build.sh applies zmk.patch to
+the clean pinned dependency during the build and reverses it on exit. Use
+build.sh for all rebuilds, since direct Ninja invocations miss the patch.
+
+The module entry point is zephyr/module.yml. The stock config is under
+examples/corne/config. right.conf disables split for standalone host operation.
+right.overlay disables scanning, keeps the stock right transform, adds CDC
+and TWIM0, and isolates the flash regions. Stock ZMK keyboard and consumer
+endpoints stay linked for USB and Bluetooth. The two conditional changes in
+zmk.patch move report IDs to 0x31 and 0x32, and gate new pairing. The intended
+split central is the right half in a later phase.
+
+## Data path
+
+- src/sensor runs a dedicated worker with no host dependency. TWIM0 on P0.17
+  and P0.20 starts at 100 kHz. Identity and limits guard volatile configuration
+  at 0x74. Each addressed 57-byte read includes a seven-byte identity check.
+  All five slots are scanned. Up to four may be active. No RDY line is assumed.
+- examples/corne/sensor.conf selects 390 kHz, 6 ms active target, split 8,
+  IIR 09, touch/release 13/9, palm 15. Follow mode budgets from poll start.
+  Idle at 50 ms lasts 60 s, LP1 at 150 ms lasts 240 s, then LP2 uses 250 ms.
+  Targets do not establish achieved rates or unique scans.
+- The tracker carries slot identity, monotonically allocated IDs, coordinates,
+  pressure proxy, area and explicit phases. Valid absence emits LIFT.
+  Palm, excess, reset, outage and 50 ms stale expiry cancel held contacts.
+  Five consecutive faults trigger guarded reconfiguration and backoff. The
+  one-shot sensor reset for verified legacy mode is independent of USB reset.
+  Physical finger identities across merges remain ambiguous.
+- src/transport.c separates polling from Bluetooth. The sender runs one
+  notification per system work item. In this Zephyr revision ATT allocation
+  on that queue uses K_NO_WAIT. Congestion replaces only adjacent unsent
+  motion. Transitions and post-gap samples are barriers. Queue loss or stale
+  transitions invalidate the output session. A retained connection reference
+  and generation isolate reconnects and callbacks. Submitted data cannot be
+  recalled. Local completion does not prove delivery to macOS.
+- Arming requests the ZMK BLE endpoint. Output requires an encrypted subscribed
+  active profile, MTU at least 59 and a new valid empty scan. The encoder maps
+  1024 × 1024 through the provisional 180° orientation onto the reference
+  150 × 90 mm virtual surface. A 21-bit millisecond clock drives one to five
+  nine-byte records after an 11-byte header. IDs are allocated independently
+  of slot numbers. A final lift starts the repeated and cleared lift records
+  at +10 ms and idle headers from +20 through roughly 242 ms. A retouch
+  interrupts the idle tail. No button bit or keyboard gesture is synthesized.
+- Cancellation while exposed tears down the BLE link instead of completing
+  a possible tap. This also interrupts the keyboard on that connection.
+  Endpoint loss, disarm and unrecoverable delivery errors use the same
+  conservative recovery. Confirm on macOS that cancellation never clicks.
+  After reconnect, held fingers remain suppressed until a new empty scan.
+
+## Controls and recovery
+
+Every experiment, including every temporary or reduced image, must keep both
+USB CDC recovery commands in an independent thread. ZMK alone enables USB.
+The console remains available without pairing, sensor, viewer, matrix, keymap
+operation or host input. Use software for routine updates. The right switch is
+unreliable. Never operate on the left or spare.
+
+Run `source env.sh` from this directory. The client checks USB product,
+VID/PID, interfaces, one exclusive CDC port, the existing right hardware hash,
+and a version reply with CRC. The ignored .work/right.sha256 was copied
+locally from the verified Experiment 4 pin. Never replace it with a value
+learned from an unconfirmed board. Keep the USB host trusted.
+
+| Command | Effect |
+| --- | --- |
+| `python control.py status` | Counters and link state. Interval units are 1.25 ms and age is milliseconds since the last valid scan. |
+| `python control.py restart` | Acknowledge, wait 250 ms, GPREGRET[0] = 0x00, warm reboot. |
+| `python control.py bootloader` | Acknowledge, wait 250 ms, GPREGRET[0] = 0x57, warm reboot to UF2. |
+| `python control.py pair` | Request a 120 s window on an empty experimental profile. |
+| `python control.py arm` | Explicitly request real finger output and prefer BLE. Check sync=1 before testing. |
+| `python control.py disarm` | Stop touch and invalidate queued output. A reboot also disarms. |
+| `python recognition.py` | Verify the native Apple driver and HID interfaces at one BLE location. |
+
+For authorized installs run ./test.sh against the exact candidate, then use
+`python install.py --from-4b4` for the pinned 4B4 predecessor or
+`python install.py` from disarmed 5A1. The installer enters UF2 by CDC,
+checks the sole bootloader and its associated disk on the same USB port,
+checks INFO_UF2.TXT, compares the verified bytes and copies only zmk.uf2.
+Use `--resume` only after an interrupted mount in the same USB session.
+A standalone bootloader command does not create an installer session.
+Never mass erase, transfer private exports or write the original settings.
+Test both commands on real hardware after each install and record both results.
+
+## Provenance
+
+GPL-3.0-only. Sensor code, CDC patterns, tests and verification adapt
+tps43-ble-lab 6c92d7f407bcff5adafc9aaa2d46a5b41a04a791, derived from
+tps43-capture-lab 398eb13. The BLE maps, feature values, GATT behavior,
+identity pattern, probe and verifier adapt zmk-multitouch-lab
+5617c7754f01d44aebae0642c1b18929a4abf711, its Rust reference and
+[ELAN-Magic-Trackpad](https://github.com/coelacant1/ELAN-Magic-Trackpad/tree/1852a569828aa1f690b21d7665c845a558c07474).
+ZMK patch context retains upstream MIT terms. Zephyr and modules retain
+their own licenses. See sources.lock for exact upstream revisions. USB
+1209/0006 and Apple-compatible BLE identification are personal test values.
+Management battery data is synthetic and actuator writes have no effect.

@@ -1,0 +1,38 @@
+// Retain the upstream right layout and transform. No scanner during touch trials.
+&kscan0 { status = "disabled"; };
+&oled { status = "disabled"; };
+&code_partition { reg = <0x26000 0x48000>; };
+&flash0 {
+    partitions {
+        /delete-node/ partition@ec000;
+        storage_partition: partition@80000 { reg = <0x80000 0x4000>; };
+    };
+};
+&reg0 { status = "disabled"; };
+&adc { status = "disabled"; };
+&uart0 { status = "disabled"; };
+&zephyr_udc0 {
+    recovery: cdc_acm_uart0 {
+        compatible = "zephyr,cdc-acm-uart";
+        tx-fifo-size = <2048>;
+    };
+};
+&i2c0_default { group1 { bias-pull-up; }; };
+&i2c0 {
+    compatible = "nordic,nrf-twim";
+    clock-frequency = <100000>;
+    zephyr,deferred-init;
+    pad: trackpad@74 {
+        compatible = "azoteq,iqs572-tps43";
+        reg = <0x74>;
+    };
+};
+/ {
+    chosen {
+        /delete-property/ zmk,kscan;
+        /delete-property/ zmk,battery;
+        /delete-property/ zephyr,display;
+    };
+    /delete-node/ EXT_POWER;
+    /delete-node/ vbatt;
+};
