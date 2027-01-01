@@ -16,6 +16,9 @@ ZOOM = """1   Move one finger for a second. Keep it down, add the second, then p
 2   Lift both. Repeat twice. Then try starting with both and finish with a light tap."""
 
 
+COMBINED = """1   Move one finger for a second, keep it down, then add another and scroll. Repeat 3 times.
+2   Lift both. Move one finger, add another, then pinch and spread.
+3   Lift both. Tap lightly five times, pausing a second between taps."""
 TAPS = """Tap once lightly. Lift completely. Wait a second. Repeat for five taps total.
 Then move the cursor once."""
 
@@ -76,10 +79,11 @@ def compare(path, steps):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--zoom", action="store_true")
-    mode.add_argument("--taps", action="store_true")
+    for flag, steps in (("--zoom", ZOOM), ("--taps", TAPS), ("--combined", COMBINED)):
+        mode.add_argument(flag, dest="steps", action="store_const", const=steps)
+    parser.set_defaults(steps=SCROLL)
     args = parser.parse_args()
     path = BUILD / time.strftime("trial-%Y%m%d-%H%M%S")
     path.mkdir()
     print(path, flush=True)
-    compare(path, TAPS if args.taps else ZOOM if args.zoom else SCROLL)
+    compare(path, args.steps)

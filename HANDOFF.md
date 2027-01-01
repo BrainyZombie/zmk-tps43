@@ -1,8 +1,8 @@
-# Experiment 5 · 5A4 installed on the right
+# Experiment 5 · 5A5 installed on the right
 
-**Current state on 1 January 2027** — 5A4, disarmed after testing, USB powered.
+**Current state on 1 January 2027** — 5A5, disarmed after installation, USB powered.
 The existing encrypted bond reconnected with MTU 247 and a 15 ms interval.
-[Native driver and keyboard](results/5a4/driver.txt) verified after reinstall.
+[Native driver and keyboard](results/5a5/driver.txt) verified after reinstall.
 Earlier references to armed practice below apply to 5A1 only.
 
 Every experiment, including reduced probes, must retain both independent CDC
@@ -10,6 +10,28 @@ recovery commands without BLE, sensor, keymap, viewer or input. ZMK enables USB
 once. Verify linked handlers and app bounds before installing. Test and record
 both on the confirmed right for every image. Use software routinely because the
 right switch is unreliable. Leave the left and spare untouched.
+
+## 5A5 · measured contacts at corrected spacing
+
+Firmware commit ddbc912. Returns to the 5A2 single-report landing and
+sender with the 5A4 centered 43 × 40 mm sample region. Removed the
+synthetic state 1 report, interpolated time and two-stage submission
+state. The sensor still supplies strength and area for shape and pressure
+estimates. The resolved configuration is byte-identical to 5A4.
+Use ./build.sh and ./test.sh as before. [Offline checks](results/5a5/offline.txt)
+verified a single state 3 on landing, retries, cancellation before
+submission, a one-scan tap, simultaneous lifts, ID continuity and geometry.
+
+UF2 SHA-256 9ea7e849ecc449909c11b0d470a4756a0dc633e57f7210994aeebd45ceab4abe.
+Link usage 208024 flash bytes and 87500 RAM bytes. Application payload
+0x26000–0x58CFF, final page through 0x58FFF. Experimental NVS remains
+0x80000–0x83FFF. Both UF2 sessions matched the same right location and
+sole disk. Quick Look confirmed nRF52840-nicenano, UF2 0.6.0 and S140
+6.1.1 both times. Finder showed −36 as each volume disappeared.
+The same pinned hardware answered 5A5 after [installation](results/5a5/installed.txt),
+[warm restart](results/5a5/warm.txt) and [direct UF2 and reinstall](results/5a5/uf2.txt).
+Both linked recovery handlers passed before installation. No independent
+flash readback. No other board operations.
 
 ## 5A4 · centered Corne sample
 
