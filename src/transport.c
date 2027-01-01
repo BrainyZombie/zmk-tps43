@@ -15,7 +15,9 @@ struct touch_status stats;
 static struct k_spinlock lock;
 static struct pending queue;
 static unsigned epoch = 1, flight;
-static bool accepting;
+// A deliberate CDC disarm holds across route changes for maintenance and trials.
+// Normal operation needs no USB command. Only the selected BLE route arms touch.
+static bool accepting, inhibited;
 static uint64_t since;
 static unsigned budget = CONFIG_TPS43_MIN_BUDGET_US;
 #define STALE_US (CONFIG_TPS43_CONTACT_TIMEOUT_MS * 1000u)
@@ -38,7 +40,8 @@ void output_reset(void) {
 }
 void output_arm(bool enabled) {
     K_SPINLOCK(&lock) {
-        atomic_set(&stats.armed, enabled);
+        inhibited = !enabled;
+        atomic_set(&stats.armed, enabled && atomic_get(&stats.selected));
         invalidate();
     }
     wake(NULL);
@@ -116,14 +119,15 @@ static bool inspect_link(struct bt_conn *c, unsigned *us) {
     struct zmk_endpoint_instance selected = zmk_endpoint_get_selected();
     bool ble = selected.transport == ZMK_TRANSPORT_BLE &&
                selected.ble.profile_index == zmk_ble_active_profile_index();
-    atomic_set(&stats.paired, !zmk_ble_active_profile_is_open());
+    bool paired = !zmk_ble_active_profile_is_open();
+    atomic_set(&stats.paired, paired);
     atomic_set(&stats.sec, security);
     atomic_set(&stats.mtu, mtu);
     atomic_set(&stats.interval, ci.le.interval);
     atomic_set(&stats.subscribed, sub);
     atomic_set(&stats.selected, ble);
     *us = CLAMP(ci.le.interval * 1250u, CONFIG_TPS43_MIN_BUDGET_US, CONFIG_TPS43_MAX_BUDGET_US);
-    return ble && sub && mtu >= TOUCH_MTU && atomic_get(&stats.armed);
+    return ble && paired && sub && mtu >= TOUCH_MTU;
 }
 
 static void abandon(void) {
@@ -147,10 +151,12 @@ static void pump(struct k_work *work) {
     uint64_t now = now_us();
     bool obsolete = false;
     K_SPINLOCK(&lock) {
+        atomic_set(&stats.armed, !inhibited && atomic_get(&stats.selected));
+        usable = usable && atomic_get(&stats.armed);
         budget = us;
         if (tx.peer)
             obsolete = tx.generation != epoch || !usable || c != tx.peer;
-        else if (usable && atomic_get(&stats.armed)) {
+        else if (usable) {
             tx.peer = bt_conn_ref(c);
             tx.generation = epoch;
             since = now;

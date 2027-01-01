@@ -13,6 +13,42 @@ def reply(body):
     return data + b" %08x\n" % zlib.crc32(data)
 
 
+class PortSelection(unittest.TestCase):
+    def test_port_order_and_missing_studio(self):
+        def interface(index, port):
+            return {
+                "bInterfaceClass": 10,
+                "bInterfaceNumber": index,
+                "IORegistryEntryChildren": [{"IOCalloutDevice": port}],
+            }
+
+        recovery = interface(1, "z")
+        studio = interface(4, "a")
+
+        def choose(*nodes, baseline=False):
+            return control.recovery_port(
+                list(control.walk({"IORegistryEntryChildren": nodes})),
+                baseline=baseline,
+            )
+
+        self.assertEqual(choose(recovery, baseline=True), "z")
+        self.assertEqual(choose(recovery), "z")
+        with self.assertRaises(ValueError):
+            choose(recovery, studio, baseline=True)
+        if LEFT:
+            with self.assertRaises(ValueError):
+                choose(recovery, studio)
+        else:
+            self.assertEqual(choose(studio, recovery), "z")
+            for bad in [
+                (studio,),
+                (recovery, interface(1, "q")),
+                (recovery, interface(4, "z")),
+            ]:
+                with self.assertRaises(ValueError):
+                    choose(*bad)
+
+
 class Client(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(control.time, "sleep"))

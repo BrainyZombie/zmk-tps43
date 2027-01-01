@@ -57,13 +57,17 @@ def verify():
         LOG CONSOLE BT_EATT ZMK_BLE_CLEAR_BONDS_ON_START ZMK_SETTINGS_RESET_ON_START
         ZMK_POINTING USB_DEVICE_INITIALIZE_AT_BOOT USB_DFU_CLASS GPIO_AS_PINRESET
         NFCT_PINS_AS_GPIOS SOC_FLASH_NRF_UICR NRF_APPROTECT_LOCK BT_GATT_NOTIFY_MULTIPLE
-        BT_PRIVACY PM_DEVICE BT_KEYS_OVERWRITE_OLDEST
+        BT_PRIVACY PM_DEVICE_RUNTIME ZMK_SLEEP BT_KEYS_OVERWRITE_OLDEST
+        ZMK_STUDIO_TRANSPORT_BLE DT_HAS_ZMK_BEHAVIOR_BLUETOOTH_ENABLED DT_HAS_ZMK_BEHAVIOR_RESET_ENABLED
     """
     if LEFT:
         enabled += " SHIELD_CORNE_LEFT TPS43_LEFT"
-        disabled += " ZMK_SPLIT_ROLE_CENTRAL BT_CENTRAL ZMK_USB USB_DEVICE_HID TPS43 NRFX_TWIM0 BT_GAP_AUTO_UPDATE_CONN_PARAMS"
+        disabled += " PM_DEVICE ZMK_STUDIO ZMK_SPLIT_ROLE_CENTRAL BT_CENTRAL ZMK_USB USB_DEVICE_HID TPS43 NRFX_TWIM0 BT_GAP_AUTO_UPDATE_CONN_PARAMS"
     else:
         enabled += """
+            PM_DEVICE ZMK_STUDIO ZMK_STUDIO_LOCKING ZMK_STUDIO_LOCK_ON_DISCONNECT
+            ZMK_STUDIO_RPC ZMK_STUDIO_TRANSPORT_UART ZMK_KEYMAP_SETTINGS_STORAGE
+            ZMK_BEHAVIOR_STUDIO_UNLOCK ZMK_BEHAVIOR_METADATA
             SHIELD_CORNE_RIGHT TPS43 ZMK_USB USB_DEVICE_HID NRFX_TWIM0 BT_GAP_AUTO_UPDATE_CONN_PARAMS
             BT_GAP_PERIPHERAL_PREF_PARAMS ZMK_SPLIT_ROLE_CENTRAL BT_CENTRAL BT_GATT_CLIENT
         """
@@ -86,6 +90,7 @@ def verify():
         expected.update(ZMK_SPLIT_BLE_PERIPHERAL_POSITION_QUEUE_SIZE=64)
     else:
         expected.update(
+            USB_MAX_NUM_TRANSFERS=8,
             TPS43_APPLE_WIDTH_MM=43,
             TPS43_APPLE_HEIGHT_MM=40,
             BT_PERIPHERAL_PREF_MIN_INT=9,
@@ -116,9 +121,9 @@ def verify():
         check(int(cfg[k], 0) == n, k)
     cache = (Z.parent / "CMakeCache.txt").read_text()
     check(
-        "boards/shields/corne/corne.keymap" in cache
+        "examples/corne/macos.keymap" in cache
         and ("corne_left" if LEFT else "corne_right") in cache,
-        "stock Corne",
+        "Corne Studio keymap",
     )
     check(cfg["BOARD_TARGET"] == '"nice_nano@2.0.0/nrf52840/zmk"', "board")
     check(
@@ -215,7 +220,23 @@ def verify():
             if usb[1] == 4:
                 classes.append(usb[5])
             usb = usb[usb[0] :]
-        check(classes == ([2, 10] if LEFT else [2, 10, 3]), "role USB classes")
+        check(classes == ([2, 10] if LEFT else [2, 10, 3, 2, 10]), "role USB classes")
+        if not LEFT:
+            check("zmk,studio-rpc-uart = &studio;" in dts, "Studio UART")
+            headers = (
+                Z / "include/generated/zephyr/devicetree_generated.h"
+            ).read_text()
+            for i, label in enumerate(("recovery", "studio")):
+                node = re.search(
+                    rf"#define DT_N_INST_{i}_zephyr_cdc_acm_uart (\w+)", headers
+                )
+                check(
+                    node
+                    and re.search(
+                        rf"#define DT_N_NODELABEL_{label}\s+{node[1]}\b", headers
+                    ),
+                    label,
+                )
         check("zephyr,settings-partition" not in dts, "settings override")
         check_matrix(dts)
         check_elf(elf, data)
@@ -322,6 +343,11 @@ def check_elf(elf, payload):
         and "<tps43_command>" in dis.split("<recovery_thread>:")[1].split("\n\n")[0],
         "dedicated CDC thread dispatch",
     )
+    check(
+        struct.unpack("<I", read(syms["layouts"] + 4, 4))[0]
+        == syms["_zmk_physical_layout_DT_N_S_foostan_corne_6col_layout"],
+        "six-column split layout index",
+    )
     if LEFT:
         for name in (
             "split_svc",
@@ -341,6 +367,16 @@ def check_elf(elf, payload):
             check(name not in syms, name)
         return
     check("split_central_notify_func" in syms and "split_svc" not in syms, "central")
+    check(syms["cdc_acm_cfg_0"] < syms["cdc_acm_cfg_1"], "CDC recovery first")
+    check("settings_handler_endpoints" not in syms, "per-session USB preference")
+    for name in (
+        "__init_uart_rpc_interface_init",
+        "_k_thread_data_studio_rpc_thread",
+        "zmk_studio_core_unlock",
+        "set_layer_binding",
+        "zmk_keymap_save_changes",
+    ):
+        check(name in syms, name)
     services = ["apple01_management", "apple02_touch", "apple03_actuator"]
     refs = [
         [(144, 1)],

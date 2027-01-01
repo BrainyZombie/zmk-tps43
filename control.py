@@ -50,7 +50,36 @@ def fields(line):
     }
 
 
-def identify():
+def recovery_port(tree, *, baseline):
+    ports = {n["IOCalloutDevice"] for n in tree if "IOCalloutDevice" in n}
+    # Both tagged roles and the new left have only recovery. On the Studio
+    # right, match the first CDC function by USB interface, never port suffix.
+    if LEFT or baseline:
+        require(len(ports) == 1, "Expected one CDC port")
+        return ports.pop()
+    require(len(ports) in (1, 2), "Unexpected CDC ports")
+    functions = []
+    for first in (0, 3):
+        matches = {
+            entry["IOCalloutDevice"]
+            for node in tree
+            if (node.get("bInterfaceNumber"), node.get("bInterfaceClass"))
+            in ((first, 2), (first + 1, 10))
+            for entry in walk(node)
+            if "IOCalloutDevice" in entry
+        }
+        if first and not matches:
+            continue  # The Studio port need not be available to recover.
+        require(len(matches) == 1, "Ambiguous CDC interface")
+        functions.append(matches.pop())
+    require(
+        len(functions) == len(ports) and set(functions) == ports,
+        "CDC interface mismatch",
+    )
+    return functions[0]
+
+
+def identify(*, baseline):
     pid, classes = (7, {2, 10}) if LEFT else (6, {2, 3, 10})
     devices = [
         d
@@ -72,9 +101,7 @@ def identify():
         {n["bInterfaceClass"] for n in tree if "bInterfaceClass" in n} == classes,
         "USB class mismatch",
     )
-    ports = {n["IOCalloutDevice"] for n in tree if "IOCalloutDevice" in n}
-    require(len(ports) == 1, "Expected one CDC port")
-    name = ports.pop()
+    name = recovery_port(tree, baseline=baseline)
     require(
         name.startswith("/dev/cu.usbmodem")
         and any(
@@ -98,7 +125,7 @@ def exchange(port, command):
 
 @contextlib.contextmanager
 def opened(*, baseline=False):
-    name, location = identify()
+    name, location = identify(baseline=baseline)
     with serial.Serial(
         name, 115200, timeout=1, write_timeout=0.5, exclusive=True
     ) as port:
@@ -106,7 +133,7 @@ def opened(*, baseline=False):
         port.reset_input_buffer()
         expected = BASELINE if baseline else VERSION
         require(exchange(port, "version") == expected, "Unexpected firmware")
-        require(identify() == (name, location), "USB identity changed")
+        require(identify(baseline=baseline) == (name, location), "USB identity changed")
         yield port, location
 
 

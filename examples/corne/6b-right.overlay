@@ -9,3 +9,14 @@
         reg = <0x74>;
     };
 };
+
+&zephyr_udc0 {
+    studio: cdc_acm_uart1 {
+        compatible = "zephyr,cdc-acm-uart";
+    };
+};
+/ {
+    chosen {
+        zmk,studio-rpc-uart = &studio;
+    };
+};

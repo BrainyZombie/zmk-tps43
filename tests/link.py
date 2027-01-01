@@ -9,8 +9,8 @@ from arm import (
     UC_ARM_REG_R1,
     UC_ARM_REG_R2,
     UC_ARM_REG_SP,
-    execute,
     delays,
+    execute,
     hook,
     m,
     symbols,
@@ -23,6 +23,7 @@ now = 1000000
 mtu = 58
 security = 2
 subscribed = True
+open_profile = False
 endpoint = 2
 peer = 0x20038000
 sample = peer + 512
@@ -90,7 +91,7 @@ hook(
     lambda p, *_: m.mem_write(p, struct.pack("<II", endpoint, 0)),
 )
 hook("zmk_ble_active_profile_index", lambda *_: 0)
-hook("zmk_ble_active_profile_is_open", lambda *_: 0)
+hook("zmk_ble_active_profile_is_open", lambda *_: open_profile)
 hook("bt_gatt_notify_cb", notify)
 hook("k_work_submit", lambda *_: 0)
 hook("later", lambda *_: 0)
@@ -145,11 +146,20 @@ for errors, sleeps, teardown in [
     disconnect.clear()
 print("Linked keyboard and consumer retry, error propagation and exhaustion passed")
 
-call("output_arm", 0)
+# Boot without any arm command. USB stays silent, BLE must be paired,
+# encrypted, subscribed and large enough, and needs a new empty scan.
+endpoint = 1
+mtu = 247
+pump()
+publish()
+assert not pump() and not m.mem_read(symbols["stats"], 1)[0]
+endpoint = 2
+open_profile = True
 pump()
 publish()
 assert not pump()
-call("output_arm", 1)
+open_profile = False
+mtu = 58
 pump()
 publish()
 assert not pump()
@@ -169,6 +179,19 @@ publish(2)
 assert not pump() and not sent
 publish()
 assert len(pump()) == 11
+assert m.mem_read(symbols["stats"], 1)[0]
+execute("disarm", b"DISARM")
+for endpoint in (1, 2):
+    pump()
+    publish()
+    assert not pump() and not m.mem_read(symbols["stats"], 1)[0]
+execute("arm", b"ARM requested")
+pump()
+publish()
+assert len(pump()) == 11
+print(
+    "Automatic BLE touch, USB silence, profile gate, held finger and diagnostic disarm passed"
+)
 publish(0, 0, measurements=[(580, 1), (2268, 4)])
 busy = 1
 assert not pump()

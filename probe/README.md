@@ -9,9 +9,11 @@ source env.sh
 clang -O2 -Wall -Werror -F/System/Library/PrivateFrameworks -framework CoreFoundation -framework MultitouchSupport probe/contacts.c -o build/contacts
 ```
 
-Use live tools only for coordinated, authorized trials of the clean pair.
-Select 6BR. Keep both halves on USB, with BLE selected, touch disarmed,
-the sensor clear and both links encrypted. Avoid Lower+Ctrl. Use only test
+Use live tools only for coordinated, authorized trials of the mac1 pair.
+Select 6BR. Keep both halves on USB with the sensor clear and both links
+encrypted. First use `python control.py disarm`, then `python control.py ble`.
+Verify `armed=0` and `ble=1`. The diagnostic inhibit survives route changes
+until arm or restart. Avoid Lower+Ctrl on tagged hardware. Use only test
 keys. AppKit records local events without device attribution. Save any
 existing build/events.log before reopening the app. Keep all logs private.
 
@@ -38,4 +40,4 @@ Use ⌘Tab to stop and verify disarm after any interruption. The original
 timing histograms, link histories, held-contact, forced left restart,
 battery and single-purpose zoom trials remain at tag `corne-6b-verified`.
 Those scripts depend on historical hardware or telemetry. Do not run them
-against clean firmware.
+against mac1 firmware.

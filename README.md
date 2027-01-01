@@ -1,22 +1,56 @@
-# Corne TPS43 · split 6B
+# Corne TPS43 · macOS candidate 1
 
-The **right** runs the split central, ZMK USB and BLE keyboard and consumer
-endpoints, and native Apple multitouch over BLE. The **left** sends keys
-over the encrypted split and exposes only recovery CDC over USB. Both use
-the upstream six-column Corne matrix and keymap. Keys are live on boot.
-Touch starts disarmed and requires an explicit arm after each reboot.
+The right half runs ZMK, the TPS43 and the Mac connection. The left half
+sends keys over the encrypted split and exposes only USB recovery. A single
+Mac pairing carries keyboard, consumer reports and native Apple multitouch.
+No companion app or serial command is required for daily use.
 
-The cleaned pair has passed offline tests only. See the [handoff](HANDOFF.md)
-for sizes, recovery requirements and open hardware checks. The [hardware
-measurements](results/6b/README.md) belong to tag `corne-6b-verified`.
-Use `git show corne-6b-verified:README.md` for the historical workflows.
+**Offline candidate.** The [hardware results](results/6b/README.md) belong to
+`corne-6b-verified`. See the [handoff](HANDOFF.md) for candidate checks,
+recovery requirements and outstanding hardware trials.
+
+## Everyday use
+
+- Connecting the **right** USB data cable selects USB keyboard and consumer
+  output, with touch off. The left half still uses the wireless split. A
+  charge-only connection does not select USB keyboard mode.
+- Without USB HID, ZMK uses the connected BLE profile. Touch starts after
+  encryption, subscription, a sufficient MTU and a new, valid all-clear scan.
+  Lift any fingers resting on the pad at startup or reconnect. Typing never
+  suppresses touch. A missing sensor does not block typing.
+- Release other keys and lift fingers before switching. Hold the left **Lower**
+  thumb key and tap **A** for USB, **S** for BLE or **D** to unlock Studio
+  while using USB. These replace the stock Bluetooth selectors. The next
+  USB data connection or reboot with USB configured selects USB again.
+  A temporary BLE outage can fall back to USB until BLE returns.
+- The [default layout](examples/corne/macos.keymap) keeps the stock 42-key
+  typing, numbers, arrows and symbols. Lower+Ctrl now sends Ctrl. There is
+  no touch toggle. An exposed contact cancelled by a fault or route change
+  can still interrupt the shared Mac BLE link.
+
+### ZMK Studio
+
+Use the right half in USB mode. The first serial function (interfaces 0/1)
+is reserved for recovery, followed by keyboard HID (2) and Studio (3/4).
+Choose the Studio port in ZMK Studio and press Lower+D when asked to unlock.
+Keep a reachable Studio unlock binding when editing. Save to persist changes
+on the right. Studio relocks when leaving USB or after ten idle minutes.
+Close Studio before maintenance. The actual Mac port presentation and saving
+across a hardware reboot remain to be tested.
+
+Only the six-column layout is exposed for editing. The original split
+layout index is unchanged. The three layers can be remapped, including
+media, tap/hold and output bindings. Studio over BLE is disabled to preserve
+the Mac service layout. The firmware has no assignable touch behavior yet.
 
 ## Build and test
 
 Use Apple Silicon macOS with Xcode command line tools, uv, Git, CMake and
 Ninja. On a fresh clone, `./setup.sh` downloads the [pinned sources](sources.lock),
 Python dependencies and checked SDK archives into ignored `.work/`. Once
-provisioned, build serially from this directory, offline.
+provisioned, build serially from this directory, offline. On an existing 6B
+checkout, run `source env.sh` and `uv pip install -r requirements.txt` once
+to add the pinned protobuf compiler and Python runtime.
 
 ```sh
 source env.sh
@@ -25,7 +59,7 @@ for image in 6BR 6BL; do
 done
 ```
 
-The default is 6BR. Output goes to `build/clean/<image>/zephyr/`, separate
+The default is 6BR. Output goes to `build/macos/<image>/zephyr/`, separate
 from the tagged and rollback files. Always rebuild with `./build.sh`. It
 checks dependency revisions, applies `zmk.patch` to the pinned ZMK checkout
 and reverses it on exit. Direct Ninja misses the patch. The optional
@@ -44,20 +78,21 @@ a key viewer, focused trials and offline analysis.
 Hardware work requires separate authorization for the particular board.
 Keep both on USB power. Use a trusted Mac, the existing private pin for
 each side and the exact role. The client checks product, VID/PID, serial
-hash, interface classes, one exclusive CDC port, location, CRC and firmware
-version. Never enroll an unknown device or substitute the other side's pin.
+hash, interface classes, the recovery interface, exclusive port access,
+location, CRC and firmware version. Never enroll an unknown device or
+substitute the other side's pin.
 
-`TPS43_IMAGE=6BR` and `TPS43_IMAGE=6BL` select the clean versions by default.
-For the currently installed tagged pair, add `--baseline` to `control.py`.
+`TPS43_IMAGE=6BR` and `TPS43_IMAGE=6BL` select the mac1 versions by default.
+For the last recorded tagged pair, add `--baseline` to `control.py`.
 For example, `TPS43_IMAGE=6BR python control.py --baseline status` expects
-`TPS43/6BR`. Without the flag it expects `TPS43/6BR-clean`.
+`TPS43/6BR`. Without the flag it expects `TPS43/6BR-mac1`.
 
 | `python control.py` command | Effect |
 | --- | --- |
 | `status` | Right touch and host state, or left split state. Uptime and scan age are milliseconds. |
 | `keys` | Split security, queue drops and notification failures including retries. |
-| `arm` | Right only. Request BLE and real touch. Wait for `sync=1` after a valid clear scan. |
-| `disarm` | Right only. Cancel queued touch. An exposed contact can disconnect the shared host link. |
+| `arm` | Right only. Clear the diagnostic inhibit and request BLE. Wait for `sync=1` after a valid clear scan. |
+| `disarm` | Right only. Inhibit touch until arm or restart. An exposed contact can disconnect the shared host link. |
 | `usb` or `ble` | Select keyboard preference on the disarmed right. Release all keys first. |
 | `pair` | Request 120 seconds of host pairing on an empty right profile. |
 | `restart` or `bootloader` | Independent warm restart or direct UF2 on the selected side. See recovery below. |
@@ -67,14 +102,16 @@ For example, `TPS43_IMAGE=6BR python control.py --baseline status` expects
   after arm or reconnect. `interval` uses 1.25 ms units. `faults` includes
   palm rejection. `dropped` includes superseded and late samples.
 - A saved peer reconnects automatically. For an authorized first introduction
-  of two clean, pinned halves only, clear and disarm, then run `python join.py`
+  of two unpaired, pinned halves only, clear and disarm, then run `python join.py`
   once. It exchanges static addresses privately via USB for a 120 s split
   window. The host pairing gate stays closed. Just Works cannot authenticate
   an active attacker. Check `split_sec>=2` on both sides and test real keys.
-- Only one Mac profile is allocated. Avoid **Lower+Ctrl**, which clears the
-  host bond. The other profile slots are unavailable. Keyboard output may
-  fall back to USB after BLE loss. Touch always uses BLE. The stock keymap
-  has no media binding. Never erase bonds to repeat an experiment.
+- Only one Mac profile is allocated. On the older tagged and clean 6B
+  images, **Lower+Ctrl clears the host bond**. Do not use it on those images.
+  Never erase working bonds to repeat a trial.
+- During authorized diagnostic trials, explicitly disarm before selecting BLE
+  over CDC. The inhibit survives route changes until arm or restart. USB mode
+  alone only suppresses touch while USB is selected.
 
 ## Recovery and authorized installation
 
@@ -94,7 +131,7 @@ The IQS sensor reset is separate.
 2. Select one role at a time with `export TPS43_IMAGE=6BR` or `6BL`.
    Confirm a clear, disarmed right, release all keys and unlock macOS.
    `python install.py --from-6b` requires the tagged predecessor on that side.
-   `python install.py` alone requires the clean version for a reinstall.
+   `python install.py` alone requires the mac1 version for a reinstall.
    It rechecks the image and both handlers, requests CDC UF2 entry and checks
    the sole associated boot volume at the same location and its metadata.
 3. Use `--resume` only for that uninterrupted installer session. A standalone
@@ -133,7 +170,7 @@ The IQS sensor reset is separate.
   transitions invalidate the output session. A retained connection reference
   and generation isolate reconnects and callbacks. Submitted data cannot be
   recalled. Local completion does not prove delivery to macOS.
-- Arming requests the ZMK BLE endpoint. Output requires an encrypted subscribed
+- Touch follows the ZMK BLE endpoint. Output requires an encrypted subscribed
   active profile, MTU at least 59 and a new valid empty scan. The encoder maps
   1024 × 1024 through the 180° orientation into a centered contact region.
   The module defaults to the full advertised 150 × 90 mm surface.

@@ -42,6 +42,7 @@ hook("z_impl_device_is_ready", lambda *_: 1)
 hook("z_impl_k_sched_current_thread_query", lambda *_: 0x20037000)
 hook("sys_clock_elapsed", lambda *_: 0)
 hook("k_work_submit", lambda *_: 0)
+assert call("keymap_init") == 0
 reports = []
 hook(
     "zmk_hog_send_keyboard_report",
@@ -60,33 +61,41 @@ def usb(p, n, _):
 
 
 hook("zmk_usb_hid_send_report", usb)
-for route in (1, 2):
-    m.mem_write(symbols["current_instance"], bytes([route]))
-    # Position, chord partner, expected (modifier, HID usage) snapshots.
-    for x, y, expected in [
-        (24, 19, [(2, 0), (2, 13), (2, 0), (0, 0)]),
-        (37, 6, [(0, 35), (0, 0)]),
-        (40, 1, [(2, 30), (0, 0)]),
-    ]:
-        reports.clear()
-        for position, down in [(x, 1), (y, 1), (y, 0), (x, 0)]:
-            source = (
-                0
-                if (position < 36 and position % 12 < 6) or 36 <= position < 39
-                else 255
-            )
-            rc = call("zmk_keymap_position_state_changed", source, position, down)
-            assert rc == 0, (rc, position)
-        assert reports == [
-            bytes([mod, 0, usage]) + bytes(5) for mod, usage in expected
-        ], reports
 
-    # The upstream keymap has no media binding. Exercise HID through endpoint dispatch.
-    reports.clear()
-    for action in ("zmk_hid_press", "zmk_hid_release"):
-        call(action, 0xC00E9)
-        assert call("zmk_endpoint_send_report", 12) == 0
-    assert reports == [bytes([0xE9]) + bytes(11), bytes(12)], reports
-print(
-    "Linked BLE and USB simulated Shift+J, Lower+Y, Raise+Q and consumer volume-up with releases"
-)
+
+def test_chords():
+    for route in (1, 2):
+        m.mem_write(symbols["current_instance"], bytes([route]))
+        # Position, chord partner, expected (modifier, HID usage) snapshots.
+        for x, y, expected in [
+            (24, 19, [(2, 0), (2, 13), (2, 0), (0, 0)]),
+            (37, 12, [(1, 0), (0, 0)]),  # Lower+Ctrl cannot clear the Mac bond
+            (37, 6, [(0, 35), (0, 0)]),
+            (40, 1, [(2, 30), (0, 0)]),
+        ]:
+            reports.clear()
+            for position, down in [(x, 1), (y, 1), (y, 0), (x, 0)]:
+                source = (
+                    0
+                    if (position < 36 and position % 12 < 6) or 36 <= position < 39
+                    else 255
+                )
+                rc = call("zmk_keymap_position_state_changed", source, position, down)
+                assert rc == 0, (rc, position)
+            assert reports == [
+                bytes([mod, 0, usage]) + bytes(5) for mod, usage in expected
+            ], reports
+
+        # The upstream keymap has no media binding. Exercise HID through endpoint dispatch.
+        reports.clear()
+        for action in ("zmk_hid_press", "zmk_hid_release"):
+            call(action, 0xC00E9)
+            assert call("zmk_endpoint_send_report", 12) == 0
+        assert reports == [bytes([0xE9]) + bytes(11), bytes(12)], reports
+    print(
+        "Linked BLE and USB simulated Shift+J, Lower+Y, Raise+Q and consumer volume-up with releases"
+    )
+
+
+if __name__ == "__main__":
+    test_chords()

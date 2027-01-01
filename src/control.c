@@ -63,7 +63,7 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         nrf_power_gpregret_set(NRF_POWER, 0, dfu ? 0x57 : 0x00);
         sys_reboot(SYS_REBOOT_WARM);
     } else if (!strcmp(cmd, "e5 version")) {
-        reply(IS_ENABLED(CONFIG_TPS43_LEFT) ? "TPS43/6BL-clean" : "TPS43/6BR-clean");
+        reply(IS_ENABLED(CONFIG_TPS43_LEFT) ? "TPS43/6BL-mac1" : "TPS43/6BR-mac1");
     } else if (!strcmp(cmd, "e5 identity")) {
         char id[13];
         reply(local_identity(id) ? id : "NOT READY");
@@ -78,6 +78,7 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         reply(s);
 #ifdef CONFIG_TPS43
     } else if (!strcmp(cmd, "e5 usb") || !strcmp(cmd, "e5 ble")) {
+        // Diagnostic routing never overrides a live trial. Keymap routing is independent.
         if (atomic_get(&stats.armed)) {
             reply("DISARM FIRST");
             return;
@@ -98,7 +99,7 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         k_work_submit(&open_work);
         reply("PAIR requested");
     } else if (!strcmp(cmd, "e5 arm")) {
-        if (!V(subscribed) || !V(paired) || V(mtu) < TOUCH_MTU || !V(valid) ||
+        if (V(error) || !V(subscribed) || !V(paired) || V(mtu) < TOUCH_MTU || !V(valid) ||
             k_uptime_get_32() - V(last_ms) > 500) {
             reply("NOT READY");
             return;

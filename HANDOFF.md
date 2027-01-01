@@ -1,63 +1,53 @@
-# Streamlined Corne 6B · 1 January 2027
+# Corne TPS43 · macOS candidate 1 · 1 January 2027
 
-**Offline candidates only.** The last recorded installation is the tagged
-6BR and 6BL pair at `corne-6b-verified` (86fa1a4). No hardware was queried,
-reset, paired or flashed during cleanup. Keep both on USB power. The previous
-left authorization was specific to that 6B installation. Do not assume
-permission for another operation. Never use the spare or install stock builds.
+**Offline only.** No hardware was queried, reset, paired or flashed.
+The last recorded installation remains the tagged 6BR and 6BL pair at
+`corne-6b-verified` (86fa1a4). The mac1 images build from the streamlined
+source (513f074). See [operation and controls](README.md), the
+[tagged hardware trials](results/6b/README.md) and the earlier handoffs via
+`git show 513f074:HANDOFF.md` or `git show corne-6b-verified:HANDOFF.md`.
+The existing left authorization was specific to 6B. No hardware operation
+is authorized here. Never touch the spare or install stock comparisons.
 
-See [build, controls and recovery](README.md), the [tagged hardware trials](results/6b/README.md)
-and [last recorded status](results/6b/end.txt). The earlier notebook and
-retired experiments remain available with `git show corne-6b-verified:HANDOFF.md`
-and the corresponding paths at that tag.
+## mac1 changes
 
-## Changes and offline verification
+- A configured USB keyboard connection takes priority on each new cable
+  session. Lower+A and Lower+S select USB and BLE. Preferences stay in RAM
+  and the old endpoint setting remains untouched. USB suppresses touch.
+  BLE automatically enables the existing gated sender. No typing suppression
+  or touch shortcut. A CDC disarm inhibits auto-enable until arm or restart.
+- The right exposes locked USB Studio on a second CDC function. Lower+D
+  unlocks it on USB only. The recovery thread owns the first CDC function.
+  The client identifies the function by the USB interface, checks the
+  hardware pin and version and fails closed on ambiguous mappings.
+- The keymap preserves stock typing and replaces destructive or unavailable
+  Bluetooth bindings. Studio presents the six-column layout while preserving
+  index 1 on the split wire. The right enables device PM for Studio. Sleep,
+  runtime PM, battery reporting and Studio over BLE remain disabled.
+- BLE services, identity, bonds, split enrollment, sensor tuning, contact
+  mapping and flash partitions are unchanged by design. Keep the existing
+  split introduction and do not repeat it for working peers. Keep Windows
+  output and OS shortcuts separate from host selection in future work.
 
-Both halves keep the same matrix, stock keymap, radio parameters, identities,
-persistent settings and independent USB recovery. The right remains central
-with ZMK keyboard and consumer endpoints on USB and BLE. Native Apple touch
-uses the existing encrypted host profile, tuning, centered 43 × 40 mm mapping
-and explicit arm after boot. Saved peers reconnect without reopening pairing.
+## Offline verification
 
-- Removed both BLE history rings and their callbacks, per-key edge counts,
-  delivery histograms, redundant sensor metadata and always-true worker
-  callbacks. Recovery sleeps now use the requested delay directly. Transient
-  HOG retries share one helper. Split security tracking still gates enrollment.
-- Kept live readiness, scan age, current contacts, faults and delivery errors.
-  The `metrics`, `link` and `half` queries are retired. Developer-only
-  [Mac probes](probe/README.md) use the remaining fields and focused events.
-- Clean CDC versions append `-clean` to distinguish them from the installed
-  pair. Use `control.py --baseline` for tagged versions. Only the tagged pair
-  and same-role clean firmware are supported install predecessors here.
-  Existing images, private pins, local logs and backups stay outside Git.
+Serial builds and `./test.sh` passed for both roles. Images are separate from
+the tagged and clean candidates. The existing upstream KSCAN warning remains.
 
-Linker usage in bytes, compared with the [verified baseline](results/6b/README.md#install-and-recovery-record).
+| CDC version | Flash bytes | RAM bytes | Last UF2 byte | SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| `TPS43/6BR-mac1` | 263916 | 111032 | `0x666ff` | `29b5f8fe91bd63c650264652ef1de260e67d41075651b1abfd0e7279766318df` |
+| `TPS43/6BL-mac1` | 187904 | 66080 | `0x53dff` | `40a09552624f558a68616d012632b424fc4acf2c6011f639f56a718046a557f6` |
 
-| Role | Tagged flash | Clean flash | Saved | Tagged RAM | Clean RAM | Saved |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Right | 245196 | 243048 | 2148 | 99120 | 97848 | 1272 |
-| Left | 189232 | 188092 | 1140 | 67272 | 66088 | 1184 |
-
-Two fresh serial builds reproduced each clean UF2 byte for byte. Final
-rebuilds matched. The resolved `.config` and `zephyr.dts` for each role
-matched the saved tagged build exactly. The upstream KSCAN deprecation
-warning remains. UF2 SHA-256 values and inclusive payload ends follow.
-
-| CDC version | Last byte | SHA-256 |
-| --- | --- | --- |
-| `TPS43/6BR-clean` | `0x615ff` | `9a90aeb23ef33c7dc3628463082ebbd1f79302dab4500468e90936cd091a91d2` |
-| `TPS43/6BL-clean` | `0x53eff` | `d9d3465348f55702897e190038272a3bda8466cc5b919b0247e3ee232855c96a` |
-
-`./test.sh` passed on both roles. Checks cover ELF, binary, UF2, vectors,
-partition table, USB IDs/classes, one ZMK USB initializer, linked recovery
-thread dispatch, 21 positions per half and rejected stale or wrong CDC
-versions. Both linked handlers passed in Cortex-M emulation, including short
-ACK rejection, right armed and disarmed, and left without touch. Right tests
-also covered cross-half chords, USB/BLE consumer release, retry exhaustion,
-21 disconnect releases under pressure, split isolation, native reports,
-coalescing, stale cancellation, sensor stalls, identity guards and recovery.
-Host sanitizer and analysis tests passed. The optional Mac binaries compiled
-without launching them. No physical behavior is established by these tests.
+The verifier checks the linked images, USB descriptors, layout indices and
+partition bounds. Cortex-M emulation passed both recovery paths on both
+roles, including short ACK rejection and both right arm states. Tests cover
+automatic touch, fresh clear scans, endpoint transitions, split releases,
+sensor faults, key chords and consumer reports. Framed Studio RPC tests
+checked locking, physical layout, three layers, a temporary remap and save
+using simulated UART and settings. A stalled reply timed out and both
+linked reset commands still worked. Actual USB enumeration, flash persistence
+and the Studio application are untested.
 
 ## Mandatory recovery for both halves and every future image
 
@@ -79,12 +69,18 @@ single-bond builds may fail to restore the host after split enrollment.
 
 ## Pending hardware checks
 
-At the next separately authorized installs, one board at a time, test and
-record **both** software paths on **each** confirmed target. Verify pinned
-return after warm restart and direct UF2 reinstall. Check automatic encrypted
-reconnection of both bonds, boot with touch disarmed, fresh-scan arming,
-held-contact suppression, native gestures, split releases, cross-half typing
-and USB/BLE routing. Do not use Lower+Ctrl, which clears the host bond.
+At separately authorized installs, one board at a time, test and record
+**both** software paths on **each** confirmed target. Recheck the pinned
+return, USB interfaces and encrypted bonds. Use a USB data connection on
+the right. Expect wired keys and silent touch. Before controlled tests,
+explicitly disarm over CDC and verify status. Keep the pad clear. Never
+generate automatic input. Verify both CDC functions independently, a
+reversible Studio edit across a restart and Studio relock. Release all
+keys and contacts before normal switches. Check BLE touch startup with
+held fingers, USB priority on replug, typing with gestures, fault cancellation
+without clicks, split loss, all switches and actual media bindings. The
+existing CANCEL fallback can still disconnect the shared Mac link. Do not
+use Lower+Ctrl on earlier firmware.
 
 On tagged 6B, the Mac and split recovered both bonds. Both halves typed
 during scrolling. Consumer reports were tested offline only. Full switch

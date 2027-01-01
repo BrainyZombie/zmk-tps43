@@ -1,4 +1,4 @@
-"""Separate clean candidates from the two tagged, installed 6B images."""
+"""Separate macOS candidates from the two tagged, installed 6B images."""
 
 import os
 from pathlib import Path
@@ -8,6 +8,6 @@ if IMAGE not in ("6BR", "6BL"):
     raise ValueError("Select 6BR or 6BL")
 LEFT = IMAGE == "6BL"
 BASELINE = "TPS43/" + IMAGE
-VERSION = BASELINE + "-clean"
+VERSION = BASELINE + "-mac1"
 ROOT = Path(__file__).resolve().parent
-Z = ROOT / "build" / "clean" / IMAGE / "zephyr"
+Z = ROOT / "build" / "macos" / IMAGE / "zephyr"
