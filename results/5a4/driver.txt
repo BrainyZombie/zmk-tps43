@@ -1,0 +1,5 @@
+usage=(1, 6) IOHIDUserDevice > IOHIDInterface > AppleUserHIDEventService
+usage=(65280, 11) IOHIDUserDevice > IOHIDInterface > AppleDeviceManagementHIDEventService
+usage=(1, 2) IOHIDUserDevice > IOHIDInterface > AppleMultitouchTrackpadHIDEventDriver > AppleMultitouchDevice
+usage=(65280, 13) IOHIDUserDevice > IOHIDInterface > AppleActuatorHIDEventDriver > AppleActuatorDevice
+Native trackpad verified on one BLE location

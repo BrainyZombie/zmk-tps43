@@ -1,0 +1,3 @@
+32816.13 prior=1 prior_s=1.03 pair_s=1.07 pointer_samples=0 scroll_events=46 magnify_events=0 dropped=0
+32818.29 prior=1 prior_s=1.03 pair_s=1.11 pointer_samples=0 scroll_events=56 magnify_events=0 dropped=0
+32820.38 prior=1 prior_s=0.91 pair_s=0.85 pointer_samples=0 scroll_events=43 magnify_events=0 dropped=0

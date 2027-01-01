@@ -1,0 +1,4 @@
+ready armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=2107 age=3 mode=2 contacts=0 down=7 lift=7 cancel=0 faults=0 sent=694 dropped=0 resets=4 pressure=0 err=0 up=172132
+clear armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=2115 age=16 mode=2 contacts=0 down=7 lift=7 cancel=0 faults=0 sent=694 dropped=0 resets=4 pressure=0 err=0 up=172546
+armed armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=2116 age=25 mode=2 contacts=0 down=7 lift=7 cancel=0 faults=0 sent=695 dropped=0 resets=5 pressure=0 err=0 up=172605
+armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=5808 age=41 mode=2 contacts=0 down=20 lift=20 cancel=0 faults=0 sent=3658 dropped=0 resets=7 pressure=0 err=0 up=246984

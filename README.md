@@ -59,10 +59,15 @@ split central is the right half in a later phase.
   recalled. Local completion does not prove delivery to macOS.
 - Arming requests the ZMK BLE endpoint. Output requires an encrypted subscribed
   active profile, MTU at least 59 and a new valid empty scan. The encoder maps
-  1024 × 1024 through the provisional 180° orientation onto the reference
-  150 × 90 mm virtual surface. A 21-bit millisecond clock drives one to five
+  1024 × 1024 through the 180° orientation into a centered contact region.
+  The module defaults to the full advertised 150 × 90 mm surface.
+  The Corne sample sets CONFIG_TPS43_APPLE_WIDTH_MM=43 and
+  CONFIG_TPS43_APPLE_HEIGHT_MM=40 in [right.conf](examples/corne/right.conf).
+  These nominal dimensions preserve the host identity and feature record.
+  They reduce X and Y travel to 43/150 and 40/90 of the previous range.
+  A 21-bit millisecond clock drives one to five
   nine-byte records after an 11-byte header. IDs are allocated independently
-  of slot numbers. In 5A3 a new contact has a preliminary state 1
+  of slot numbers. Since 5A3 a new contact has a preliminary state 1
   notification followed by state 3 using the same measured sample.
   The transition stays queued until both are submitted. A final lift starts the repeated and cleared lift records
   at +10 ms and idle headers from +20 through roughly 242 ms. A retouch
@@ -98,9 +103,9 @@ learned from an unconfirmed board. Keep the USB host trusted.
 | `python recognition.py` | Verify the native Apple driver and HID interfaces at one BLE location. |
 
 For authorized installs run ./test.sh against the exact candidate, then use
-`python install.py --from-5a2` from disarmed 5A2, `python install.py --from-5a1`
-from disarmed 5A1, `python install.py` from disarmed 5A3 or `python install.py --from-4b4` from the pinned 4B4
-predecessor. The installer enters UF2 by CDC,
+`python install.py` from disarmed 5A4. To migrate from disarmed 5A3, 5A2,
+5A1 or the pinned 4B4, add the matching flag (`--from-5a3`, `--from-5a2`,
+`--from-5a1` or `--from-4b4`). The installer enters UF2 by CDC,
 checks the sole bootloader and its associated disk on the same USB port,
 checks INFO_UF2.TXT, compares the verified bytes and copies only zmk.uf2.
 Use `--resume` only after an interrupted mount in the same USB session.
@@ -179,7 +184,20 @@ redirection. This excludes the built-in trackpad. The optional offline
 5A1 encoder using the sibling capture lab’s recorded contact samples.
 It does not access hardware.
 
-The probe must already be running and touch deliberately armed. Move one
+For a coordinated right-board test with touch initially disarmed,
+`python trial.py` opens the sample window and arms touch after the focus,
+sensor, link and version checks. Use `python trial.py --zoom` for the
+second-finger pinch prompt or `python trial.py --taps` for five isolated
+taps. All require the built contact observer and
+AppKit probe. Only TPS43 callbacks are recorded. Focus loss, loss of
+synchronization, expiry or normal exit requests disarm. Verify status
+after interruptions. While the trial owns CDC, exit with ⌘Tab before
+using control.py. The printed ignored trial directory contains contacts.log
+and status.log. Before relaunching the probe, run
+`python probe/compare.py <trial-dir>/contacts.log build/events.log` and
+`python probe/staggered.py <trial-dir>/status.log`.
+
+For the separate two-device comparison above the probe must already be running and touch deliberately armed. Move one
 finger and add the other while keeping the first down. Move both vertically.
 Lift and repeat on each device separately. Check the window focus log before
 interpreting results. AppKit has no source attribution here. The observer

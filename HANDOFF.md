@@ -1,8 +1,8 @@
-# Experiment 5 · 5A3 installed on the right
+# Experiment 5 · 5A4 installed on the right
 
-**Current state on 1 January 2027** — 5A3, disarmed after testing, USB powered.
+**Current state on 1 January 2027** — 5A4, disarmed after testing, USB powered.
 The existing encrypted bond reconnected with MTU 247 and a 15 ms interval.
-[Native driver and keyboard](results/5a3/driver.txt) verified after reinstall.
+[Native driver and keyboard](results/5a4/driver.txt) verified after reinstall.
 Earlier references to armed practice below apply to 5A1 only.
 
 Every experiment, including reduced probes, must retain both independent CDC
@@ -10,6 +10,75 @@ recovery commands without BLE, sensor, keymap, viewer or input. ZMK enables USB
 once. Verify linked handlers and app bounds before installing. Test and record
 both on the confirmed right for every image. Use software routinely because the
 right switch is unreliable. Leave the left and spare untouched.
+
+## 5A4 · centered Corne sample
+
+Firmware commit aa1f3c3. The only config differences from 5A3 are the
+43 × 40 mm region settings in [the right sample](examples/corne/right.conf).
+These use nominal module dimensions. The active area has not been
+independently measured. The advertised 150 × 90 mm surface, contact
+shape, states, orientation, cadence and keyboard behavior are unchanged.
+The center remains (128, −55) in signed Apple coordinates. The module
+defaults to the previous full range. Use the same ./build.sh and ./test.sh.
+
+The [offline checks](results/5a4/offline.txt) include all 1025 positions
+on each axis in both configurations. The linked ARM test verifies
+corners and center across approach, down and lift. Both CDC handlers
+passed in emulation with input armed and disarmed. UF2 SHA-256
+f10b6af851a3b9cae99c94e845f033228522a1eb335033c8e644da2fc9a05fba.
+Link usage 208264 flash and 87500 RAM bytes. Application payload
+0x26000–0x58DFF, last affected page through 0x58FFF, experimental NVS
+0x80000–0x83FFF. Both transfers used the sole bootloader disk at the
+pinned right location. Finder Quick Look confirmed nRF52840-nicenano,
+UF2 0.6.0 and S140 6.1.1 each time. Finder reported −36 at both volume
+disappearances. [Initial version](results/5a4/installed.txt), [warm restart](results/5a4/warm.txt)
+and [direct UF2 followed by the identical reinstall](results/5a4/uf2.txt)
+all passed on the right. No independent readback. No other board operations.
+
+### 5A4 real staggered scrolling
+
+**All three staggered additions produced native scrolling** in a single
+continuous first contact. The [sensor and AppKit comparison](results/5a4/staggered.txt)
+shows 0.91–1.03 seconds with one contact immediately before each addition.
+The first finger moved the cursor again after the second lifted.
+[Mac callbacks](results/5a4/contacts.txt) show 47, 57 and 43 precise
+nonzero vertical scroll events in the three pair windows. The CDC analysis
+excludes the first 80 ms, yielding 46, 56 and 43. The first ID stayed active,
+and the 1 → 3 → 4 onset and 2/3 type fields were unchanged. Median reported
+separations were 18.1, 17.2 and 20.5 mm. On 5A3 all four late additions
+at 77.4–84.9 mm kept pointing. These were live trials with different finger
+motion, not a controlled measurement of a macOS threshold.
+
+The [first trial](results/5a4/trial.txt) began in deep idle and ended in
+Idle with four downs and four lifts, no cancellations, faults or drops.
+The probe disarmed on focus loss. There was no independent touch-onset
+reference to measure wake latency.
+
+### 5A4 zoom trial
+
+[Adding a second finger after 1.88 s of pointing](results/5a4/zoom-staggered.txt)
+produced 168 native magnification events over the next 9.92 s, including
+both directions. [Mac callbacks](results/5a4/zoom-contacts.txt) showed the
+first contact remained active. The second finger lifted, returned after
+about 0.30 s, and scrolling began without lifting the first. Another zoom
+began from a near-simultaneous two-finger start. Several other contacts
+produced scrolling, so the single late zoom establishes feasibility only.
+[End status](results/5a4/zoom-trial.txt) showed zero drops, faults or cancels.
+
+The probe also received a click pair around the end of a two-finger scroll.
+A second contact ended, a new contact appeared at similar separation
+and lasted about 7 ms from make to stop in report time while the first
+stayed down. The click followed the end of scrolling by about 12 ms in
+AppKit. This was a reported lift and new down, not a sensor CANCEL.
+There was no separate isolated tap after the final zoom in this trace.
+
+The user confirmed the click was intentional. A separate [isolated tap
+check](results/5a4/taps.txt) recorded five light taps, each with one click
+down/up pair, followed by a longer moving contact with no click. Touch
+was disarmed at the end. Across all three 5A4 trials the board reported
+zero sensor faults, cancellations or dropped reports. Neither subjective
+pointer speed nor three-finger Spaces travel has been validated at this
+smaller scale. USB supplied power. No cable-free trial was performed.
 
 ## 5A3 · state 1 before state 3
 

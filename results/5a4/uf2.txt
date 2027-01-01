@@ -1,0 +1,10 @@
+Right application 0x26000..0x58dff, NVS 0x80000..0x83fff, USB CDC + HID, 4 HIDs over BLE
+f10b6af851a3b9cae99c94e845f033228522a1eb335033c8e644da2fc9a05fba
+Linked ARM simulated armed=0 bootloader -> UF2 + CRC, 250 ms, GPREGRET[0]=0x57, sys_reboot(WARM)
+Linked ARM simulated armed=0 restart -> RESTART + CRC, 250 ms, GPREGRET[0]=0x00, sys_reboot(WARM)
+Linked ARM simulated armed=1 bootloader -> UF2 + CRC, 250 ms, GPREGRET[0]=0x57, sys_reboot(WARM)
+Linked ARM simulated armed=1 restart -> RESTART + CRC, 250 ms, GPREGRET[0]=0x00, sys_reboot(WARM)
+UF2 acknowledged
+Read INFO_UF2.TXT in Finder Quick Look for this session
+Sole matched right mount, nRF52840-nicenano UF2 0.6.0 S140 6.1.1
+Confirmed same right pin and location TPS43/5A4 armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=15 age=25 mode=4 contacts=0 down=0 lift=0 cancel=0 faults=0 sent=0 dropped=0 resets=1 pressure=0 err=0 up=4545
