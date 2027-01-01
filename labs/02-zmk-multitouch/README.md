@@ -6,6 +6,8 @@ Experiment 2 uses the detached **left** nRF52840, with no shield, scanner, split
 
 ## Architecture
 
+See [the product architecture and OS switching design](ARCHITECTURE.md) for the proposed split keyboard, live sensor path and Mac/Windows shortcut. This section documents the tested lab build.
+
 The application is ZMK at `603bc3c75759ae59ead26d7e772f91157833a2e8` on ZMK's Zephyr 4.1 fork at `10ba6d0cb38bc3d258775d27982f707599320085`. Zephyr supplies the Bluetooth host, controller (LL_SW_SPLIT), SMP, persistent settings, DIS and battery service. ZMK manages profiles, advertising, reconnects, keymap, behaviors, HID state and endpoint routing. [zmk.patch](zmk.patch) selects the lab's HID-over-GATT implementation and gates new pairing. The patch only applies to this workspace's dependency checkout.
 
 - [hog.c](firmware/hog.c) declares three ordered HID services for management, touch and actuator. The combined build appends a fourth for a six-key keyboard. Touch report 2 and keyboard report 0x31 use separate characteristics on one connection. All report values and subscription writes require encryption. The personal lab uses Apple's BLE PnP identity (source 1, 004C/0265/0110), appearance 969 and a lab name. The battery value is synthetic and haptic writes do nothing.
