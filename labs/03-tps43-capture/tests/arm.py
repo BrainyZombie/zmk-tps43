@@ -139,7 +139,7 @@ hook(
     next(n for n in symbols if n.startswith("k_msleep")), lambda t, *_: delay(t * 1000)
 )
 hook("cdc_acm_poll_out", lambda _, c, d: output.append(c))
-assert execute("lab3 status").startswith(b"TPS43/4 ")
+assert execute("lab3 status").startswith(b"TPS43/5 ")
 assert execute("lab3 probe").startswith(b"P 0 0 ") and writes == [(0xEEEE, 0)] * 4
 good = registers[0]
 registers[0] = bytes(7)
@@ -168,6 +168,14 @@ print(
     seq,
     "attempts",
 )
+
+hook("cdc_acm_poll_in", lambda *_: -1)
+seq = 0
+lines = execute("lab3 live").splitlines()
+assert lines[0].startswith(b"P 0 ") and 100 < len(lines) < 200
+assert lines[1].startswith(b"L 0 ") and b" 2,2,2," in lines[90]
+Path("build/live-simulated.wire").write_bytes(b"\n".join(lines) + b"\n")
+print("Simulated live stream stopped on heartbeat timeout", len(lines) - 1, "samples")
 
 m.mem_map(0x40000000, 0x1000)
 m.hook_add(

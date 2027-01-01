@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>TPS43 Live</title>
+<style>
+:root{color-scheme:dark;--bg:#111416;--line:#2e3437;--txt:#f1f4f4;--muted:#99a4aa;--mint:#67e1bb;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px -apple-system,BlinkMacSystemFont,sans-serif;-webkit-user-select:none;overflow:hidden}
+header,footer,.row,.tools,.title,.actions,button,.state,.hint{display:flex;align-items:center}
+header,footer,.row{justify-content:space-between}
+header{height:74px;border-bottom:1px solid var(--line);padding:0 28px}
+.title{gap:12px;font-size:19px;font-weight:620;letter-spacing:-.4px}
+.title svg{color:var(--mint)}
+.title small{border-left:1px solid var(--line);padding-left:13px;font-size:13px;letter-spacing:0;font-weight:450;color:var(--muted)}
+.actions{gap:18px}.state{gap:8px;color:var(--mint);font-size:13px;font-weight:520}
+.state:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #67e1bb12}
+.state.warn{color:#efb968}.state.warn:before{box-shadow:none}
+button{gap:7px;background:#202629;border:1px solid #343c40;border-radius:8px;color:var(--txt);font:500 13px -apple-system;padding:8px 13px;cursor:pointer;justify-content:center}
+button:hover{background:#30383c}button:active{background:#39464b}button:focus-visible{outline:2px solid var(--mint)}
+button[aria-pressed=true]{background:#193a33;color:#97f1d4;border-color:#2b554a}
+#freeze{min-width:95px}svg{flex-shrink:0}
+main{height:calc(100vh - 116px);display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,36vw,420px)}
+section{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 22px;gap:15px}
+#pad{position:relative;width:min(calc(100vh - 203px),100%);aspect-ratio:1;background:radial-gradient(ellipse at center,#1b2428,#151b1f 80%);border-radius:24px;box-shadow:0 0 0 1px #404a50,inset 0 0 14px #090c0e66;overflow:hidden}
+canvas{display:block;width:100%;height:100%}#surface{position:absolute;inset:0}
+#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;gap:8px}
+#empty strong{font-weight:530;font-size:19px;letter-spacing:-.35px}
+#empty span{font-size:13px;color:#a3b0b7}
+#empty svg{margin:0 auto 8px;color:var(--mint)}
+.tools{gap:8px}.tools button{font-size:12px;padding:7px 11px}.tools svg{width:15px;height:15px}
+aside{border-left:1px solid var(--line);padding:24px 26px 16px;display:flex;flex-direction:column;min-height:0;gap:18px;background:#14181b}
+h2{font-size:15px;margin:0;font-weight:560;letter-spacing:-.15px}
+#count{font:13px var(--mono);color:var(--mint)}
+#contacts{display:grid;grid-auto-rows:1fr;flex:1;min-height:0}
+.finger{display:grid;align-items:center;grid-template-columns:32px 1fr;gap:12px;border-bottom:1px solid var(--line)}
+.slot{border:1px solid #3a4247;border-radius:50%;height:31px;text-align:center;font:13px/29px var(--mono);color:#93a0a7}
+.on .slot{border-color:var(--c);color:#101719;background:var(--c);font-weight:700}
+.pos{font:13px var(--mono);letter-spacing:-.3px}.sub{font-size:12px;color:var(--muted);margin-top:5px}
+.none{color:#7e898f;font-size:13px}.on .none{display:none}
+.id{font:11px var(--mono);color:var(--c)}.bar{width:32%;overflow:hidden;height:4px;background:#303839;border-radius:2px}.bar div{background:var(--c);height:100%;border-radius:2px}
+#metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.metric span,.caption{color:var(--muted);font-size:12px}.metric b{display:block;font-size:28px;letter-spacing:-1px;font-weight:510;margin-top:3px;font-variant-numeric:tabular-nums}
+.metric i{font-style:normal;font-size:14px;font-weight:420;color:#a2adb4;letter-spacing:0}
+#chart{height:65px;margin:8px 0}
+.signal{border-top:1px solid var(--line);padding-top:15px}
+footer{height:42px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;padding:0 26px}
+footer b{font:12px var(--mono);color:#e7eced}.sep{margin:0 9px;color:#505b61}
+#mode{font:11px var(--mono);color:var(--mint)}
+@media(max-height:620px){header{height:57px}main{height:calc(100vh - 94px)}footer{height:37px}#pad{width:min(calc(100vh - 176px),100%)}aside{padding:15px 19px;gap:12px}#chart{height:43px}.metric b{font-size:23px}.signal{padding-top:9px}}
+</style>
+</head>
+<body>
+<header>
+<div class="title">
+<svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="28" height="28" rx="8"/><path d="M8 22c8 0 6-12 15-12" stroke-linecap="round"/><circle cx="22" cy="10" r="3" fill="currentColor"/><circle cx="9" cy="11" r="2"/></svg>
+TPS43 Live <small>Right Corne</small>
+</div>
+<div class="actions"><div id="state" class="state warn">Connecting</div><button id="freeze" title="Freeze the current view (Space)">Ⅱ &nbsp; Freeze</button></div>
+</header>
+<main>
+<section>
+<div id="pad">
+<canvas id="surface"></canvas>
+<div id="empty"><svg width="54" height="54" viewBox="0 0 54 54" stroke="currentColor" fill="none"><circle cx="27" cy="27" r="25" opacity=".22"/><circle cx="27" cy="27" r="16" opacity=".6"/><circle cx="27" cy="27" r="7" fill="currentColor" opacity=".9"/></svg>
+<strong id="prompt">Connecting to USB</strong><span id="help">Checking the right controller</span></div>
+</div>
+<div class="tools">
+<button id="trail" aria-pressed="true" title="Toggle the last 450 ms of movement"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="12" cy="4" r="3"/><circle cx="8" cy="9" r="2"/><circle cx="3" cy="12" r="1.3"/></svg>Trails</button>
+<button id="rotate" title="Turn the display 90 degrees clockwise"><svg viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round"><path d="M13 6a5.5 5.5 0 1 0 .4 3M13 2v4H9"/></svg>Rotate</button>
+<button id="flip" aria-pressed="false"><svg viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.3"><path d="M8 0v16M5.5 3v10H1zM10.5 3v10H15z"/></svg>Mirror</button>
+<button id="reset" title="Reset the view and counters">Reset view</button>
+</div>
+</section>
+<aside>
+<div class="row"><h2>Contacts</h2><span id="count">0 / 4</span></div>
+<div id="contacts"></div>
+<div class="row"><h2>Timing</h2><span id="mode">—</span></div>
+<div id="metrics">
+<div class="metric" title="Time reported by the sensor for its previous sensing cycle"><span>Sensor cycle</span><b id="cycle">—</b></div>
+<div class="metric" title="Valid read completions on the controller in the last second"><span>Valid reads</span><b id="rate">—</b></div>
+</div>
+<div class="signal">
+<div class="row"><span class="caption">Read interval · last 2 s</span><span class="caption" id="latest">—</span></div>
+<canvas id="chart"></canvas>
+<div class="row caption"><span>0 ms</span><span id="p95">Waiting for data</span><span>32 ms</span></div>
+</div>
+</aside>
+</main>
+<footer><span id="info">IQS572 <span class="sep">/</span> USB CDC</span>
+<span title="Cumulative counters since connection or view reset. Gaps are missing USB records, not sensor drops.">Retries <b id="retry">0</b><span class="sep">·</span>Invalid <b id="invalid">0</b><span class="sep">·</span>USB gaps <b id="lost">0</b><span class="sep">·</span>UI skipped <b id="skipped">0</b></span></footer>
+<script>
+const $=s=>document.getElementById(s);
+const colors=['#65e2ba','#83baff','#ffc779','#d7a1ff','#fa8798'];
+const modes=['Active','Idle touch','Idle','Low power 1','Low power 2'];
+let online=false,frozen=false,showTrail=true,turns=0,mirrored=false;
+let coords=[1024,1024],limit=4,points=[],paths=new Map(),history=[],last=null,lastOK=0,lastRx=0;
+let retry=0,invalid=0,lost=0,skipped=0,skipBase=0,frames=0,latest=null,message='',dirty=true,rendered=0;
+let fixture=false;
+const contacts=$('contacts'),surface=$('surface'),chart=$('chart');
+function resize(c){
+ const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio;
+ if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){
+  c.width=Math.round(w*d);c.height=Math.round(h*d);
+ }
+ const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+ return [g,w,h];
+}
+const set=(id,str)=>{if($(id).textContent!==String(str))$(id).textContent=str};
+function reset(){
+ points=[];paths.clear();history=[];last=null;latest=null;lastOK=0;
+ retry=invalid=lost=0;skipBase=skipped;dirty=true;
+}
+function accept(f,now){
+ if(f.offline){online=false;message=f.offline;reset();return}
+ if(f.bounds){coords=f.bounds;limit=f.max;reset();message='';return}
+ lastRx=now;online=true;frames++;retry+=f.retry;lost+=f.lost;
+ if(f.error){invalid++;message=f.error;return}
+ message='';lastOK=now;latest=f;
+ const dt=last===null?null:((f.us-last)>>>0)/1000;
+ last=f.us;
+ if(dt!==null&&dt<2000)history.push([now,dt]);
+ while(history.length&&history[0][0]<now-2000)history.shift();
+ points=f.points.filter(e=>e[2]!==3);
+ for(const p of points){
+  const id=p[1];if(!paths.has(id))paths.set(id,[]);
+  paths.get(id).push([now,p[3],p[4],p[0]]);
+ }
+ dirty=true;
+}
+window.receive=(rows,drop)=>{
+ if(fixture)return;
+ skipped=drop;
+ const now=performance.now();
+ for(const row of rows)accept(JSON.parse(row),now);
+};
+function project(x,y,w,h){
+ let u=x/coords[0],v=y/coords[1];
+ for(let i=0;i<turns;i++)[u,v]=[1-v,u];
+ if(mirrored)u=1-u;
+ return [14+u*(w-28),14+v*(h-28)];
+}
+function drawPad(now){
+ const [g,w,h]=resize(surface);
+ g.fillStyle='#354044';
+ for(let x=0;x<=24;x++)for(let y=0;y<=24;y++){
+  const X=14+x*(w-28)/24,Y=14+y*(h-28)/24;
+  if(x%6===0&&y%6===0){
+    g.fillStyle='#48575c';g.fillRect(X-3,Y-.5,6,1);g.fillRect(X-.5,Y-3,1,6);g.fillStyle='#354044';
+  }else g.fillRect(X-.75,Y-.75,1.5,1.5);
+ }
+ g.lineCap='round';
+ for(const [id,path] of paths){
+  while(path.length&&now-path[0][0]>450)path.shift();
+  if(!path.length){paths.delete(id);continue}
+  if(!showTrail)continue;
+  for(let i=1;i<path.length;i++){
+   const [t,x,y,slot]=path[i],a=path[i-1];
+   if(t-a[0]>80)continue;
+   g.lineWidth=3;g.globalAlpha=.8*(1-(now-t)/450);g.strokeStyle=colors[slot];
+   g.beginPath();g.moveTo(...project(a[1],a[2],w,h));g.lineTo(...project(x,y,w,h));g.stroke();
+  }
+ }
+ g.globalAlpha=1;
+ for(const [slot,id,phase,x,y,strength,area] of points){
+  const [X,Y]=project(x,y,w,h),c=colors[slot],r=18+Math.min(15,area*1.6);
+  g.beginPath();g.arc(X,Y,r,0,Math.PI*2);g.fillStyle=c+'25';g.fill();
+  g.strokeStyle=c;g.lineWidth=1.6;g.stroke();
+  g.beginPath();g.arc(X,Y,12,0,Math.PI*2);g.fillStyle=c;g.fill();
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#0d1b1c';g.font='bold 13px system-ui';g.fillText(slot+1,X,Y+.5);
+ }
+ $('empty').style.display=points.length||paths.size?'none':'grid';
+ const stale=online&&now-lastOK>250;
+ set('prompt',!online?'Waiting for the controller':stale?'Waiting for a valid sample':'Touch the pad');
+ set('help',!online?(message||'Checking the USB connection'):stale?message:'Move one to four fingers on the right trackpad');
+}
+function slots(){
+ const n=Math.max(limit,...points.map(e=>e[0]+1));
+ while(contacts.children.length>n)contacts.lastChild.remove();
+ while(contacts.children.length<n){
+  const i=contacts.children.length,el=document.createElement('div');
+  el.className='finger';el.style.setProperty('--c',colors[i]);
+  el.innerHTML='<span class="slot">'+(i+1)+'</span><div><span class="none">No contact</span><div class="detail"><div class="row"><span class="pos"></span><span class="id"></span></div><div class="row sub"><span></span><div class="bar"><div></div></div></div></div></div>';
+  contacts.append(el);
+ }
+ Array.from(contacts.children).forEach((el,i)=>{
+  const e=points.find(p=>p[0]===i);
+  el.classList.toggle('on',!!e);el.querySelector('.detail').hidden=!e;
+  if(!e)return;
+  const [,id,phase,x,y,s,a]=e;
+  el.querySelector('.pos').textContent='X '+x+'   Y '+y;
+  el.querySelector('.id').textContent='ID '+id;
+  el.querySelector('.sub span').textContent='Strength '+s+' · Area '+a;
+  el.querySelector('.bar div').style.width=Math.min(100,s/45)+'%';
+ });
+ set('count',points.length+' / '+limit);
+}
+function timing(now){
+ const [g,w,h]=resize(chart);
+ g.strokeStyle='#303a3e';g.lineWidth=1;
+ for(let j=0;j<=4;j++){g.beginPath();g.moveTo(0,1+(h-2)*j/4);g.lineTo(w,1+(h-2)*j/4);g.stroke()}
+ const values=history.filter(p=>now-p[0]<2000);
+ g.beginPath();g.strokeStyle='#65e2ba';g.lineWidth=1.5;
+ for(const [t,ms] of values)g.lineTo(w*(1-(now-t)/2000),h-1-Math.min(1,ms/32)*(h-2));
+ g.stroke();
+ const d=values.map(p=>p[1]).sort((a,b)=>a-b);
+ set('p95',d.length?'p95 '+d[Math.ceil(d.length*.95)-1].toFixed(1)+' ms':'Waiting for data');
+ set('latest',values.length?values.at(-1)[1].toFixed(1)+' ms':'—');
+ const reads=values.filter(p=>p[0]>=now-1000);
+ const hz=reads.length>1?1000*reads.length/reads.reduce((s,p)=>s+p[1],0):0;
+ $('cycle').innerHTML=latest?latest.cycle+' <i>ms</i>':'—';
+ $('rate').innerHTML=hz?hz.toFixed(0)+' <i>Hz</i>':'—';
+ set('mode',latest?modes[latest.mode]:'—');
+ set('retry',retry);set('invalid',invalid);set('lost',lost);set('skipped',skipped-skipBase);
+ $('info').innerHTML='IQS572 <span class="sep">/</span> '+coords.join(' × ')+' <span class="sep">/</span> '+turns*90+'°'+(mirrored?' mirrored':'')+' <span class="sep">/</span> USB CDC';
+}
+function render(now,force=false){
+ if(online&&now-lastRx>500){online=false;message='No recent USB data';reset()}
+ if(online&&now-lastOK>250){points=[];paths.clear();latest=null;last=null}
+ set('state',frozen?'Frozen':!online?'Disconnected':now-lastOK>250?'Waiting':'Live');
+ $('state').classList.toggle('warn',frozen||!online||now-lastOK>250);
+ if(frozen&&!force)return;
+ if(force||dirty||paths.size||!online||now-lastOK>250){drawPad(now);slots();dirty=false}
+ if(force||now-rendered>100){timing(now);rendered=now}
+}
+function animate(){if(!fixture)render(performance.now());requestAnimationFrame(animate)}
+function freeze(){frozen=!frozen;set('freeze',frozen?'▶  Resume':'Ⅱ  Freeze');dirty=true}
+$('freeze').onclick=freeze;
+document.onkeydown=e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();freeze()}};
+$('rotate').onclick=()=>{turns=(turns+1)%4;dirty=true};
+$('flip').onclick=()=>{mirrored=!mirrored;$('flip').setAttribute('aria-pressed',mirrored);dirty=true};
+$('trail').onclick=()=>{showTrail=!showTrail;$('trail').setAttribute('aria-pressed',showTrail);dirty=true};
+$('reset').onclick=()=>{turns=0;if(mirrored)$('flip').click();if(!showTrail)$('trail').click();if(frozen)freeze();reset()};
+window.onresize=()=>{dirty=true};
+window.health=()=>({frames,online,lost,skipped,invalid,contacts:points.length,readout:$('rate').textContent});
+render(performance.now(),true);animate();
+</script></body></html>

@@ -103,6 +103,56 @@ static unsigned collect(uint32_t period, const char **reason, const uint8_t *ide
     return n;
 }
 
+static void append_points(char *line, size_t size, int used, const struct frame *f) {
+    for (unsigned j = 0; j < f->n; ++j) {
+        const struct point *e = &f->events[j];
+        used += snprintk(line + used, size - used, " %u,%u,%u,%u,%u,%u,%u", e->slot, e->id,
+                         e->phase, e->x, e->y, e->strength, e->area);
+    }
+}
+
+// DTR loss, any byte other than a heartbeat, or a silent client ends the stream.
+// No sample batch, gestures or host input. Rate-limit the fastest polls to 125 Hz.
+static void live(const struct limits *limits) {
+    struct tracker state = {0};
+    uint32_t origin = k_cycle_get_32(), heartbeat = origin, seq = 0;
+    unsigned failures = 0;
+    while (connected()) {
+        uint8_t byte;
+        while (!uart_poll_in(cdc, &byte)) {
+            if (byte != '~')
+                return;
+            heartbeat = k_cycle_get_32();
+        }
+        if (since(heartbeat) > 1500000)
+            return;
+        uint32_t start = k_cycle_get_32();
+        uint8_t raw[REPORT_BYTES] = {0};
+        int rc = read_report(raw);
+        bool retry = rc != 0;
+        if (retry) {
+            wait_retry();
+            rc = read_report(raw);
+        }
+        uint32_t read_time = since(origin);
+        int close = rc ? 0 : close_window();
+        struct frame f;
+        track(&state, &f, *limits, read_time, rc, close, raw);
+        char line[320];
+        int used = snprintk(line, sizeof line, "L %u %u %u %u %u %u", seq++, read_time, raw[12],
+                            raw[15] & 7, retry, f.error);
+        append_points(line, sizeof line, used, &f);
+        send_line(line);
+        if (f.error == RESET_SEEN || ((rc || close) && ++failures >= 5))
+            return;
+        if (!rc && !close)
+            failures = 0;
+        uint32_t elapsed = since(start);
+        if (elapsed < 8000)
+            k_usleep(8000 - elapsed);
+    }
+}
+
 static void dump(struct limits limits, unsigned n, const char *reason, unsigned period) {
     struct tracker state = {0};
     char line[448], raw[2 * REPORT_BYTES + 1];
@@ -119,11 +169,7 @@ static void dump(struct limits limits, unsigned n, const char *reason, unsigned 
         int used =
             snprintk(line, sizeof line, "S %u %u %u %u %u %u %d %d %s %u %u", i, s->tick * period,
                      s->attempt, s->start, s->read, s->end, s->rc, s->close, raw, f.error, f.gap);
-        for (unsigned j = 0; j < f.n; ++j) {
-            struct point *e = &f.events[j];
-            used += snprintk(line + used, sizeof line - used, " %u,%u,%u,%u,%u,%u,%u", e->slot,
-                             e->id, e->phase, e->x, e->y, e->strength, e->area);
-        }
+        append_points(line, sizeof line, used, &f);
         send_line(line);
     }
     snprintk(line, sizeof line, "END %u %s", n, reason);
@@ -132,7 +178,7 @@ static void dump(struct limits limits, unsigned n, const char *reason, unsigned 
 
 static void command(const char *cmd) {
     if (!strcmp(cmd, "lab3 status")) {
-        send_line("TPS43/4");
+        send_line("TPS43/5");
         return;
     }
     if (!strcmp(cmd, "lab3 bootloader") || !strcmp(cmd, "lab3 restart")) {
@@ -158,12 +204,13 @@ static void command(const char *cmd) {
                       : !strcmp(cmd, "lab3 run10") ? 10000
                       : !strcmp(cmd, "lab3 run16") ? 16000
                                                    : 0;
+    bool streaming = !strcmp(cmd, "lab3 live");
     int op = !strcmp(cmd, "lab3 sensor-reset")      ? SENSOR_RESET
              : !strcmp(cmd, "lab3 stream")          ? STREAM
              : !strcmp(cmd, "lab3 pointer-zero")    ? POINTER_ZERO
              : !strcmp(cmd, "lab3 pointer-default") ? POINTER_DEFAULT
                                                     : -1;
-    if (op < 0 && !period && strcmp(cmd, "lab3 probe")) {
+    if (op < 0 && !period && !streaming && strcmp(cmd, "lab3 probe")) {
         send_line("ERR command");
         return;
     }
@@ -180,7 +227,7 @@ static void command(const char *cmd) {
             rc = inspect(&p, false);
         }
     } else
-        rc = inspect(&p, period != 0);
+        rc = inspect(&p, streaming || period != 0);
     char line[220], id[15], rates[45], xy[29], status[5];
     hex(id, p.id, sizeof p.id);
     hex(rates, p.rates, sizeof p.rates);
@@ -189,6 +236,8 @@ static void command(const char *cmd) {
     snprintk(line, sizeof line, "P %d %u %u %u %u %s %s %s %s", rc, period, powered, p.retries,
              p.acknowledged, id, rates, xy, status);
     send_line(line);
+    if (!rc && streaming)
+        live(&p.limits);
     if (rc || !period)
         return;
     k_msleep(100);

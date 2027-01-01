@@ -73,9 +73,10 @@ def run(args):
         find(), 115200, timeout=3, write_timeout=1, exclusive=True
     ) as port:
         time.sleep(0.18)
-        require(checked(ask(port, "status")) == ["TPS43/4"], "unexpected image")
+        version = checked(ask(port, "status"))
+        require(version in (["TPS43/4"], ["TPS43/5"]), "unexpected image")
         if args.command == "status":
-            print("TPS43/4")
+            print(*version)
             return
         if args.delay:
             time.sleep(args.delay)

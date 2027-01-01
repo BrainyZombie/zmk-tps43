@@ -11,3 +11,4 @@ python analyze.py build/simulated.wire >build/simulated-report.txt
 PYTHONPATH=. python tests/hardware.py
 python evidence.py >build/measurements.txt
 python replay.py
+PYTHONPATH=. python tests/viewer.py
