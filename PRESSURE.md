@@ -1,6 +1,7 @@
 # TPS43 single-stage click calibration
 
-The installed right press1 firmware adds a diagnostic to mac2. Normal USB and
+The previous right press1 firmware adds a diagnostic to mac2.
+The installed daily right has no capture interface. Normal USB and
 BLE touch reports are unchanged. The preview runs locally on the Mac. It
 never sends button events, key events or gestures. The sensor measures
 capacitive strength and channel count. Any relationship to intentional

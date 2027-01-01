@@ -1,24 +1,38 @@
-# Corne TPS43 · right press1, left mac2 · 2 January 2027
+# Corne TPS43 · right daily, left mac2 · 2 January 2027
 
-The confirmed right now runs [press1](PRESSURE.md), a recording-only
-diagnostic built on mac2. The user found contact footprint dominated
-intentional pressure. Keep pressure clicks disabled. Ordinary touch was
-restored and verified after the trials. Both software
-recovery paths passed on the right. The left remains on mac2. The normal
-client now selects these versions. Preserve both independent software
-recovery commands in every experimental build and follow the checklist below.
+## Right production installation
 
-## Daily release candidate · offline only
+The right now runs the 6BR daily build from `685f210` with Studio enabled
+and no software recovery. The left remains on mac2. No left or spare
+operations were performed. Obtain separate board-specific permission and
+connection confirmation before any further transfer.
 
-The local branch `production/macos-cleanup` starts at `e58da56`.
-[Daily builds and rollback](DAILY.md) are separate from the installed
-experiments. No devices were accessed. Both default release images omit
-recovery by explicit production choice. The right retains USB Studio on
-3/4. The left has no USB data function. The right switch is still
-unreliable. Repair and prove physical double-reset UF2 access before
-deploying without recovery. Use `TPS43_RECOVERY=1` for software recovery.
-Never use a recovery-free build for experimentation. The automatic
-installer remains experimental only. No hardware work is authorized.
+The exact right [daily UF2](DAILY.md#offline-measurements) passed the offline
+test wrapper and matched SHA-256
+`4c505b817f83ef7875d7184ca3de3b6d83868a824e30165308b7330ac472c265`.
+It spans 0x26000–0x629ff and retains NVS 0x80000–0x83fff. Both right
+rollback hashes matched. The [press1](PRESSURE.md) predecessor passed
+linked recovery checks armed and disarmed. Its pinned CRC version, USB
+location, clear scans and disarm were confirmed before the transfer.
+
+The user confirmed a physical right double reset. One NICENANO volume
+matched that location, nRF52840-nicenano, UF2 0.6.0 and S140 6.1.1.
+One Finder copy returned −36 on disappearance. The same right serial pin
+returned in a new session at the same location with the expected five
+interfaces. Management bound on 0, AppleMultitouchTrackpadHIDEventDriver
+and AppleMultitouchDevice on 1, keyboard HID on 2 and the sole CDC
+function on 3/4 for Studio. No recovery CDC. No independent flash readback,
+Studio RPC or live input test. No pairing, settings changes or bond erase.
+
+This confirms one successful physical entry. Switch repair and ongoing
+reliability are unconfirmed. The right now needs physical double reset to
+restore a [recovery-enabled build](DAILY.md#recovery-rollback-and-physical-checks).
+Do not use experimental commands on its Studio port. Recheck typing on
+both halves, split and Mac reconnection, native gestures and route changes,
+consumer reports, Studio editing, suspend and cancellation. Keep pressure
+clicks off. Carry the mandatory experimental recovery checklist below forward.
+
+## Offline builds
 
 All nine variants passed the serial offline wrappers. The rebuilt right
 press1 and both mac2 UF2 hashes match the installed-image records below

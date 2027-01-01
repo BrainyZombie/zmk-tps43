@@ -1,9 +1,10 @@
-# macOS daily firmware · offline release candidate
+# macOS daily firmware
 
-**Installed hardware is still right press1 and left mac2.** No hardware work
-was done for this release. The default daily images rely on physical reset.
-Repair the unreliable right switch and prove physical UF2 entry on each
-intended board **before** installing a release without recovery. Keep the
+**Right daily installed, left still on mac2.** The right entered UF2 by
+physical double reset once. Repair and continued reliability of its
+intermittent switch are unconfirmed. See the [installation record](HANDOFF.md).
+The default daily images rely on physical reset. Prove physical UF2 entry
+on each intended board before installing a release without recovery. Keep the
 recovery-equipped builds for bring-up. Never use a recovery-free image as a
 probe, reduced experiment or developer build.
 
@@ -36,8 +37,8 @@ using the same flags for the build, tests and any later pinned client.
   and the behavior ID table still load. Studio unlock bindings, including
   stock Lower+D, are inert. Rebuild with Studio enabled to edit again.
   Without either CDC the right enumerates only the three HID interfaces.
-- Omit `TPS43_PROFILE` or set it to `experiment` to select the installed
-  versions by default. Select `TPS43_PRESSURE=0` for right mac2 or
+- Omit `TPS43_PROFILE` or set it to `experiment` to select the experimental
+  defaults, right press1 and left mac2. Select `TPS43_PRESSURE=0` for right mac2 or
   `TPS43_PRESSURE=1` for right press1. Every experiment requires recovery
   and its normal role interfaces. Daily rejects pressure and only supports
   previously provisioned peers. For first enrollment use the
@@ -55,13 +56,14 @@ installer depends on disarm, status and a pinned return.
 
 Measured on 2 January 2027. Flash and RAM are linker allocations in bytes. Endpoint counts exclude EP0.
 Interface and port counts come from the linked descriptor fixup in the ARM
-simulator. They still need confirmation on macOS.
+simulator. The installed daily right also matched the interface and port
+counts on macOS.
 
 | Role | Variant | Flash | RAM | Interfaces | IN / OUT | CDC ports |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 6BR | press1 (installed) | 266876 | 113080 | 7 | 7 / 2 | 2 |
+| 6BR | press1 (previous) | 266876 | 113080 | 7 | 7 / 2 | 2 |
 | 6BR | mac2 | 266276 | 112432 | 7 | 7 / 2 | 2 |
-| 6BR | daily | 248248 | 105440 | 5 | 5 / 1 | 1 |
+| 6BR | daily (installed) | 248248 | 105440 | 5 | 5 / 1 | 1 |
 | 6BR | daily-recovery | 249920 | 112152 | 7 | 7 / 2 | 2 |
 | 6BR | daily-no-studio | 230304 | 96800 | 3 | 3 / 0 | 0 |
 | 6BR | daily-no-studio-recovery | 233936 | 104784 | 5 | 5 / 1 | 1 |
@@ -161,8 +163,8 @@ targets. Test and record both commands at the next authorized resets on
 each board. Sensor reset is separate. Carry these rules into every
 experiment and handoff.
 
-Physical verification is outstanding for the new images. Check USB driver
-binding after descriptor changes, real gestures and typing on both routes,
+The installed right passed the USB driver and port check. Still verify
+real gestures and typing on both routes,
 consumer releases, split and Mac reconnects, saved remaps over a reboot,
 Studio editing and relock, replug, suspend/resume and held-contact
 cancellation without false clicks. Battery life and endurance are unmeasured.

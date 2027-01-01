@@ -5,16 +5,18 @@ sends keys over the encrypted split. Its only optional USB function is recovery.
 Mac pairing carries keyboard, consumer reports and native Apple multitouch.
 No companion app or serial command is required for daily use.
 
-**Right press1 and left mac2 installed on 2 January 2027.** The [click calibration trial](PRESSURE.md) previews a single button and leaves daily HID reports unchanged. See the [handoff](HANDOFF.md)
+**Right daily and left mac2 as of 2 January 2027.** The right has Studio
+and requires physical double reset for updates. The [click calibration trial](PRESSURE.md)
+applies to the earlier press1 image. See the [handoff](HANDOFF.md)
 for USB trials, recovery and Studio checks. The [earlier gesture and typing trials](results/6b/README.md)
 belong to `corne-6b-verified`.
 
-**[Daily production build and rollback](DAILY.md)** · Offline only. Select
+**[Daily production build and rollback](DAILY.md)** · Select
 `TPS43_PROFILE=daily` for provisioned boards. This profile keeps Studio
 on the right and omits recovery on both halves by default. Repair and
 prove physical reset and UF2 access before installing it. Set
 `TPS43_RECOVERY=1` to restore both commands. Every experiment still
-requires independent CDC recovery. No release has been installed.
+requires independent CDC recovery.
 
 ## Everyday use
 
@@ -40,7 +42,7 @@ requires independent CDC recovery. No release has been installed.
 
 Use the right half in USB mode. In daily firmware with recovery off,
 keyboard HID is on 2 and Studio is the sole serial port on 3/4.
-On the installed right, recovery uses 2/3, keyboard HID 4 and Studio 5/6.
+On the previous press1 right, recovery uses 2/3, keyboard HID 4 and Studio 5/6.
 Choose the Studio port in ZMK Studio and press Lower+D when asked to unlock.
 Keep a reachable Studio unlock binding when editing. Save to persist changes
 on the right. Studio relocks when leaving USB or after ten idle minutes.
@@ -60,7 +62,7 @@ Ninja. On a fresh clone, `./setup.sh` downloads the [pinned sources](sources.loc
 Python dependencies and checked SDK archives into ignored `.work/`. Once
 provisioned, build serially from this directory, offline. For production
 use the [daily instructions](DAILY.md#build-offline). The commands below
-rebuild the installed experiments. On an existing 6B
+rebuild the earlier experimental pair. On an existing 6B
 checkout, run `source env.sh` and `uv pip install -r requirements.txt` once
 to add the pinned protobuf compiler and Python runtime.
 
@@ -92,6 +94,7 @@ a key viewer, focused trials and offline analysis.
 ## Operation and troubleshooting
 
 The commands in this section are for the experimental profile.
+The installed daily right has no recovery port. Its sole port is for Studio.
 Hardware work requires separate authorization for the particular board.
 Keep both on USB power. Use a trusted Mac, the existing private pin for
 each side and the exact role. The client checks product, VID/PID, serial
@@ -218,8 +221,8 @@ The IQS sensor reset is separate.
 
 ## Wired implementation
 
-The installed right uses all seven non-control IN endpoints. Daily with
-Studio uses five. Without either CDC the three HID functions use three. The installed Mac
+The press1 right uses all seven non-control IN endpoints. The installed
+daily right with Studio uses five. Without either CDC the three HID functions use three. The installed Mac
 AppleUSBTopCase driver matches management on interface 0 and multitouch on 1.
 The Rust USB experiment's actuator had no physical output and is omitted on
 USB. BLE retains its three Apple services. Management answers the synthetic
