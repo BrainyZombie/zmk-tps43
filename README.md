@@ -62,7 +62,9 @@ split central is the right half in a later phase.
   1024 × 1024 through the provisional 180° orientation onto the reference
   150 × 90 mm virtual surface. A 21-bit millisecond clock drives one to five
   nine-byte records after an 11-byte header. IDs are allocated independently
-  of slot numbers. A final lift starts the repeated and cleared lift records
+  of slot numbers. In 5A3 a new contact has a preliminary state 1
+  notification followed by state 3 using the same measured sample.
+  The transition stays queued until both are submitted. A final lift starts the repeated and cleared lift records
   at +10 ms and idle headers from +20 through roughly 242 ms. A retouch
   interrupts the idle tail. No button bit or keyboard gesture is synthesized.
 - Cancellation while exposed tears down the BLE link instead of completing
@@ -96,8 +98,8 @@ learned from an unconfirmed board. Keep the USB host trusted.
 | `python recognition.py` | Verify the native Apple driver and HID interfaces at one BLE location. |
 
 For authorized installs run ./test.sh against the exact candidate, then use
-`python install.py --from-5a1` from disarmed 5A1, `python install.py`
-from disarmed 5A2 or `python install.py --from-4b4` from the pinned 4B4
+`python install.py --from-5a2` from disarmed 5A2, `python install.py --from-5a1`
+from disarmed 5A1, `python install.py` from disarmed 5A3 or `python install.py --from-4b4` from the pinned 4B4
 predecessor. The installer enters UF2 by CDC,
 checks the sole bootloader and its associated disk on the same USB port,
 checks INFO_UF2.TXT, compares the verified bytes and copies only zmk.uf2.

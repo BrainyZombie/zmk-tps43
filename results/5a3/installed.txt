@@ -1,0 +1,1 @@
+Confirmed same right pin and location TPS43/5A3 armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=11 age=123 mode=3 contacts=0 down=0 lift=0 cancel=0 faults=0 sent=0 dropped=0 resets=2 pressure=0 err=0 up=2573

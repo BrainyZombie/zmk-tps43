@@ -1,8 +1,8 @@
-# Experiment 5 · 5A2 installed on the right
+# Experiment 5 · 5A3 installed on the right
 
-**Current state on 1 January 2027** — 5A2, disarmed after testing, USB powered.
+**Current state on 1 January 2027** — 5A3, disarmed after testing, USB powered.
 The existing encrypted bond reconnected with MTU 247 and a 15 ms interval.
-[Native driver and keyboard](results/5a2/driver.txt) verified after reinstall.
+[Native driver and keyboard](results/5a3/driver.txt) verified after reinstall.
 Earlier references to armed practice below apply to 5A1 only.
 
 Every experiment, including reduced probes, must retain both independent CDC
@@ -10,6 +10,60 @@ recovery commands without BLE, sensor, keymap, viewer or input. ZMK enables USB
 once. Verify linked handlers and app bounds before installing. Test and record
 both on the confirmed right for every image. Use software routinely because the
 right switch is unreliable. Leave the left and spare untouched.
+
+## 5A3 · state 1 before state 3
+
+Firmware commit 453395e. Same pinned dependencies, stock Corne right,
+contact measurements, coordinates and finger types as 5A2. The sender
+splits a measured DOWN into an extra in-range report and a normal contact
+report. Both use the same ID and measurement. State 1 is inferred from
+the landing. There is no independent hover measurement. Its timestamp
+is interpolated up to 8 ms before state 3, constrained by the preceding
+report. The notifications are submitted separately without an added sleep.
+Elapsed device time need not equal host arrival time.
+
+The queue retains the transition until both notifications succeed.
+Simultaneous lifts are included once in the first report. Disconnect,
+disarm or cancellation invalidates a pending second stage. [Linked tests](results/5a3/offline.txt)
+cover both CDC paths, retries, a one-scan tap, staggered arrival and
+cancellation between stages. Host tests include mixed lift/down and
+21-bit timestamp wrap. Run ./build.sh then ./test.sh after normal setup.
+
+The verified application used 208248 flash bytes and 87500 RAM bytes.
+UF2 SHA-256 5f0462551142e97bef1a2f50d7e043376729781a0a2ea425a51aca667ddfffb9.
+Payload 0x26000–0x58DFF, last page through 0x58FFF. Experimental NVS
+0x80000–0x83FFF. Both transfers used the sole matching bootloader at
+the pinned right USB location. Quick Look confirmed nRF52840-nicenano,
+UF2 0.6.0 and S140 6.1.1 both times. Finder reported −36 at the first
+volume disappearance. The pinned CDC client confirmed [5A3](results/5a3/installed.txt).
+[Warm restart](results/5a3/warm.txt) returned a fresh USB session and
+reset uptime. [Direct UF2 and identical reinstall](results/5a3/uf2.txt)
+also passed. No independent readback. No left or spare operations.
+
+### Focused TPS43 test
+
+All [13 measured contacts](results/5a3/onsets.txt) reached Mac callbacks
+as 1 → 3 → 4 with identical size and axes at states 1 and 3. One interval
+was 7 ms, the other twelve were 8 ms in report time. The last five were
+30–81 ms taps from state 3 to first 7. Each produced one AppKit click pair.
+[Trial counters](results/5a3/trial.txt) ended with 13 downs and lifts,
+no faults, cancellations or drops and touch disarmed.
+
+- [Four sustained additions](results/5a3/staggered.txt) after 0.60–1.45 s
+  of single-finger motion produced pointer events and zero vertical
+  scroll events. Those four intervals shared two long first contacts.
+  [Native callbacks](results/5a3/contacts.txt) showed the first ID staying
+  active with no blank frame or sequence gap.
+- Starting both together produced 59 precise moving scroll events in the
+  full pair window, 58 after excluding the first 80 ms. The two contacts
+  reached state 3 just 9 ms apart in report time.
+- Adding the preliminary state alone did not fix the transition. The
+  failed additions had median virtual spacing of 77.4–84.9 mm versus
+  16.4–35.1 mm on the [built-in pad](results/5a1/native-comparison.txt).
+  A useful next control is to test a narrower virtual coordinate range
+  without changing state or classification. That may affect pointer gain.
+  No conclusion yet on the cause. Zoom, Spaces, link loss while held
+  and battery use were not retested on 5A3.
 
 ## 5A2 changes and checks
 
