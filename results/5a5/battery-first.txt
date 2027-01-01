@@ -1,0 +1,11 @@
+usage=(1, 6) IOHIDUserDevice > IOHIDInterface > AppleUserHIDEventService
+usage=(1, 2) IOHIDUserDevice > IOHIDInterface > AppleMultitouchTrackpadHIDEventDriver > AppleMultitouchDevice
+usage=(65280, 11) IOHIDUserDevice > IOHIDInterface > AppleDeviceManagementHIDEventService
+usage=(65280, 13) IOHIDUserDevice > IOHIDInterface > AppleActuatorHIDEventDriver > AppleActuatorDevice
+Native trackpad verified on one BLE location
+Ready armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=3119 age=0 mode=0 contacts=0 down=3 lift=3 cancel=0 faults=0 sent=0 dropped=0 resets=1 pressure=0 err=0 up=45673
+Before armed=1 sync=1 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=3121 age=6 mode=2 contacts=0 down=3 lift=3 cancel=0 faults=0 sent=1 dropped=0 resets=2 pressure=0 err=0 up=45732
+USB absent 34260.46
+After armed=0 sync=0 paired=1 pairing=0 sec=2 mtu=247 interval=12 sub=1 ble=1 valid=127 age=5 mode=0 contacts=1 down=1 lift=0 cancel=0 faults=0 sent=0 dropped=0 resets=3 pressure=0 err=0 up=2495
+The matched BLE HID interfaces were absent at the post-unplug check and still absent in a separate check before the right USB cable returned.
+Re-enumeration matched the pinned right device. Uptime went from 45732 ms to 2495 ms, showing a restart. No cable-free input window.

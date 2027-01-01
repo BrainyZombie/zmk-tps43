@@ -204,3 +204,21 @@ finger and add the other while keeping the first down. Move both vertically.
 Lift and repeat on each device separately. Check the window focus log before
 interpreting results. AppKit has no source attribution here. The observer
 runs for up to 180 seconds and does not arm, disarm or reset the board.
+
+## Battery continuity test
+
+Wait until the right board has stable battery power without pressing on the
+assembly. Coordinate with the user. Start on USB with touch disarmed. With
+the probe and contact observer built, run `python battery.py` from the repo
+root after sourcing env.sh. The script verifies the pinned CDC endpoint and
+the native BLE driver, arms in the focused probe and closes CDC. Follow
+the prompts for unplugging, testing and reconnecting. Keep USB available.
+**While USB is absent the host cannot disarm via CDC, even on focus loss.**
+Reconnect promptly and check `python control.py status` for armed=0 if the
+test is interrupted. A firmware restart also clears the arm state.
+
+Check that E5 USB was absent, the BLE driver was present, the TPS43
+observer recorded contacts, and AppKit recorded the expected events in
+the same window. Compare the pre/post uptime with elapsed time. An uptime
+reset invalidates continuity. The helper records observations only. It
+does not measure charge, current or battery life.

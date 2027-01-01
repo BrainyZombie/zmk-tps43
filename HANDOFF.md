@@ -1,6 +1,6 @@
 # Experiment 5 · 5A5 installed on the right
 
-**Current state on 1 January 2027** — 5A5, disarmed after the combined check, USB powered.
+**Current state on 1 January 2027** — 5A5, disarmed after a battery trial, USB restored.
 The existing encrypted bond reconnected with MTU 247 and a 15 ms interval.
 [Native driver and keyboard](results/5a5/driver.txt) verified after reinstall.
 Earlier references to armed practice below apply to 5A1 only.
@@ -10,6 +10,30 @@ recovery commands without BLE, sensor, keymap, viewer or input. ZMK enables USB
 once. Verify linked handlers and app bounds before installing. Test and record
 both on the confirmed right for every image. Use software routinely because the
 right switch is unreliable. Leave the left and spare untouched.
+
+## Battery trial · unstable power connection
+
+**Pause cable-free tests until power is reliable without applied pressure.**
+The user reports that the battery connection appears to depend on pressing
+the touchpad. The precise fault is unknown. Do not press or clamp the
+assembly to maintain battery contact. No firmware changes, resets by
+command or new installations were made for this trial.
+
+Before the formal trial, the Mac briefly showed all four E5 BLE interfaces
+while the E5 USB device was absent. That observation alone does not prove
+touch operation. In the [controlled trial](results/5a5/battery-first.txt)
+5A5 was armed and synchronized over an encrypted 15 ms link with MTU 247.
+The E5 USB device disappeared and the Mac lost E5 BLE HID. The same pinned
+board answered after USB returned. Its uptime went from 45.732 s before
+unplugging to 2.495 s after reconnecting. A restart is confirmed. We
+cannot determine the exact point of interruption or electrical cause.
+The disarm command succeeded and the bond reconnected.
+
+There were no verified cable-free gestures, current or runtime measurements.
+Battery reporting is disabled and the displayed percentage is synthetic.
+After repair, use the focused battery trial in README.md. The host helper
+now checks for link disappearance throughout the trial. That revision has
+only had offline and read-only inventory checks.
 
 ## 5A5 · measured contacts at corrected spacing
 
