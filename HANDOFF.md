@@ -1,6 +1,6 @@
 # Experiment 5 · 5A5 installed on the right
 
-**Current state on 1 January 2027** — 5A5, disarmed after installation, USB powered.
+**Current state on 1 January 2027** — 5A5, disarmed after the combined check, USB powered.
 The existing encrypted bond reconnected with MTU 247 and a 15 ms interval.
 [Native driver and keyboard](results/5a5/driver.txt) verified after reinstall.
 Earlier references to armed practice below apply to 5A1 only.
@@ -38,6 +38,31 @@ no observed contacts. The board remained synchronized and in deep idle
 for the entire 113-second window, with 451 additional valid scans.
 Touch disarmed automatically. This window provides no evidence for
 or against the gesture behavior of 5A5.
+
+### 5A5 combined hardware retry
+
+The user had not started during the first window. The retry began in
+deep idle on USB power with a subscribed encrypted BLE link. [All 16
+contacts](results/5a5/combined.txt) began in state 3. No preliminary state
+1 callback appeared. The first ID was reused after lift on the 16th
+landing. Counts use contact lifetimes rather than distinct ID values.
+
+- [Four staggered scroll intervals](results/5a5/contacts.txt) across two
+  initial finger holds produced 91, 88, 112 and 42 precise nonzero
+  vertical scroll events. The original ID stayed active at each join.
+  The measured median separations were 21.8–24.1 mm. One interval
+  also had one pointer sample.
+- [Adding a finger after 1.07 s of pointing](results/5a5/staggered.txt)
+  produced native zoom. The full trial included 102 magnification events,
+  44 positive and 58 negative. The CDC analysis omits the first 80 ms of
+  each two-finger window and counted 101 within the zoom interval.
+- Five taps were requested. Eight short contacts were observed. Each
+  produced one click pair, with none outside those eight intervals.
+  The trace alone does not establish how many physical taps were intended.
+- [Final status](results/5a5/trial.txt) confirmed 16 downs, 16 lifts,
+  zero cancellations, zero faults, zero drops and touch disarmed.
+  This supports keeping direct landings with corrected spacing and measured
+  shape. Three-finger Spaces and battery-only use were not tested in this run.
 
 ## 5A4 · centered Corne sample
 
