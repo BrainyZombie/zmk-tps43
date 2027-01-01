@@ -5,8 +5,9 @@ sends keys over the encrypted split. Its only optional USB function is recovery.
 Mac pairing carries keyboard, consumer reports and native Apple multitouch.
 No companion app or serial command is required for daily use.
 
-**Right daily and left mac2 as of 2 January 2027.** The right has Studio
-and requires physical double reset for updates. The [click calibration trial](PRESSURE.md)
+**Daily firmware installed on both halves on 2 January 2027.** The
+right has one Studio port. The left has no application USB interface.
+Both require physical double reset for updates. The [click calibration trial](PRESSURE.md)
 applies to the earlier press1 image. See the [handoff](HANDOFF.md)
 for USB trials, recovery and Studio checks. The [earlier gesture and typing trials](results/6b/README.md)
 belong to `corne-6b-verified`.

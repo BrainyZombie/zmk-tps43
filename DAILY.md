@@ -1,6 +1,6 @@
 # macOS daily firmware
 
-**Right daily installed, left still on mac2.** The right entered UF2 by
+**Daily images installed on both halves.** The right entered UF2 by
 physical double reset once. Repair and continued reliability of its
 intermittent switch are unconfirmed. See the [installation record](HANDOFF.md).
 The default daily images rely on physical reset. Prove physical UF2 entry
@@ -67,8 +67,8 @@ counts on macOS.
 | 6BR | daily-recovery | 249920 | 112152 | 7 | 7 / 2 | 2 |
 | 6BR | daily-no-studio | 230304 | 96800 | 3 | 3 / 0 | 0 |
 | 6BR | daily-no-studio-recovery | 233936 | 104784 | 5 | 5 / 1 | 1 |
-| 6BL | mac2 (installed) | 187904 | 66080 | 2 | 2 / 1 | 1 |
-| 6BL | daily | 160460 | 52616 | 0 | 0 / 0 | 0 |
+| 6BL | mac2 (previous) | 187904 | 66080 | 2 | 2 / 1 | 1 |
+| 6BL | daily (installed) | 160460 | 52616 | 0 | 0 / 0 | 0 |
 | 6BL | daily-recovery | 174972 | 65960 | 2 | 2 / 1 | 1 |
 
 The default pair saves 46,072 bytes of flash and 21,104 bytes of RAM
@@ -163,8 +163,9 @@ targets. Test and record both commands at the next authorized resets on
 each board. Sensor reset is separate. Carry these rules into every
 experiment and handoff.
 
-The installed right passed the USB driver and port check. Still verify
-real gestures and typing on both routes,
-consumer releases, split and Mac reconnects, saved remaps over a reboot,
+The installed right passed the USB driver and port check. The user confirmed
+real left-hand keystrokes through the right after the left update. Still verify
+gestures and typing on both routes, consumer releases, repeated split and
+Mac reconnects, saved remaps over a reboot,
 Studio editing and relock, replug, suspend/resume and held-contact
 cancellation without false clicks. Battery life and endurance are unmeasured.

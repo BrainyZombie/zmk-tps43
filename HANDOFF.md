@@ -1,11 +1,37 @@
-# Corne TPS43 · right daily, left mac2 · 2 January 2027
+# Corne TPS43 · daily production pair · 2 January 2027
+
+## Left production installation
+
+After the right installation, the user separately confirmed connecting
+and resetting the left. The board was already in UF2. Its bootloader
+serial matched the private left pin directly. The sole NICENANO mount,
+USB location and boot session were checked together, including
+nRF52840-nicenano, UF2 0.6.0 and S140 6.1.1. No live mac2 version
+query or software reset was attempted on this already reset board.
+
+The 6BL daily image from `685f210` passed its offline wrapper. The mac2
+rollback matched the recorded hash and the rebuilt mac2 linked RESTART
+and UF2 checks passed. The selected daily UF2 SHA-256 was
+`e44d92402cf552ef7e2f8220c545c8f65dd2f468bbb2058a7cd6bea00864742e`.
+The verified application spans 0x26000–0x4d2ff with NVS at
+0x80000–0x83fff. One exclusive file write accepted all 321024 bytes
+and filesystem sync returned. NICENANO disappeared. The initial USB
+inventory parser rejected an empty response. Three follow-up registry
+checks returned no USB devices, consistent with the left daily image
+having no application USB stack. No retry or independent flash readback.
+
+The user confirmed that real left-hand keys worked with both halves
+powered and the right connected to the Mac. This confirms split key
+delivery. Link security was not measured live. No right or spare
+firmware operation during this step. Neither production image has
+recovery CDC. Any subsequent firmware transfer requires fresh board-specific
+authorization and physical bootloader access.
 
 ## Right production installation
 
 The right now runs the 6BR daily build from `685f210` with Studio enabled
-and no software recovery. The left remains on mac2. No left or spare
-operations were performed. Obtain separate board-specific permission and
-connection confirmation before any further transfer.
+and no software recovery. The left was still on mac2 at the time of
+this right-only operation.
 
 The exact right [daily UF2](DAILY.md#offline-measurements) passed the offline
 test wrapper and matched SHA-256
