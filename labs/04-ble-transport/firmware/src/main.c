@@ -36,7 +36,9 @@ static void send_line(const char *line) {
 }
 struct __attribute__((packed)) request {
     uint32_t run;
-    uint8_t mode, policy, speed, cadence, profile[PARAMS], token[16];
+    uint8_t mode, policy, speed, cadence, profile[PARAMS];
+    struct idle_config idle;
+    uint8_t token[16];
 };
 K_MSGQ_DEFINE(requests, sizeof(struct request), 1, 4);
 static atomic_t running, busy, heartbeat;
@@ -60,27 +62,28 @@ static int dispatch(const zmk_event_t *event) {
 ZMK_LISTENER(transport, dispatch);
 ZMK_SUBSCRIPTION(transport, lab_sample);
 
-static int setup_sensor(struct probe *p, const uint8_t *v, enum cadence cadence) {
+static int setup_sensor(struct probe *p, const struct request *r) {
     static const uint8_t id[] = {0, 58, 0, 15, 2, 1, 0xa5};
     if (inspect(p, false) || memcmp(p->id, id, 7) || p->limits.x != 1024 || p->limits.y != 1024 ||
         p->xy[0] != 12 || p->xy[1] != 4 || (be16(p->rates + 20) & 0xfffe) != 0x6c06 ||
         (be16(p->xy + 12) != 0 && be16(p->xy + 12) != 13))
         return -EINVAL;
-    static const uint8_t idle_rates[] = {0, 50, 0, 50, 0, 80};
-    if (memcmp(p->rates + 2, idle_rates, sizeof idle_rates))
+    struct idle_config current;
+    if (!read_idle(p, &current) || !allowed_idle(r->idle))
         return -EINVAL;
     if ((p->rates[21] & 1) && configure_sensor(p, STREAM))
         return -EIO;
     if (be16(p->xy + 12) && configure_sensor(p, POINTER_ZERO))
         return -EIO;
-    if (set_lp2(p, lp2_period(cadence)))
+    if (set_idle(p, r->idle))
         return -EIO;
+    const uint8_t *v = r->profile;
     uint8_t out[PARAMS];
     if (tuning(out, v) || tuning(out, NULL) || memcmp(out, v, PARAMS))
         return -EIO;
     if (inspect(p, true) || memcmp(p->id, id, 7) || p->limits.x != 1024 || p->limits.y != 1024 ||
-        p->xy[0] != 12 || p->xy[1] != 4 || memcmp(p->rates + 2, idle_rates, sizeof idle_rates) ||
-        be16(p->rates + 8) != lp2_period(cadence) || be16(p->rates + 20) != 0x6c06 ||
+        p->xy[0] != 12 || p->xy[1] != 4 || !read_idle(p, &current) ||
+        memcmp(&current, &r->idle, sizeof current) || be16(p->rates + 20) != 0x6c06 ||
         be16(p->xy + 12))
         return -EINVAL;
     return 0;
@@ -100,7 +103,7 @@ static void acquire(struct request *r) {
     for (int i = 0; i < 4 && err && atomic_get(&running); i++) {
         if (i)
             k_msleep(40);
-        err = setup_sensor(&probe, r->profile, r->cadence);
+        err = setup_sensor(&probe, r);
     }
     if (!atomic_get(&running))
         return;
@@ -114,14 +117,14 @@ static void acquire(struct request *r) {
     }
     if (!atomic_get(&running))
         return;
-    char msg[50], hex[13];
+    char msg[58], hex[13], timings[11];
+    bin2hex((const uint8_t *)&r->idle, sizeof r->idle, timings, sizeof timings);
     bin2hex(r->profile, PARAMS, hex, sizeof hex);
-    snprintk(msg, sizeof msg, "READY %08x %s %u %u", r->run, hex, r->cadence,
-             be16(probe.rates + 8));
+    snprintk(msg, sizeof msg, "READY %08x %s %u %s", r->run, hex, r->cadence, timings);
     send_line(msg);
     speed(r->speed);
     struct tracker tr = {0};
-    struct packet p = {.tag = {'T', '4', 'B', '3'},
+    struct packet p = {.tag = {'T', '4', 'B', '4'},
                        .run = r->run,
                        .cadence = r->cadence,
                        .lp2 = be16(probe.rates + 8)};
@@ -198,7 +201,7 @@ __attribute__((noinline)) void command(const char *cmd) {
         sys_reboot(SYS_REBOOT_WARM);
     }
     if (!strcmp(cmd, "lab4 status")) {
-        send_line("TPS43/4B3");
+        send_line("TPS43/4B4");
         return;
     }
     if (!strcmp(cmd, "lab4 stop")) {
@@ -217,7 +220,8 @@ __attribute__((noinline)) void command(const char *cmd) {
     struct request r;
     if (strncmp(cmd, "lab4 start ", 11) || strlen(cmd) != 11 + 2 * sizeof r ||
         hex2bin(cmd + 11, 2 * sizeof r, (uint8_t *)&r, sizeof r) != sizeof r || !r.run ||
-        r.mode > COMPARE || r.cadence > SLEEP_250 || r.policy > ADAPTIVE || r.speed > 2) {
+        r.mode > COMPARE || r.cadence > FOLLOW || !allowed_idle(r.idle) || r.policy > ADAPTIVE ||
+        r.speed > 2) {
         send_line("ERR command");
         return;
     }

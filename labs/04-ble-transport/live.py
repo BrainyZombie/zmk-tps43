@@ -22,7 +22,30 @@ SAVE = Path(".local/preferred-profile.json")
 DEFAULT = [390, 6, 8, 9, 13, 9, 15]
 MODES = ("usb", "ble", "compare")
 POLICIES = ("all", "latest", "coalesced", "adaptive")
-LP2 = (160, 160, 150, 250)
+# Follow flag, three periods (ms), two dwell times (seconds).
+IDLE_DEFAULT = [1, 50, 80, 250, 10, 20]
+
+
+def valid_idle(v):
+    return (
+        isinstance(v, list)
+        and len(v) == 6
+        and all(type(i) is int for i in v)
+        and v[0] in (0, 1)
+        and all(10 <= ms <= 250 and ms % 5 == 0 for ms in v[1:4])
+        and 1 <= v[4] <= 240
+        and 20 <= v[5] <= 1200
+        and v[5] % 20 == 0
+    )
+
+
+def idle_bytes(v):
+    require(valid_idle(v), "Invalid idle schedule")
+    return bytes([*v[1:5], v[5] // 20])
+
+
+def valid_profile(v):
+    return isinstance(v, list) and allowed(v[:7]) and valid_idle(v[7:])
 
 
 def allowed(values):
@@ -49,24 +72,29 @@ def favorite():
         values = json.loads(SAVE.read_text())
     except (ValueError, OSError):
         return None
-    return values if allowed(values) else None
+    if allowed(values):
+        return values + IDLE_DEFAULT
+    return values if valid_profile(values) else None
 
 
 def emit(**fields):
     print(json.dumps(fields, separators=(",", ":")), flush=True)
 
 
-def start(port, profile, mode, policy, cadence=3):
+def start(port, profile, mode, policy, idle=IDLE_DEFAULT):
+    require(allowed(profile), "Invalid touch settings")
+    encoded = idle_bytes(idle)
     run = secrets.randbelow(0xFFFFFFFF) + 1
     token = secrets.token_bytes(16)
     request = struct.pack(
-        "<I10B16s",
+        "<I10B5s16s",
         run,
         mode,
         policy,
         [100, 250, 390].index(profile[0]),
-        cadence,
+        idle[0],
         *profile[1:],
+        encoded,
         token,
     )
     for _ in range(12):
@@ -81,8 +109,8 @@ def start(port, profile, mode, policy, cadence=3):
             "READY",
             f"{run:08x}",
             bytes(profile[1:]).hex(),
-            str(cadence),
-            str(LP2[cadence]),
+            str(idle[0]),
+            encoded.hex(),
         ],
         "Setup failed · " + " ".join(reply),
     )
@@ -119,8 +147,9 @@ def inputs(port):
         yield "tick"
 
 
-def session(port, profile, mode, policy, cadence=3):
-    run = start(port, profile, mode, policy, cadence)
+def session(port, settings, mode, policy):
+    profile, idle = settings[:7], settings[7:]
+    run = start(port, profile, mode, policy, idle)
     target = f"T4{run:08x}"
     tracker = Timing(profile, MODES[mode], POLICIES[policy])
     sep = Separation()
@@ -128,10 +157,9 @@ def session(port, profile, mode, policy, cadence=3):
     emit(
         bounds=[1024, 1024],
         max=4,
-        profile=profile,
+        profile=settings,
         favorite=favorite(),
         transport=MODES[mode],
-        cadence=cadence,
         policy=policy,
     )
     last = 0
@@ -140,7 +168,15 @@ def session(port, profile, mode, policy, cadence=3):
 
     def save():
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(tracker.summary(), indent=2) + "\n")
+        summary = tracker.summary()
+        summary["idle_schedule"] = dict(
+            zip(
+                ("follow", "idle_ms", "lp1_ms", "lp2_ms", "idle_s", "lp1_s"),
+                idle,
+                strict=True,
+            )
+        )
+        tmp.write_text(json.dumps(summary, indent=2) + "\n")
         tmp.replace(path)
 
     try:
@@ -163,18 +199,16 @@ def session(port, profile, mode, policy, cadence=3):
                         sep = Separation()
                     else:
                         sep.reset()
-                elif item == profile + [1, 1]:
-                    SAVE.write_text(json.dumps(profile) + "\n")
-                    emit(saved=profile)
+                elif item == [5]:
+                    SAVE.write_text(json.dumps(settings) + "\n")
+                    emit(saved=settings)
                 elif item == [4] and policy == 3 and mode:
                     send(port, "pressure")
                     tracker.totals["manual_test"] += 1
-                elif len(item) == 8 and allowed(item[:7]) and item[7] in range(4):
-                    return item[:7], mode, policy, item[7]
-                elif selection(item):
-                    return profile, *item
+                elif valid_profile(item):
+                    return item, mode, policy
                 elif item == [3]:
-                    return profile, -1, policy, cadence
+                    return settings, -1, policy
                 continue
             if isinstance(item, dict):
                 if item.get("target") != target:
@@ -210,10 +244,10 @@ def session(port, profile, mode, policy, cadence=3):
 def selection(item):
     return (
         isinstance(item, list)
-        and len(item) == 3
+        and len(item) == 15
+        and valid_profile(item[2:])
         and item[0] in range(3)
         and item[1] in range(4)
-        and item[2] in range(4)
     )
 
 
@@ -222,10 +256,13 @@ def main():
         time.get_clock_info("monotonic").implementation == "mach_absolute_time()",
         "Expected Darwin absolute clock",
     )
-    config = (favorite() or DEFAULT, -1, 3, 3)
+    saved = favorite()
+    settings = saved or DEFAULT + IDLE_DEFAULT
+    emit(initial=settings, favorite=saved)
+    config = (settings, -1, 3)
     notice = "Select a mode and press Start"
     while config:
-        profile, mode, policy, cadence = config
+        settings, mode, policy = config
         if mode < 0:
             emit(offline=notice)
             notice = "Select a mode and press Start"
@@ -234,7 +271,7 @@ def main():
                 break
             item = json.loads(line)
             if selection(item):
-                config = (profile, *item)
+                config = (item[2:], item[0], item[1])
             continue
         try:
             with opened() as port:
@@ -248,7 +285,7 @@ def main():
                     emit(radio="", key="")
         except (ValueError, OSError, serial.SerialException) as e:
             notice = str(e)
-            config = (profile, -1, policy, cadence)
+            config = (settings, -1, policy)
 
 
 if __name__ == "__main__":

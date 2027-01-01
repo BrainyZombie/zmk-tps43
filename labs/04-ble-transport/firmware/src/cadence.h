@@ -1,10 +1,7 @@
 #pragma once
 #include "track.h"
 
-enum cadence { FIXED, FOLLOW, SLEEP_150, SLEEP_250 };
-static inline unsigned lp2_period(enum cadence c) {
-    return c == SLEEP_250 ? 250 : c == SLEEP_150 ? 150 : 160;
-}
+enum cadence { FIXED, FOLLOW };
 
 // Start-to-start budget, not a delay after I2C. A previous-cycle measurement
 // can belong to the old mode. Never carry a slow sleep through a wake or fault.

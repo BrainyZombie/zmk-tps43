@@ -16,7 +16,7 @@ ERRORS = [
     "mode",
     "alignment",
 ]
-MAGIC = b"T4B3"
+MAGIC = b"T4B4"
 SIZE = 176
 META = [
     "valid",
@@ -67,9 +67,10 @@ def decode(packet, source, ns, run):
         "<IIIHBB", packet, 148
     )
     require(
-        cadence <= 3
+        cadence <= 1
         and reason <= 3
-        and lp2 in (150, 160, 250)
+        and 10 <= lp2 <= 250
+        and lp2 % 5 == 0
         and 3500 <= period <= 255000,
         "Invalid timing fields",
     )

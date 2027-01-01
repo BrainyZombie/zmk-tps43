@@ -89,7 +89,7 @@ def execute(cmd, reply, magic=None):
         assert m.mem_read(0x4000051C, 8) == b"\xaa" * 8
 
 
-execute("status", b"TPS43/4B3")
+execute("status", b"TPS43/4B4")
 execute("bootloader extra", b"ERR command")
 for state in [0, 1]:
     for cmd, magic, reply in [("bootloader", 87, b"UF2"), ("restart", 0, b"RESTART")]:
@@ -160,12 +160,24 @@ def read(reg, ptr, n):
                 )
         data = bytes(data)
     else:
-        data = registers[reg]
+        if 0x57A <= reg <= 0x58F:
+            data = registers[0x57A][reg - 0x57A : reg - 0x57A + n]
+        else:
+            data = registers[reg]
     assert len(data) == n
     m.mem_write(ptr, data)
 
 
+updates = []
+
+
 def write(reg, value, _):
+    if reg in (0x57F, 0x581, 0x583, 0x586, 0x587):
+        rates = bytearray(registers[0x57A])
+        rates[reg - 0x57A] = value
+        updates.append((reg, value))
+        registers[0x57A] = bytes(rates)
+        return
     assert (reg, value) == (0xEEEE, 0)
 
 
@@ -238,11 +250,31 @@ for mode, policy in [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)]:
     m.mem_write(symbols["policy"], bytes([policy]))
     m.mem_write(
         0x2003E000,
-        struct.pack("<I10B16s", 42, mode, policy, 2, 1, *DEFAULT[1:], bytes(16)),
+        struct.pack(
+            "<I15B16s",
+            42,
+            mode,
+            policy,
+            2,
+            1,
+            *DEFAULT[1:],
+            50,
+            80,
+            160,
+            10,
+            1,
+            bytes(16),
+        ),
     )
     call("acquire", 0x2003E000)
     line, usb = bytes(output).split(b"\n", 1)
-    assert checked(line + b"\n") == ["READY", "0000002a", "0608090d090f", "1", "160"]
+    assert checked(line + b"\n") == [
+        "READY",
+        "0000002a",
+        "0608090d090f",
+        "1",
+        "3250a00a01",
+    ]
     assert len(usb) == (0 if mode == 1 else 13 * SIZE), len(usb)
     for _ in range(30):
         t += 800
@@ -346,4 +378,38 @@ r = decode(sent[-1][0], "ble", 0, 42)
 assert not r["reason"] and r["switches"] == 2
 print(
     "Linked adaptive sender, receiver signal, stale motion, preserved lift and recovery passed"
+)
+
+
+# Exercise all five writes through acquisition, retaining the other IQS settings.
+def schedule(values):
+    global seq
+    seq = 0
+    output.clear()
+    updates.clear()
+    put("running", 1)
+    m.mem_write(
+        0x2003E000,
+        struct.pack("<I15B16s", 42, 0, 0, 2, 1, *DEFAULT[1:], *values, bytes(16)),
+    )
+    call("acquire", 0x2003E000)
+    return checked(bytes(output).split(b"\n", 1)[0] + b"\n")
+
+
+orig = registers[0x57A]
+for invalid in [
+    (0, 80, 250, 10, 1),
+    (50, 80, 255, 10, 1),
+    (50, 80, 250, 0, 1),
+    (50, 80, 250, 10, 61),
+]:
+    assert schedule(invalid) == ["ERR", "sensor"] and not updates
+v = (25, 65, 210, 35, 9)
+assert schedule(v)[-1] == bytes(v).hex()
+assert updates == list(zip((0x57F, 0x581, 0x583, 0x586, 0x587), v))
+assert schedule(v)[-1] == bytes(v).hex() and not updates
+assert schedule((50, 80, 160, 10, 1))[-1] == "3250a00a01"
+assert registers[0x57A] == orig
+print(
+    "Linked Idle, LP1, LP2 intervals, dwell times, unchanged values and validation passed"
 )

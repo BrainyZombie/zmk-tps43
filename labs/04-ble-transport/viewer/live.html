@@ -93,6 +93,22 @@ header button{padding-inline:10px}#start{background:var(--mint);color:#0d211a;fo
 footer{padding-inline:14px;gap:12px}.trial{display:flex;align-items:center;gap:16px;font-variant-numeric:tabular-nums}
 .trial b{color:var(--mint)}#clearRetries{font-size:11px;padding:5px 8px}
 @media(max-width:1150px){footer{font-size:11px}.trial{gap:9px}#info{max-width:137px}}
+#tabs button{padding:8px 4px}
+#idlePanel{display:flex;flex:1;min-height:0;flex-direction:column;gap:15px;overflow:auto}
+#idlePanel[hidden]{display:none}
+#idlePanel p{margin:0;line-height:1.45}
+#idlePanel select{min-width:0;width:100%;font:12px var(--mono);padding:7px 3px}
+#idlePanel label select{width:110px}
+#idlePanel .schedule{display:grid;grid-template-columns:1fr 1fr 1fr;gap:13px 6px;align-items:center;font-size:13px}
+#idlePanel .schedule span{text-align:center}
+#idlePanel .schedule b{font-weight:520}
+#idlePanel .schedule small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+#idlePanel .estimate{border-block:1px solid var(--line);padding:13px 0}
+#estimate{font:22px var(--mono);color:var(--mint);margin-top:5px}
+#idlePanel .row{gap:6px}#idlePanel button{flex:1;padding:8px 4px}
+#idleApply{background:var(--mint);color:#10241f;font-weight:600}
+#idleMode{font:12px var(--mono);color:var(--mint)}
+button:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
@@ -121,7 +137,7 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </div>
 </section>
 <aside>
-<div id="tabs"><button id="viewTab" aria-pressed="true">Live</button><button id="tuneTab" aria-pressed="false">Tune</button><button id="axesTab" aria-pressed="false">Axes</button></div>
+<div id="tabs"><button id="viewTab" aria-pressed="true">Live</button><button id="tuneTab" aria-pressed="false">Tune</button><button id="idleTab" aria-pressed="false">Idle</button><button id="axesTab" aria-pressed="false">Axes</button></div>
 <div id="readings">
 <div class="row"><h2>Contacts</h2><span id="count">0 / 4</span></div>
 <div id="contacts"></div>
@@ -138,8 +154,6 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </div>
 <div id="tuner" hidden>
 <div class="row"><button id="fastPreset">Fast</button><button id="basePreset">Baseline</button><button id="savedPreset">Saved</button></div>
-<label><span>Polling · LP2<small>Longer sleep can delay wake</small></span><select id="cadence">
-<option>Fixed · 160 ms</option><option>Follow · 160 ms</option><option>Follow · 150 ms</option><option selected>Follow · 250 ms</option></select></label>
 <label>I²C bus<select id="bus"></select></label>
 <label><span>Active target<small>Actual cycle can be longer</small></span><select id="target"></select></label>
 <label><span>Finger split<small>Higher may split one finger in two</small></span><select id="split"></select></label>
@@ -148,6 +162,21 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 <label><span>Palm threshold<small>Lower rejects smaller areas</small></span><select id="palm"></select></label>
 <div class="row"><button id="apply">Apply</button><button id="save">Save current</button></div>
 <span class="caption" id="notice">Changes stay in sensor RAM. Apply with fingers lifted.</span>
+</div>
+<div id="idlePanel" hidden>
+<div class="row"><h2>Idle timing</h2><span id="idleMode">Stopped</span></div>
+<label class="row">Polling<select id="cadence"><option value="0">Fixed</option><option value="1" selected>Follow</option></select></label>
+<div class="schedule">
+<b class="caption">Stage</b><span class="caption">Scan every</span><span class="caption">Stay for</span>
+<b>Idle</b><select id="idleMs" aria-label="Idle scan interval"></select><select id="idleSecs" aria-label="Time in Idle"></select>
+<b>Low power<small>LP1</small></b><select id="lp1Ms" aria-label="LP1 scan interval"></select><select id="lp1Secs" aria-label="Time in LP1"></select>
+<b>Deep idle<small>LP2</small></b><select id="lp2Ms" aria-label="Deep idle scan interval"></select><span class="caption">Until wake</span>
+</div>
+<div class="estimate"><span class="caption">Deep idle after entering Idle</span><div id="estimate"></div></div>
+<p class="caption" id="idleHelp"></p>
+<div class="row"><button id="idleReset">Defaults</button><button id="idleSaved">Saved</button></div>
+<div class="row"><button id="idleApply">Apply</button><button id="idleSave">Save current</button></div>
+<p class="caption" id="idleNote">Select timings, then press Start.</p>
 </div>
 <div id="axes" hidden>
 <h2>Finger separation</h2>
@@ -207,16 +236,17 @@ function controls(active){
  $("testFallback").hidden=!active||$("policy").selectedIndex!==3||!$("transport").selectedIndex;
  running=active;
  $('start').classList.toggle('running',active);set('start',active?'Stop':'Start');
+ settingActions(active&&!!current);
  $('transport').disabled=active;
  $('policy').disabled=active||!$('transport').selectedIndex;
 }
 $('transport').onchange=()=>controls(false);
 $('start').onclick=()=>{
- const msg=running?[3]:[$('transport').selectedIndex,$('policy').selectedIndex,$('cadence').selectedIndex];
+ const msg=running?[3]:[$('transport').selectedIndex,$('policy').selectedIndex,...settings()];
  message=running?'Stopping…':'Checking right controller…';
  controls(!running);window.webkit.messageHandlers.tune.postMessage(msg);
 };
-const modes=['Active','Idle touch','Idle','Low power 1','Low power 2'];
+const modes=['Active','Idle touch','Idle','Low power 1','Deep idle'];
 let online=false,frozen=false,showTrail=true,turns=2,mirrored=false;
 let coords=[1024,1024],limit=4,points=[],paths=new Map(),lastOK=0,lastRx=0;
 let invalid=0,lost=0,skipped=0,skipBase=0,frames=0,latest=null,message='',dirty=true,rendered=0;
@@ -249,7 +279,40 @@ function options(id,items,unit=''){for(const v of items)$(id).add(new Option(v+u
 const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 options('bus',[100,250,390],' kHz');options('target',range(5,20),' ms');
 options('split',range(0,12)); options('threshold',range(8,32));options('palm',range(8,64));
-function loadProfile(p){if(!p)return;params.forEach((k,i)=>$(k).value=p[i===5?6:i])}
+const schedule=['cadence','idleMs','lp1Ms','lp2Ms','idleSecs','lp1Secs'];
+const idleDefaults=[1,50,80,250,10,20];
+const duration=s=>s<60?s+' s':Math.floor(s/60)+'m'+(s%60?' '+s%60+'s':'');
+for(const id of ['idleMs','lp1Ms','lp2Ms'])options(id,range(2,50).map(x=>5*x),' ms');
+for(const sec of range(1,240))$('idleSecs').add(new Option(duration(sec),sec));
+for(const n of range(1,60))$('lp1Secs').add(new Option(duration(n*20),n*20));
+function settings(){
+ const v=params.map(k=>Number($(k).value));v.splice(5,0,v[4]-4);
+ return [...v,...schedule.map(k=>Number($(k).value))];
+}
+function settingActions(active){
+ for(const id of ['apply','idleApply','save','idleSave'])$(id).disabled=!active;
+}
+function note(text){set('notice',text);set('idleNote',text)}
+function previewIdle(){
+ const [follow,idle,lp1,lp2,idleS,lp1S]=settings().slice(7);
+ set('estimate',duration(idleS+lp1S));
+ set('idleHelp',!follow?'Fixed polls every 8 ms when idle. The sensor still uses your scan settings.':
+  idle>lp1||lp1>lp2?'A later stage scans faster with these settings. Short intervals use more power.':
+  'Follow matches polling to the sensor. Longer intervals can delay the first touch.');
+}
+function loadIdle(p){schedule.forEach((k,i)=>$(k).value=p[i]);previewIdle()}
+function loadProfile(p){
+ if(!p)return;params.forEach((k,i)=>$(k).value=p[i===5?6:i]);
+ if(p.length===13)loadIdle(p.slice(7));
+}
+loadProfile([390,6,8,9,13,9,15,...idleDefaults]);settingActions(false);
+function edited(){
+ previewIdle();
+ note(running?'Lift fingers and apply. Bluetooth will reconnect.':'Press Start to use these settings.');
+}
+for(const id of [...schedule,...params])$(id).onchange=edited;
+$('idleReset').onclick=()=>{loadIdle(idleDefaults);edited()};
+$('idleSaved').onclick=()=>{if(saved){loadIdle(saved.slice(7));edited()}else note('No saved settings yet.')};
 function axisReport(r){
  for(const [i,name] of ['horizontal','vertical'].entries()){
   const key=(turns+i)%2===0?'X':'Y',v=r[key];
@@ -257,49 +320,48 @@ function axisReport(r){
  }
  set('step',r.state);
 }
-function tabs(tune,axes=false){
+function tabs(tune,axes=false,idle=false){
  if(axes!==!$('axes').hidden)window.webkit.messageHandlers.tune.postMessage([axes?1:0]);
- $('axes').hidden=!axes;$('axesTab').setAttribute('aria-pressed',axes);
- if(axes){
-  $('readings').hidden=$('tuner').hidden=true;
-  $('viewTab').setAttribute('aria-pressed',false);$('tuneTab').setAttribute('aria-pressed',false);
-  return;
+ for(const [tab,panel,show] of [['viewTab','readings',!tune&&!axes&&!idle],['tuneTab','tuner',tune],
+  ['axesTab','axes',axes],['idleTab','idlePanel',idle]]){
+  $(panel).hidden=!show;$(tab).setAttribute('aria-pressed',show);
  }
-
- $('readings').hidden=tune;$('tuner').hidden=!tune;
- $('viewTab').setAttribute('aria-pressed',!tune);$('tuneTab').setAttribute('aria-pressed',tune);
  dirty=true;rendered=0;
 }
+$('idleTab').onclick=()=>tabs(false,false,true);
 $('axesTab').onclick=()=>tabs(false,true);
 $('clearAxes').onclick=()=>window.webkit.messageHandlers.tune.postMessage([2]);
 $('viewTab').onclick=()=>tabs(false);$('tuneTab').onclick=()=>tabs(true);
 $('fastPreset').onclick=()=>loadProfile([390,6,8,9,13,9,15]);
 $('basePreset').onclick=()=>loadProfile([100,13,3,11,16,12,25]);
-$('savedPreset').onclick=()=>{if(saved)loadProfile(saved);else set('notice','No saved profile yet.')};
-function change(values){
- if(!online || !current)return;
- $('apply').disabled=true;set('notice','Applying and checking readback…');
- window.webkit.messageHandlers.tune.postMessage(values);
-}
-$('apply').onclick=()=>{const v=params.map(k=>Number($(k).value));v.splice(5,0,v[4]-4);change([...v,$('cadence').selectedIndex])};
-$('save').onclick=()=>{if(current)change([...current,1,1])};
+$('savedPreset').onclick=()=>{if(saved){loadProfile(saved);edited()}else note('No saved settings yet.')};
+$('apply').onclick=$('idleApply').onclick=()=>{
+ if(!running||!current)return;
+ settingActions(false);note('Applying and checking readback…');
+ window.webkit.messageHandlers.tune.postMessage(settings());
+};
+$('save').onclick=$('idleSave').onclick=()=>{
+ if(!running||!current)return;
+ if(settings().some((v,i)=>v!==current[i])){note('Apply changes before saving.');return}
+ window.webkit.messageHandlers.tune.postMessage([5]);
+};
 function accept(f,now){
+ if(f.initial){saved=f.favorite;loadProfile(f.initial);return}
  if(f.link){link=f.link;if(link.includes('disconnected')){overlay=[];blueOK=0;if(transport==='ble')points=[];dirty=true}return}
  if(f.stats){stats=f.stats;return}
- if(f.transport){$('cadence').selectedIndex=f.cadence??3;transport=f.transport;controls(true);colors.fill(transport==='ble'?blue:green);contacts.replaceChildren();link=transport==='usb'?'Radio off':'Waiting for the link'}
+ if(f.transport){transport=f.transport;controls(true);colors.fill(transport==='ble'?blue:green);contacts.replaceChildren();link=transport==='usb'?'Radio off':'Waiting for the link'}
  if(f.separation&&!frozen)axisReport(f.separation);
- if(f.saved){saved=f.saved;set('notice','Touch profile saved. Polling resets to Follow · 250 ms on launch.');return}
+ if(f.saved){saved=f.saved;note('Touch and idle settings saved on this Mac.');return}
  if(f.profile){
   if(!$('axes').hidden)window.webkit.messageHandlers.tune.postMessage([1]);
   current=f.profile;saved=f.favorite||saved;
   loadProfile(current);
   set('profile',current[0]+' kHz · '+current[1]+' ms · Split '+current[2]);
-  set('notice','Verified on sensor. Lift fingers before applying changes.');
-  $('apply').disabled=false;
+  note('Verified on sensor. Save current to use on launch.');settingActions(true);
   if(frozen)freeze();
  }
 
- if(f.offline){controls(false);link="";online=false;message=f.offline;reset();return}
+ if(f.offline){current=null;controls(false);note(f.offline);link="";online=false;message=f.offline;reset();return}
  if(f.bounds){coords=f.bounds;limit=f.max;reset();message=transport==='ble'?'Waiting for Bluetooth · lift fingers':'';return}
  if(f.source==='ble'){
   if(f.sync){overlay=[];paths.clear()}
@@ -417,6 +479,7 @@ function timing(now){
  set('latest',read.length?read.at(-1).toFixed(1)+' ms':'—');
  set('cycle',latest?latest.cycle+' ms':'—');set('rate',s.rate!=null?s.rate+' Hz':'—');
  set('mode',latest?modes[latest.mode]:'—');
+ set('idleMode',latest?modes[latest.mode]+' · '+latest.cycle+' ms':running?'Waiting':'Stopped');
  set('usbSeq',seq.usb?'#'+seq.usb:'—');set('bleSeq',seq.ble?'#'+seq.ble:'—');
  set('delivery',s.bleHz!=null?s.bleHz+' Hz':'—');
  set('link',!running?'Stopped':transport!=='usb'&&blueOK&&now-blueOK<500?'Receiving · epoch '+l.epoch:link||'Waiting');
@@ -437,7 +500,7 @@ function timing(now){
  retryCounts(t);set('invalid',(t.samples||0)-(t.valid||0));set('skipped',skipped-skipBase);
  set('info','IQS572   /   '+coords.join(' × ')+'   /   '+turns*90+'°'+(mirrored?' mirrored':'')+'   /   '+transport.toUpperCase());
 }
-function staleDelay(){return latest?.mode===4&&!points.length?Math.max(250,(latest.lp2||0)+120):250}
+function staleDelay(){return latest?.mode>=2&&!points.length?Math.max(250,latest.period/1000+120):250}
 function render(now,force=false){
  if(overlay.length&&now-blueOK>250){overlay=[];dirty=true}
  if(online&&now-lastRx>500){online=false;message='No recent '+transport.toUpperCase()+' data';points=[];paths.clear();dirty=true}

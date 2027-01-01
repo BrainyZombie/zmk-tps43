@@ -2,7 +2,13 @@
 
 > **Archived experiment.** This record describes the original bench setup. See the [experiment index](../../docs/experiments.md) for omitted files and recovery requirements. Use the [current firmware](../../README.md) for the keyboard.
 
-**Current hardware** runs right-4b3.uf2 with Adaptive delivery and a 250 ms deep-idle option selected by default. See [the update, audit and recovery checks](ADAPTIVE.md). All measurements below are the original 4B1 reference.
+**Current hardware** runs right-4b4.uf2. See [Idle tuning](README.md#idle-tuning) and the [adaptive delivery audit](ADAPTIVE.md). Default scans are Idle 50 ms, LP1 80 ms and LP2 250 ms. The sensor's programmed Idle and LP1 durations are 10 and 20 seconds. They are distinct from scan time. The 30 second estimate starts on entry to Idle. It is not calibrated touch-to-wake latency.
+
+On 1 January 2027 readback verified a custom 25/65/210 ms schedule with 35/180 second timers and the restored defaults. The measured deep idle gaps averaged 209.99 and 250.00 ms. Timer settings were read back, without timing a full custom transition. [Live BLE](results/idle-tuning/live.json) resumed with MTU 247 and 15 ms link interval.
+
+Every image and probe must retain independent USB CDC restart and direct UF2 entry without sensor, viewer, BLE, matrix or input. Use the [recovery checklist](README.md#build-and-recovery) and verify each linked build before installing. The right 4B4 passed linked tests, software warm restart and direct UF2 entry and reinstall. The pinned right controller remained at 02100000 with UF2 0.6.0, nRF52840-nicenano and S140 6.1.1 checked both times. Both copies reported Finder −36 at volume disappearance followed by matched TPS43/4B4 replies. Payload 26000–511FF hex. No settings, bootloader or SoftDevice writes. Left and spare untouched.
+
+## Original 4B1 reference
 
 **Passed on the right Corne, 1 January 2027.** The Mac displayed real contacts over a custom encrypted GATT service in TPS43 Live. The right link negotiated **15 ms, ATT MTU 247**. This is an independent right-side measurement. The original test image was right-4b1.uf2. The left and spare were untouched. No HID, keyboard, OS input, split or PCB changes.
 

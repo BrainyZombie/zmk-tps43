@@ -25,7 +25,7 @@ final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWin
   ) {
     guard message.name == "tune", message.frameInfo.isMainFrame,
       let values = message.body as? [Int],
-      [1,3,8,9].contains(values.count),
+      [1, 13, 15].contains(values.count),
       reader?.isRunning == true
     else { return }
     write(values)
@@ -141,7 +141,11 @@ final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWin
               print("Offline WebKit overlay, loss, expiry, lift and tuning checks passed")
               self.snapshot("fixture") {
                 webView.evaluateJavaScript("tabs(true)") { _, _ in
-                  self.snapshot("tune") { NSApp.terminate(nil) }
+                  self.snapshot("tune") {
+                    webView.evaluateJavaScript("tabs(false,false,true)") { _,_ in
+                      self.snapshot("idle-settings") { NSApp.terminate(nil) }
+                    }
+                  }
                 }
               }
             }

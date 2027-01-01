@@ -22,4 +22,10 @@ int configure_sensor(struct probe *p, enum operation op);
 // Volatile, bounded tuning of identified B000 modules. No arbitrary register access.
 enum { PARAMS = 6 };
 int tuning(uint8_t out[PARAMS], const uint8_t *requested);
-int set_lp2(struct probe *p, uint8_t wanted);
+// Periods in ms, then Idle duration in s and LP1 duration in 20 s units.
+struct idle_config {
+    uint8_t idle, lp1, lp2, idle_seconds, lp1_units;
+};
+bool allowed_idle(struct idle_config v);
+bool read_idle(const struct probe *p, struct idle_config *v);
+int set_idle(struct probe *p, struct idle_config wanted);

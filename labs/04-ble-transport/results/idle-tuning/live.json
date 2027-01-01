@@ -1,0 +1,116 @@
+{
+  "profile": [
+    390,
+    6,
+    8,
+    9,
+    13,
+    9,
+    15
+  ],
+  "mode": "ble",
+  "policy": "adaptive",
+  "totals": {
+    "epochs": 1,
+    "sync": 1,
+    "missing_sync": 0,
+    "ble": 30,
+    "ble_lost": 0,
+    "replaced": 0,
+    "overflow": 0,
+    "rejected": 0,
+    "expired": 0,
+    "switches": 0,
+    "palms": 0,
+    "bus": 0,
+    "retries": 3,
+    "retry_failed": 0,
+    "immediate": 0,
+    "missedTotal": 0,
+    "valid": 49,
+    "short": 0,
+    "samples": 49
+  },
+  "last_link": {
+    "reason": "All",
+    "interval_ms": 15.0,
+    "mtu": 247,
+    "depth": 1,
+    "epoch": 3
+  },
+  "poll": {
+    "cadence": 1,
+    "lp2": 250,
+    "period_ms": 250.0
+  },
+  "adaptive_packets": {
+    "All": 30
+  },
+  "link_packets": {
+    "30.0ms/247": 10,
+    "15.0ms/247": 20
+  },
+  "ble_minus_usb_by_count_ms": {},
+  "active": {},
+  "distributions": {
+    "depth": {
+      "n": 30,
+      "median": 1.0,
+      "p95": 1,
+      "sd": 0.0,
+      "maximum": 1
+    },
+    "read_to_enqueue_ms": {
+      "n": 30,
+      "median": 0.275,
+      "p95": 0.275,
+      "sd": 0.016,
+      "maximum": 0.335
+    },
+    "queue_ms": {
+      "n": 30,
+      "median": 0.092,
+      "p95": 0.092,
+      "sd": 0.0,
+      "maximum": 0.092
+    },
+    "ble_interval_ms": {
+      "n": 29,
+      "median": 254.932,
+      "p95": 270.123,
+      "sd": 14.924,
+      "maximum": 300.049,
+      "rate_hz": 4.0
+    },
+    "submit_to_callback_ms": {
+      "n": 29,
+      "median": 0.214,
+      "p95": 0.275,
+      "sd": 0.028,
+      "maximum": 0.335
+    },
+    "mode_4_interval_ms": {
+      "n": 29,
+      "median": 250.091,
+      "p95": 250.214,
+      "sd": 0.206,
+      "maximum": 250.976,
+      "rate_hz": 4.0
+    },
+    "read_ms": {
+      "n": 29,
+      "median": 250.091,
+      "p95": 250.214,
+      "sd": 0.206,
+      "maximum": 250.976
+    }
+  },
+  "idle_schedule": {
+    "follow": 1,
+    "idle_ms": 50,
+    "lp1_ms": 80,
+    "lp2_ms": 250,
+    "idle_s": 10,
+    "lp1_s": 20
+  }
+}

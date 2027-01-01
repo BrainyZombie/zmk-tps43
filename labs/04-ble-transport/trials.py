@@ -7,18 +7,26 @@ from collections import Counter
 from pathlib import Path
 
 from capture import opened, send
-from live import DEFAULT, LP2, start
+from live import DEFAULT, IDLE_DEFAULT, start
 from monitor import Timing
 from wire import SIZE, decode, require
 
+SCHEDULES = [
+    [0, 50, 80, 160, 10, 20],
+    [1, 50, 80, 160, 10, 20],
+    [1, 50, 80, 150, 10, 20],
+    IDLE_DEFAULT,
+]
+
 
 def run(cadence, seconds):
+    schedule = SCHEDULES[cadence]
     tracker = Timing(DEFAULT, "usb", "all")
     states = Counter()
     with opened() as port:
         try:
-            runid = start(port, DEFAULT, 0, 0, cadence)
-            print("Verified", cadence, LP2[cadence], flush=True)
+            runid = start(port, DEFAULT, 0, 0, schedule)
+            print("Verified", cadence, schedule[3], flush=True)
             began = ping = time.monotonic()
             while time.monotonic() - began < seconds:
                 if time.monotonic() - ping > 0.25:
@@ -29,7 +37,7 @@ def run(cadence, seconds):
                 require(len(data) == SIZE, "Incomplete frame or sensor halted")
                 row = decode(data, "usb", stamp, runid)
                 require(
-                    row["cadence"] == cadence and row["lp2"] == LP2[cadence],
+                    row["cadence"] == schedule[0] and row["lp2"] == schedule[3],
                     "Wrong cadence",
                 )
                 tracker.add(row)

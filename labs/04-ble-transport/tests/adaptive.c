@@ -13,7 +13,7 @@ int main(void) {
     assert(poll_period(FOLLOW, 4, 160, false, false, rates) == 8000);
     assert(poll_period(FOLLOW, 1, 50, true, true, rates) == 8000);
     const uint8_t deep[] = {0, 6, 0, 50, 0, 50, 0, 80, 0, 250};
-    assert(poll_period(SLEEP_250, 4, 250, true, false, deep) == 250000);
+    assert(poll_period(FOLLOW, 4, 250, true, false, deep) == 250000);
     struct delivery d = {0};
     struct backlog q = {0};
     uint32_t t = UINT32_MAX - 5000;

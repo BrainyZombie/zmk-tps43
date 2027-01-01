@@ -2,11 +2,11 @@
 
 > **Archived experiment.** This record describes the original bench setup. See the [experiment index](../../docs/experiments.md) for omitted files and recovery requirements. Use the [current firmware](../../README.md) for the keyboard.
 
-The right controller runs 4B3. Start TPS43 BLE Live in Compare with Adaptive selected. The default touch profile remains 390 kHz, 6 ms, split 8, filter 09, thresholds 13/9 and palm 15. Leave the pad clear at connection. No HID or host input is enabled.
+For the current 4B4 firmware use [Idle tuning](README.md#idle-tuning). This record describes 4B3. Start TPS43 BLE Live in Compare with Adaptive selected. The default touch profile remains 390 kHz, 6 ms, split 8, filter 09, thresholds 13/9 and palm 15. Leave the pad clear at connection. No HID or host input is enabled.
 
 ## Test the retry behavior
 
-1. Select **Tune → Polling · LP2 → Follow · 250 ms**. If already running, lift fingers and click Apply. Wait for Low power 2. **Reset counters** in the footer records a new display baseline. It does not change the connection, whole-run file or firmware.
+1. On 4B3 select **Tune → Polling · LP2 → Follow · 250 ms**. In 4B4 choose **Idle → Follow** and set Deep idle to 250 ms. If already running, lift fingers and click Apply. Wait for Low power 2. **Reset counters** in the footer records a new display baseline. It does not change the connection, whole-run file or firmware.
 2. Leave the pad idle for a minute. Compare retries per poll, not just the total. Touch and move. Watch the cycle shorten and the read rate rise. Release and watch the mode return through idle and low power. The pad may remain in each mode for several seconds.
 3. Repeat with Follow 150, Follow 160 or Fixed. Fixed is the original fast poll loop with LP2 programmed at 160 ms. Use Fixed vs Follow 160 to isolate scheduling. Applying settings restarts the stream and may prompt macOS to reconnect.
 4. During movement press **Test fallback**. This sends a simulated receiver pressure hint. Check Delivery · switches for Latest and a return to All frames after a quiet period. Look for replacements and expired motion, then check USB and BLE gaps separately.
@@ -45,6 +45,6 @@ The 4B3 motion snapshot contains 7,440 valid reads and 14 successful manual retr
 
 ## Reproduce and recover
 
-Run ./test.sh for offline checks only. On the confirmed idle right 4B3, with the viewer stopped, run source env.sh then python trials.py build/new-idle --seconds 5. Use a new output folder. This USB-only trial changes volatile rates, ending with Follow 250. It never flashes.
+Run ./test.sh for offline checks only. On the confirmed idle right with a matching client and firmware, with the viewer stopped, run source env.sh then python trials.py build/new-idle --seconds 5. Use a new output folder. This USB-only trial changes volatile rates, ending with Follow 250. It never flashes.
 
 **All future images and probes must retain independent USB CDC restart and direct UF2 entry.** Keep both reachable without BLE, sensor, keymap or viewer. Follow [the recovery checklist](README.md#build-and-recovery) before each install. The physical switch is unreliable. Both 4B2 and 4B3 passed linked recovery checks and real restart and UF2 tests. Same right port 02100000 and pinned serial. Confirmed nRF52840-nicenano, UF2 0.6.0 and S140 6.1.1 on every entry. The 4B3 warm restart returned in about 1.44 s. Finder reported −36 on both 4B3 transfers at volume disappearance. Both were followed by the matched TPS43/4B3 reply. The first USB inventory during UF2 re-enumeration raced disconnect. The next inventory confirmed the correct volume. No readback of settings or private exports was made. Bounds for both builds end at 0x510ff, page end 0x51fff. No left or spare operations.

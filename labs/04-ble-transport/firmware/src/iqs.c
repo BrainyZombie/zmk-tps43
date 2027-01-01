@@ -154,11 +154,31 @@ int tuning(uint8_t out[PARAMS], const uint8_t *requested) {
     return memcmp(out, v, PARAMS) ? -EIO : 0;
 }
 
-// All test profiles keep the LP2 high byte zero.
-int set_lp2(struct probe *p, uint8_t wanted) {
-    unsigned before = be16(p->rates + 8);
-    if ((before != 150 && before != 160 && before != 250) ||
-        (wanted != 150 && wanted != 160 && wanted != 250))
+static bool valid_period(unsigned ms) { return ms >= 10 && ms <= 250 && ms % 5 == 0; }
+bool allowed_idle(struct idle_config v) {
+    return valid_period(v.idle) && valid_period(v.lp1) && valid_period(v.lp2) &&
+           v.idle_seconds >= 1 && v.idle_seconds <= 240 && v.lp1_units >= 1 && v.lp1_units <= 60;
+}
+bool read_idle(const struct probe *p, struct idle_config *v) {
+    const uint8_t *r = p->rates;
+    // Preserve the independent Idle Touch period, Active and Idle Touch timers.
+    if (be16(r + 2) != 50 || r[4] || r[6] || r[8] || r[10] != 5 || r[11] != 60)
+        return false;
+    *v = (struct idle_config){r[5], r[7], r[9], r[12], r[13]};
+    return allowed_idle(*v);
+}
+int set_idle(struct probe *p, struct idle_config wanted) {
+    struct idle_config before;
+    if (!allowed_idle(wanted) || !read_idle(p, &before))
         return -EINVAL;
-    return write_checked(p, 0x0583, before, wanted);
+    // All periods fit the verified zero high byte. No generic register writer.
+    const uint16_t regs[] = {0x057f, 0x0581, 0x0583, 0x0586, 0x0587};
+    _Static_assert(sizeof before == sizeof regs / sizeof regs[0], "idle register layout");
+    for (unsigned i = 0; i < sizeof before; i++) {
+        int rc =
+            write_checked(p, regs[i], ((const uint8_t *)&before)[i], ((const uint8_t *)&wanted)[i]);
+        if (rc)
+            return rc;
+    }
+    return 0;
 }
