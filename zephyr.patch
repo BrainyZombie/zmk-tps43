@@ -9,3 +9,16 @@ diff --git a/subsys/usb/device/class/cdc_acm.c b/subsys/usb/device/class/cdc_acm
  	desc->if0_union.bControlInterface = bInterfaceNumber;
  	desc->if1.bInterfaceNumber = bInterfaceNumber + 1;
  	desc->if0_union.bSubordinateInterface0 = bInterfaceNumber + 1;
+@@ -1149,4 +1150,11 @@
++/* When Studio is the only CDC, sort it after HID so even an older
++ * recovery client cannot mistake it for the maintenance function. */
++#if defined(CONFIG_TPS43_DAILY) && !defined(CONFIG_TPS43_RECOVERY)
++#define CDC_DESCRIPTOR_INDEX(x) 1
++#else
++#define CDC_DESCRIPTOR_INDEX(x) x
++#endif
+ #define CDC_ACM_CFG_AND_DATA_DEFINE(x)					\
+-	USBD_CLASS_DESCR_DEFINE(primary, x)				\
++	USBD_CLASS_DESCR_DEFINE(primary, CDC_DESCRIPTOR_INDEX(x))				\
+ 	struct usb_cdc_acm_config cdc_acm_cfg_##x = {			\
+ 		INITIALIZER_IAD						\

@@ -17,7 +17,7 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_USB_DEVICE_STACK) &&
              !IS_ENABLED(CONFIG_USB_DEVICE_INITIALIZE_AT_BOOT));
 BUILD_ASSERT(CONFIG_ZMK_BOOTMODE_BOOTLOADER_MAGIC_VALUE == 0x57);
 static const struct device *const cdc = DEVICE_DT_GET(DT_NODELABEL(recovery));
-#ifdef CONFIG_TPS43
+#if defined(CONFIG_TPS43) && !defined(CONFIG_TPS43_DAILY)
 static atomic_t pairing;
 extern int update_advertising(void);
 bool tps43_pairing_open(void) { return atomic_get(&pairing); }
@@ -52,7 +52,7 @@ K_WORK_DEFINE(usb_work, select_usb);
 // No waits for a peer, sensor, endpoint or system workqueue on the recovery
 // path.
 static bool reply(const char *s) {
-    char line[384];
+    char line[IS_ENABLED(CONFIG_TPS43_DAILY) ? 64 : 384];
     int n = snprintk(line, sizeof line, "%s %08x\n", s, crc32_ieee((const uint8_t *)s, strlen(s)));
     return n > 0 && n < sizeof line && uart_fifo_fill(cdc, (uint8_t *)line, n) == n;
 }
@@ -65,6 +65,15 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         nrf_power_gpregret_set(NRF_POWER, 0, dfu ? 0x57 : 0x00);
         sys_reboot(SYS_REBOOT_WARM);
     } else if (!strcmp(cmd, "e5 version")) {
+#ifdef CONFIG_TPS43_DAILY
+#ifdef CONFIG_TPS43_LEFT
+        reply("TPS43/6BL-daily-recovery");
+#elif defined(CONFIG_ZMK_STUDIO)
+        reply("TPS43/6BR-daily-recovery");
+#else
+        reply("TPS43/6BR-daily-no-studio-recovery");
+#endif
+#else
 #ifdef CONFIG_TPS43_PRESSURE_PROBE
         reply("TPS43/6BR-press1");
     } else if (!strcmp(cmd, "e5 pressure-start") || !strcmp(cmd, "e5 pressure")) {
@@ -127,6 +136,7 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
     } else if (!strcmp(cmd, "e5 disarm")) {
         output_arm(false);
         reply("DISARM");
+#endif
 #endif
     } else
         reply("ERR command");

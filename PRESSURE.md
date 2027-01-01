@@ -111,7 +111,7 @@ Overflow drops the oldest records and is visible in the sequence.
 
 ## Right installation and recovery · 2 January 2027
 
-The right now defaults to press1. The previous mac2 UF2 matched the
+The experimental right defaults to press1. Daily builds reject this probe. The previous mac2 UF2 matched the
 [handoff](HANDOFF.md) hash before installation. Its files remain separate.
 The probe uses 266876 bytes of flash and 113080 bytes of RAM. UF2 SHA-256
 `f5c61750f38e0f7f8d1b0cff31fd2fa25f6b2b47ed53065d604bfc6198e3837f`.
@@ -131,7 +131,7 @@ through the viewer capture path after reinstall were followed by verified
 USB rearm, sync, split and host security 2, no faults, drops or key failures.
 No left or spare changes.
 
-Every future firmware on both roles, including probes and reduced images,
+Every future experimental firmware on both roles, including probes and reduced images,
 must preserve the independent dedicated USB CDC thread and initialize ZMK
 USB once. Preserve warm restart and direct UF2 without BLE, sensor, matrix,
 keymap, viewer or host input. Verify both linked paths, role, private pin,

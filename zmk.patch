@@ -86,13 +86,13 @@ index c7d9b86..66dc6b4 100644
 
 +// The dedicated HOG queue retains the same peer and report across retries.
 +static int notify_with_retry(struct bt_conn *conn, struct bt_gatt_notify_params *params) {
-+    extern atomic_t key_failures;
++    IF_DISABLED(CONFIG_TPS43_DAILY, (extern atomic_t key_failures;))
 +    for (int attempt = 0; ; attempt++) {
 +        int err = bt_gatt_notify_cb(conn, params);
 +        if (!err) {
 +            return 0;
 +        }
-+        atomic_inc(&key_failures);
++        IF_DISABLED(CONFIG_TPS43_DAILY, (atomic_inc(&key_failures);))
 +        if (err != -ENOMEM && err != -EAGAIN) {
 +            return err;
 +        }
@@ -135,7 +135,7 @@ index ba21ae3..80619e3 100644
 
 -    k_msgq_put(&physical_layouts_kscan_msgq, &ev, K_NO_WAIT);
 +    // Single 4x6 scanner per half. Keep a release slot for every admitted press.
-+    extern atomic_t key_drops;
++    IF_DISABLED(CONFIG_TPS43_DAILY, (extern atomic_t key_drops;))
 +    static uint32_t held;
 +    uint32_t bit = BIT(row * 6 + column);
 +    if (pressed == !!(held & bit)) {
@@ -143,7 +143,7 @@ index ba21ae3..80619e3 100644
 +    }
 +    if ((pressed && k_msgq_num_free_get(&physical_layouts_kscan_msgq) <= 24) ||
 +        k_msgq_put(&physical_layouts_kscan_msgq, &ev, K_NO_WAIT)) {
-+        atomic_inc(&key_drops);
++        IF_DISABLED(CONFIG_TPS43_DAILY, (atomic_inc(&key_drops);))
 +        return;
 +    }
 +    held ^= bit;
@@ -172,7 +172,7 @@ index b4b61ce..cc0669b 100644
 
 -                k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
 +                if (k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT)) {
-+                    atomic_inc(&key_drops);
++                    IF_DISABLED(CONFIG_TPS43_DAILY, (atomic_inc(&key_drops);))
 +                }
                  k_work_submit(&peripheral_event_work);
              }
@@ -196,7 +196,7 @@ index b4b61ce..cc0669b 100644
 +                if (pressed && (position >= 39 || (position < 36 && position % 12 >= 6) ||
 +                                k_msgq_num_free_get(&peripheral_event_msgq) <= 21)) {
 +                    slot->position_state[i] &= ~BIT(j);
-+                    atomic_inc(&key_drops);
++                    IF_DISABLED(CONFIG_TPS43_DAILY, (atomic_inc(&key_drops);))
 +                    continue;
 +                }
                  struct peripheral_event_wrapper ev = {
@@ -208,7 +208,7 @@ index b4b61ce..cc0669b 100644
                                         }}}};
 -                k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
 +                if (k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT)) {
-+                    atomic_inc(&key_drops);
++                    IF_DISABLED(CONFIG_TPS43_DAILY, (atomic_inc(&key_drops);))
 +                }
                  k_work_submit(&peripheral_event_work);
              }
@@ -284,12 +284,12 @@ index a51e8c3..4bf82fe 100644
 
      while (k_msgq_get(&position_state_msgq, &state, K_NO_WAIT) == 0) {
 -        int err = bt_gatt_notify(NULL, &split_svc.attrs[1], &state, sizeof(state));
-+        extern atomic_t key_failures;
++        IF_DISABLED(CONFIG_TPS43_DAILY, (extern atomic_t key_failures;))
 +        int err;
 +        do {
 +            err = bt_gatt_notify(NULL, &split_svc.attrs[1], &state, sizeof(state));
 +            if (err == -ENOMEM || err == -EAGAIN) {
-+                atomic_inc(&key_failures);
++                IF_DISABLED(CONFIG_TPS43_DAILY, (atomic_inc(&key_failures);))
 +                k_msleep(3);
 +            }
 +        } while (err == -ENOMEM || err == -EAGAIN);
@@ -430,12 +430,13 @@ diff --git a/app/src/behaviors/behavior_studio_unlock.c b/app/src/behaviors/beha
  #include <zmk/studio/core.h>
 
  LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
-@@ -19,7 +20,9 @@
+@@ -19,7 +20,10 @@
 
  static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
                                       struct zmk_behavior_binding_event event) {
 -    zmk_studio_core_unlock();
-+    if (!IS_ENABLED(CONFIG_TPS43) || zmk_endpoint_get_selected().transport == ZMK_TRANSPORT_USB) {
++    if (IS_ENABLED(CONFIG_ZMK_STUDIO) &&
++        (!IS_ENABLED(CONFIG_TPS43) || zmk_endpoint_get_selected().transport == ZMK_TRANSPORT_USB)) {
 +        zmk_studio_core_unlock();
 +    }
 
@@ -455,6 +456,17 @@ diff --git a/app/src/studio/uart_rpc_transport.c b/app/src/studio/uart_rpc_trans
          }
      }
  }
+@@ -152,6 +156,10 @@
+     /* configure interrupt and callback to receive data */
+     int ret = uart_irq_callback_user_data_set(uart_dev, serial_cb, NULL);
+
++    if (IS_ENABLED(CONFIG_TPS43_DAILY)) {
++        return ret; // No console. Preserve the initialization error without printk.
++    }
++
+     if (ret < 0) {
+         if (ret == -ENOTSUP) {
+             printk("Interrupt-driven UART API support not enabled\n");
 diff --git a/app/src/studio/rpc.c b/app/src/studio/rpc.c
 --- a/app/src/studio/rpc.c
 +++ b/app/src/studio/rpc.c
@@ -640,3 +652,33 @@ diff --git a/app/src/usb_hid.c b/app/src/usb_hid.c
 
  int zmk_usb_hid_send_keyboard_report(void) {
      size_t len;
+diff --git a/app/Kconfig.behaviors b/app/Kconfig.behaviors
+--- a/app/Kconfig.behaviors
++++ b/app/Kconfig.behaviors
+@@ -128,6 +128,7 @@
+ config ZMK_BEHAVIOR_STUDIO_UNLOCK
+     bool
+     default y
+-    depends on DT_HAS_ZMK_BEHAVIOR_STUDIO_UNLOCK_ENABLED && ZMK_STUDIO
++    # Keep the same behavior ID (inert without Studio) in saved Corne keymaps.
++    depends on DT_HAS_ZMK_BEHAVIOR_STUDIO_UNLOCK_ENABLED && (ZMK_STUDIO || TPS43)
+
+ config ZMK_BEHAVIOR_MACRO
+diff --git a/app/CMakeLists.txt b/app/CMakeLists.txt
+--- a/app/CMakeLists.txt
++++ b/app/CMakeLists.txt
+@@ -26,5 +26,6 @@
+ add_subdirectory(src/boot)
+ target_sources(app PRIVATE src/stdlib.c)
+-target_sources(app PRIVATE src/activity.c)
++# No sleep, display, lights or battery monitor consume activity in daily firmware.
++target_sources_ifndef(CONFIG_TPS43_DAILY app PRIVATE src/activity.c)
+ target_sources(app PRIVATE src/behavior.c)
+ target_sources_ifdef(CONFIG_ZMK_KSCAN_SIDEBAND_BEHAVIORS app PRIVATE src/kscan_sideband_behaviors.c)
+@@ -37,5 +38,5 @@
+ target_sources_ifdef(CONFIG_ZMK_EXT_POWER app PRIVATE src/ext_power_generic.c)
+ target_sources_ifdef(CONFIG_ZMK_GPIO_KEY_WAKEUP_TRIGGER app PRIVATE src/gpio_key_wakeup_trigger.c)
+-target_sources(app PRIVATE src/events/activity_state_changed.c)
++target_sources_ifndef(CONFIG_TPS43_DAILY app PRIVATE src/events/activity_state_changed.c)
+ target_sources(app PRIVATE src/events/position_state_changed.c)
+ target_sources(app PRIVATE src/events/sensor_event.c)

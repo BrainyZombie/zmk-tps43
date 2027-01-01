@@ -8,7 +8,7 @@ import subprocess
 
 from elftools.elf.elffile import ELFFile
 
-from image_config import IMAGE, LEFT, VARIANT, Z
+from image_config import CDC, DAILY, IMAGE, LEFT, PRESSURE, RECOVERY, STUDIO, USB, Z
 
 START, LIMIT, FAMILY = 0x26000, 0x6E000, 0xADA52840
 
@@ -47,14 +47,15 @@ def verify():
         re.findall(r"^CONFIG_(\w+)=(.*)$", (Z / ".config").read_text(), re.MULTILINE)
     )
     enabled = """
-        BT_SMP_APP_PAIRING_ACCEPT ZMK_BLE USB_CDC_ACM USB_COMPOSITE_DEVICE REBOOT
+        BT_SMP_APP_PAIRING_ACCEPT ZMK_BLE REBOOT BT_ASSERT BT_SETTINGS_USE_PRINTK
         BT_LL_SW_SPLIT BT_PERIPHERAL BT_SMP_SC_PAIR_ONLY BT_BONDABLE BT_SETTINGS
         SETTINGS_NVS BT_GATT_ENFORCE_SUBSCRIPTION BT_GATT_AUTO_SEC_REQ USE_DT_CODE_PARTITION
-        HWINFO ZMK_SPLIT ZMK_SPLIT_BLE ZMK_KSCAN_GPIO_MATRIX USB_DEVICE_STACK
+        HWINFO ZMK_SPLIT ZMK_SPLIT_BLE ZMK_KSCAN_GPIO_MATRIX
         ZMK_BOOTMODE_MAGIC_VALUE_BOOTLOADER_TYPE_ADAFRUIT_NRF52
     """
     disabled = """
-        LOG CONSOLE BT_EATT ZMK_BLE_CLEAR_BONDS_ON_START ZMK_SETTINGS_RESET_ON_START
+        LOG CONSOLE SHELL ZMK_WPM ZMK_DISPLAY ZMK_RGB_UNDERGLOW ZMK_BACKLIGHT
+        ZMK_BATTERY_REPORTING BT_EATT ZMK_BLE_CLEAR_BONDS_ON_START ZMK_SETTINGS_RESET_ON_START
         ZMK_POINTING USB_DEVICE_INITIALIZE_AT_BOOT USB_DFU_CLASS GPIO_AS_PINRESET
         NFCT_PINS_AS_GPIOS SOC_FLASH_NRF_UICR NRF_APPROTECT_LOCK BT_GATT_NOTIFY_MULTIPLE
         BT_PRIVACY PM_DEVICE_RUNTIME ZMK_SLEEP BT_KEYS_OVERWRITE_OLDEST
@@ -65,17 +66,29 @@ def verify():
         disabled += " PM_DEVICE ZMK_STUDIO ZMK_SPLIT_ROLE_CENTRAL BT_CENTRAL ZMK_USB USB_DEVICE_HID TPS43 NRFX_TWIM0 BT_GAP_AUTO_UPDATE_CONN_PARAMS"
     else:
         enabled += """
-            PM_DEVICE ZMK_STUDIO ZMK_STUDIO_LOCKING ZMK_STUDIO_LOCK_ON_DISCONNECT
-            ZMK_STUDIO_RPC ZMK_STUDIO_TRANSPORT_UART ZMK_KEYMAP_SETTINGS_STORAGE
-            ZMK_BEHAVIOR_STUDIO_UNLOCK ZMK_BEHAVIOR_METADATA
+            ZMK_KEYMAP_SETTINGS_STORAGE ZMK_KEYMAP_LAYER_REORDERING
+            ZMK_BEHAVIOR_STUDIO_UNLOCK ZMK_BEHAVIOR_LOCAL_ID_TYPE_SETTINGS_TABLE BT_BAS
             SHIELD_CORNE_RIGHT TPS43 ZMK_USB USB_DEVICE_HID NRFX_TWIM0 BT_GAP_AUTO_UPDATE_CONN_PARAMS
             BT_GAP_PERIPHERAL_PREF_PARAMS ZMK_SPLIT_ROLE_CENTRAL BT_CENTRAL BT_GATT_CLIENT
         """
         disabled += " TPS43_LEFT"
-    check(
-        (cfg.get("TPS43_PRESSURE_PROBE") == "y") == (VARIANT == "press1"),
-        "pressure variant",
-    )
+    if DAILY:
+        disabled += " BOOT_BANNER EARLY_CONSOLE EXCEPTION_DEBUG BT_ASSERT_VERBOSE"
+        check(cfg["FAULT_DUMP"] == "0", "verbose fault dump")
+    for needed, names in [
+        (DAILY, "TPS43_DAILY"),
+        (PRESSURE, "TPS43_PRESSURE_PROBE"),
+        (RECOVERY, "TPS43_RECOVERY UART_LINE_CTRL"),
+        (USB, "USB_DEVICE_STACK USB_NRFX"),
+        (bool(CDC), "USB_CDC_ACM USB_COMPOSITE_DEVICE SERIAL UART_INTERRUPT_DRIVEN"),
+        (
+            STUDIO,
+            "PM_DEVICE ZMK_STUDIO ZMK_STUDIO_LOCKING ZMK_STUDIO_LOCK_ON_DISCONNECT "
+            "ZMK_STUDIO_RPC ZMK_STUDIO_TRANSPORT_UART ZMK_BEHAVIOR_METADATA",
+        ),
+    ]:
+        for key in names.split():
+            check((cfg.get(key) == "y") == needed, key)
     for key in enabled.split():
         check(cfg.get(key) == "y", key)
     for key in disabled.split():
@@ -213,39 +226,7 @@ def verify():
                         data[off : off + section["sh_size"]] == section.data(),
                         section.name,
                     )
-        usb = elf.get_section_by_name("usb_descriptor").data()
-        check(
-            struct.unpack_from("<HH", usb, 8)
-            == ((0x1209, 7) if LEFT else (0x05AC, 0x0265))
-            and (b"Corne 6B Left" if LEFT else b"Corne TPS43 E5") in usb,
-            "USB ID",
-        )
-        classes = []
-        while usb[0]:
-            if usb[1] == 4:
-                classes.append(usb[5])
-            usb = usb[usb[0] :]
-        check(
-            classes == ([2, 10] if LEFT else [3, 3, 2, 10, 3, 2, 10]),
-            "role USB classes",
-        )
-        if not LEFT:
-            check(int(cfg["USB_REQUEST_BUFFER_SIZE"]) >= 72, "USB feature buffer")
-            check("zmk,studio-rpc-uart = &studio;" in dts, "Studio UART")
-            headers = (
-                Z / "include/generated/zephyr/devicetree_generated.h"
-            ).read_text()
-            for i, label in enumerate(("recovery", "studio")):
-                node = re.search(
-                    rf"#define DT_N_INST_{i}_zephyr_cdc_acm_uart (\w+)", headers
-                )
-                check(
-                    node
-                    and re.search(
-                        rf"#define DT_N_NODELABEL_{label}\s+{node[1]}\b", headers
-                    ),
-                    label,
-                )
+        classes = check_usb(elf, cfg, dts)
         check("zephyr,settings-partition" not in dts, "settings override")
         check_matrix(dts)
         check_elf(elf, data)
@@ -254,6 +235,45 @@ def verify():
     )
     print(hashlib.sha256(image).hexdigest())
     return image
+
+
+def check_usb(elf, cfg, dts):
+    section = elf.get_section_by_name("usb_descriptor")
+    check(bool(section) == USB, "USB descriptor section")
+    check(dts.count('compatible = "zephyr,cdc-acm-uart"') == len(CDC), "CDC nodes")
+    check(("zmk,studio-rpc-uart = &studio;" in dts) == STUDIO, "Studio UART")
+    if not USB:
+        return []
+    usb = section.data()
+    check(
+        struct.unpack_from("<HH", usb, 8) == ((0x1209, 7) if LEFT else (0x05AC, 0x0265))
+        and (b"Corne 6B Left" if LEFT else b"Corne TPS43 E5") in usb,
+        "USB ID",
+    )
+    classes = []
+    while usb[0]:
+        if usb[1] == 4:
+            classes.append(usb[5])
+        usb = usb[usb[0] :]
+    if not LEFT:
+        check(int(cfg["USB_REQUEST_BUFFER_SIZE"]) >= 72, "USB feature buffer")
+    expected = [] if LEFT else [3, 3]
+    if RECOVERY:
+        expected += [2, 10]
+    if not LEFT:
+        expected += [3]
+    if STUDIO:
+        expected += [2, 10]
+    check(classes == expected, "role USB classes")
+    headers = (Z / "include/generated/zephyr/devicetree_generated.h").read_text()
+    for i, label in enumerate(CDC):
+        node = re.search(rf"#define DT_N_INST_{i}_zephyr_cdc_acm_uart (\w+)", headers)
+        check(
+            node
+            and re.search(rf"#define DT_N_NODELABEL_{label}\s+{node[1]}\b", headers),
+            label,
+        )
+    return classes
 
 
 def check_matrix(dts):
@@ -312,19 +332,75 @@ def check_elf(elf, payload):
     syms = {
         s.name: s["st_value"] for s in elf.get_section_by_name(".symtab").iter_symbols()
     }
+    for expected, names in [
+        (USB, "__init_zmk_usb_init usb_enable __usb_descriptor_start"),
+        (RECOVERY, "tps43_command _k_thread_data_tps43_recovery recovery_thread"),
+        (bool(CDC), "cdc_acm_cfg_0 cdc_acm_fifo_fill"),
+        (len(CDC) == 2, "cdc_acm_cfg_1"),
+        (
+            not DAILY,
+            "bt_conn_cb_split_link split_disconnected split_security_changed split_permit "
+            "key_drops key_failures split_security activity_timer",
+        ),
+        (
+            not LEFT and not DAILY,
+            "output_arm open_work close_work select_work usb_work",
+        ),
+        (PRESSURE, "pressure_read samples"),
+        (
+            STUDIO,
+            "__init_uart_rpc_interface_init _k_thread_data_studio_rpc_thread "
+            "zmk_studio_core_unlock set_layer_binding zmk_keymap_save_changes",
+        ),
+    ]:
+        for name in names.split():
+            check((name in syms) == expected, name)
+    if DAILY:
+        for name in (
+            "assert_print",
+            "uart_transport_read_thread",
+            "split_start",
+            "tps43_split_start",
+            "local_identity",
+            "observe",
+            "pressure_read",
+        ):
+            check(name not in syms, name)
+        for cmd in (
+            b"pressure",
+            b"pair",
+            b"keys",
+            b"status",
+            b"arm",
+            b"disarm",
+            b"permit ",
+            b"identity",
+            b"usb",
+            b"ble",
+        ):
+            check(b"e5 " + cmd not in payload, f"unexpected control {cmd}")
+    services = ["_1_gatt_svc", "_2_gap_svc"]
+    if LEFT:
+        services += ["dis_svc", "split_svc"]
+    else:
+        services += [
+            "apple01_management",
+            "apple02_touch",
+            "apple03_actuator",
+            "bas",
+            "dis_svc",
+            "hog_svc",
+        ]
+    start = syms["_bt_gatt_service_static_list_start"]
+    end = syms["_bt_gatt_service_static_list_end"]
+    check(
+        [syms[name] for name in services] == list(range(start, end, 8)),
+        "BLE service inventory",
+    )
     for name in (
-        "tps43_command",
-        "_k_thread_data_tps43_recovery",
-        "recovery_thread",
-        "__init_zmk_usb_init",
-        "usb_enable",
         "kscan_matrix_read",
         "tps43_split_permitted",
         "zmk_physical_layout_kscan_callback",
-        "bt_conn_cb_split_link",
-        "split_disconnected",
-        "split_security_changed",
-        "split_permit",
     ):
         check(name in syms, name)
     for name in (
@@ -340,18 +416,30 @@ def check_elf(elf, payload):
         + "/arm-zephyr-eabi/bin/arm-zephyr-eabi-objdump"
     )
     dis = subprocess.check_output([tool, "-d", Z / "zmk.elf"], text=True)
-    check(
-        dis.count("<usb_enable>") == 2
-        and "<usb_enable>" in dis.split("<zmk_usb_init>:")[1].split("\n\n")[0],
-        "USB enable count",
-    )
-    # In this pinned Cortex-M build init_entry follows thread, stack and size.
-    entry = struct.unpack("<I", read(syms["_k_thread_data_tps43_recovery"] + 12, 4))[0]
-    check(
-        entry == syms["recovery_thread"]
-        and "<tps43_command>" in dis.split("<recovery_thread>:")[1].split("\n\n")[0],
-        "dedicated CDC thread dispatch",
-    )
+    if DAILY:
+        # Zephyr's sys_reboot retains one unreachable printk if the CPU fails to reset.
+        for proc in dis.split("\n\n"):
+            if re.search(r"\bbl?\w*\s+[0-9a-f]+ <printk>", proc):
+                check(RECOVERY and "<sys_reboot>:" in proc, "unexpected printk caller")
+        if not RECOVERY:
+            check("printk" not in syms and "vprintk" not in syms, "debug output")
+    if USB:
+        check(
+            dis.count("<usb_enable>") == 2
+            and "<usb_enable>" in dis.split("<zmk_usb_init>:")[1].split("\n\n")[0],
+            "USB enable count",
+        )
+    if RECOVERY:
+        # In this pinned Cortex-M build init_entry follows thread, stack and size.
+        entry = struct.unpack(
+            "<I", read(syms["_k_thread_data_tps43_recovery"] + 12, 4)
+        )[0]
+        check(
+            entry == syms["recovery_thread"]
+            and "<tps43_command>"
+            in dis.split("<recovery_thread>:")[1].split("\n\n")[0],
+            "dedicated CDC thread dispatch",
+        )
     check(
         struct.unpack("<I", read(syms["layouts"] + 4, 4))[0]
         == syms["_zmk_physical_layout_DT_N_S_foostan_corne_6col_layout"],
@@ -376,23 +464,18 @@ def check_elf(elf, payload):
             check(name not in syms, name)
         return
     check("split_central_notify_func" in syms and "split_svc" not in syms, "central")
-    check(syms["cdc_acm_cfg_0"] < syms["cdc_acm_cfg_1"], "CDC recovery first")
     check("settings_handler_endpoints" not in syms, "per-session USB preference")
-    for name in (
-        "__init_uart_rpc_interface_init",
-        "_k_thread_data_studio_rpc_thread",
-        "zmk_studio_core_unlock",
-        "set_layer_binding",
-        "zmk_keymap_save_changes",
-    ):
+    for name in ("behavior_handle_commit", "keymap_handle_set", "keymap_handle_commit"):
         check(name in syms, name)
-    check(
-        syms["pad_if"] == syms["__usb_descriptor_start"] + 27
-        and syms["cdc_acm_cfg_0"] == syms["pad_if"] + 50
-        and syms["hid_cfg_0"] == syms["cdc_acm_cfg_0"] + 66
-        and syms["cdc_acm_cfg_1"] == syms["hid_cfg_0"] + 25,
-        "USB function order",
-    )
+    cursor = syms["__usb_descriptor_start"] + 27
+    check(syms["pad_if"] == cursor, "Apple interfaces first")
+    cursor += 50
+    if RECOVERY:
+        check(syms["cdc_acm_cfg_0"] == cursor, "recovery first CDC")
+        cursor += 66
+    check(syms["hid_cfg_0"] == cursor, "keyboard order")
+    if STUDIO:
+        check(syms[f"cdc_acm_cfg_{int(RECOVERY)}"] == cursor + 25, "Studio last")
     for name in (
         "pad_request",
         "pad_descriptor",

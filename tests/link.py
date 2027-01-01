@@ -15,7 +15,7 @@ from arm import (
     m,
     symbols,
 )
-from image_config import VARIANT
+from image_config import DAILY, VARIANT
 from unicorn.arm_const import UC_ARM_REG_R3
 
 interval = 12
@@ -181,59 +181,60 @@ assert not pump() and not sent
 publish()
 assert len(pump()) == 11
 assert m.mem_read(symbols["stats"], 1)[0]
-if VARIANT == "press1":
-    execute("pressure-start", b"DISARM FIRST")
-    execute("pressure", b"DISARM FIRST")
-else:
-    execute("pressure-start", b"ERR command")
-execute("disarm", b"DISARM")
-for endpoint in (1, 2):
+if not DAILY:
+    if VARIANT == "press1":
+        execute("pressure-start", b"DISARM FIRST")
+        execute("pressure", b"DISARM FIRST")
+    else:
+        execute("pressure-start", b"ERR command")
+    execute("disarm", b"DISARM")
+    for endpoint in (1, 2):
+        pump()
+        publish()
+        assert not pump() and not m.mem_read(symbols["stats"], 1)[0]
+    if VARIANT == "press1":
+        execute("pressure", b"EXPIRED")
+        execute("pressure-start", b"P")
+        batch = bytearray()
+        for seq, phases in enumerate([(0,), (2,), (3, 0), (1, 0), (3,), (), (), ()]):
+            error = 5 if seq == 6 else 0
+            publish(*phases, error=error, measurements=[(2345, 3), (65535, 7)])
+            active = [slot + 1 for slot, phase in enumerate(phases) if phase < 3]
+            values = (0, 0, 0, 0, 0)
+            if len(active) == 1:
+                ident = active[0]
+                values = (
+                    ident,
+                    512,
+                    512,
+                    2345 if ident == 1 else 65535,
+                    3 if ident == 1 else 7,
+                )
+            batch.extend(
+                struct.pack(
+                    "<IIIHHHBB", seq, now - 50, *values, len(active) | error << 3
+                )
+            )
+        execute("pressure", b"P" + batch.hex().encode())
+        execute("pressure", b"P")
+        for _ in range(33):
+            publish()
+        batch = b"".join(
+            struct.pack("<II12x", i, now - 50 - (40 - i) * 8000) for i in range(9, 17)
+        )
+        execute("pressure", b"P" + batch.hex().encode())
+        for _ in range(128):
+            publish()
+        execute("pressure", b"EXPIRED")
+        execute("pressure-start", b"P")
+        execute("bootloader", b"UF2", 0x57)
+        execute("restart", b"RESTART", 0)
+        print("Linked disarmed pressure batches, overflow, expiry and recovery passed")
+    execute("arm", b"ARM requested")
     pump()
     publish()
-    assert not pump() and not m.mem_read(symbols["stats"], 1)[0]
-if VARIANT == "press1":
-    execute("pressure", b"EXPIRED")
-    execute("pressure-start", b"P")
-    batch = bytearray()
-    for seq, phases in enumerate([(0,), (2,), (3, 0), (1, 0), (3,), (), (), ()]):
-        error = 5 if seq == 6 else 0
-        publish(*phases, error=error, measurements=[(2345, 3), (65535, 7)])
-        active = [slot + 1 for slot, phase in enumerate(phases) if phase < 3]
-        values = (0, 0, 0, 0, 0)
-        if len(active) == 1:
-            ident = active[0]
-            values = (
-                ident,
-                512,
-                512,
-                2345 if ident == 1 else 65535,
-                3 if ident == 1 else 7,
-            )
-        batch.extend(
-            struct.pack("<IIIHHHBB", seq, now - 50, *values, len(active) | error << 3)
-        )
-    execute("pressure", b"P" + batch.hex().encode())
-    execute("pressure", b"P")
-    for _ in range(33):
-        publish()
-    batch = b"".join(
-        struct.pack("<II12x", i, now - 50 - (40 - i) * 8000) for i in range(9, 17)
-    )
-    execute("pressure", b"P" + batch.hex().encode())
-    for _ in range(128):
-        publish()
-    execute("pressure", b"EXPIRED")
-    execute("pressure-start", b"P")
-    execute("bootloader", b"UF2", 0x57)
-    execute("restart", b"RESTART", 0)
-    print("Linked disarmed pressure batches, overflow, expiry and recovery passed")
-execute("arm", b"ARM requested")
-pump()
-publish()
-assert len(pump()) == 11
-print(
-    "Automatic BLE touch, USB silence, profile gate, held finger and diagnostic disarm passed"
-)
+    assert len(pump()) == 11
+print("Automatic BLE touch, USB silence, profile gate and held finger passed")
 publish(0, 0, measurements=[(580, 1), (2268, 4)])
 busy = 1
 assert not pump()
@@ -341,12 +342,13 @@ assert coords(pump()) == expected
 print("Linked 43 x 40 mm centered corners, midpoint, direct down and lift passed")
 
 split = peer + 128
-call("split_security_changed", split, 2)
-call("split_disconnected", peer, 19)
-assert m.mem_read(symbols["split_security"], 4) == struct.pack("<I", 2)
-execute("permit 0102030405c0", b"DENIED")
-call("split_disconnected", split, 8)
-assert m.mem_read(symbols["split_security"], 4) == bytes(4)
+if not DAILY:
+    call("split_security_changed", split, 2)
+    call("split_disconnected", peer, 19)
+    assert m.mem_read(symbols["split_security"], 4) == struct.pack("<I", 2)
+    execute("permit 0102030405c0", b"DENIED")
+    call("split_disconnected", split, 8)
+    assert m.mem_read(symbols["split_security"], 4) == bytes(4)
 epoch = bytes(m.mem_read(symbols["epoch"], 4))
 call("reset_session", split, 8)
 assert m.mem_read(symbols["epoch"], 4) == epoch
@@ -364,9 +366,10 @@ for interval, budget in [
     pump()
     assert struct.unpack("<I", m.mem_read(symbols["budget"], 4))[0] == budget
 interval = 6
-execute("arm", b"ARM requested")
-execute("usb", b"DISARM FIRST")
-execute("ble", b"DISARM FIRST")
+if not DAILY:
+    execute("arm", b"ARM requested")
+    execute("usb", b"DISARM FIRST")
+    execute("ble", b"DISARM FIRST")
 pump()
 pump()
 publish()
@@ -531,18 +534,19 @@ publish()
 assert len(wired()) == 11
 publish(0)
 assert wired()[14] >> 5 == 3
-execute("disarm", b"DISARM")
-assert not wired()
-assert not (wired()[14] & 0xFC)
-assert len(wired()) == 11
-publish()
-assert not wired()
-execute("arm-usb", b"ARM requested")
-wired()
-publish()
-assert len(wired()) == 11
-publish(0)
-assert wired()[14] >> 5 == 3
+if not DAILY:
+    execute("disarm", b"DISARM")
+    assert not wired()
+    assert not (wired()[14] & 0xFC)
+    assert len(wired()) == 11
+    publish()
+    assert not wired()
+    execute("arm-usb", b"ARM requested")
+    wired()
+    publish()
+    assert len(wired()) == 11
+    publish(0)
+    assert wired()[14] >> 5 == 3
 publish(3)
 assert not wired(51000)
 assert not (wired()[14] & 0xFC)
@@ -565,7 +569,7 @@ publish()
 assert len(wired()) == 11
 assert len(sent) == ble_count and len(disconnect) == teardowns
 print(
-    "USB suspend, resume, disarm, stale lift, cable loss and fresh clear without BLE notifications passed"
+    "USB suspend, resume, stale lift, cable loss and fresh clear without BLE notifications passed"
 )
 
 security, subscribed = 2, True

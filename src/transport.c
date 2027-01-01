@@ -127,6 +127,7 @@ void pressure_read(char line[360], bool start) {
 }
 #endif
 
+#ifndef CONFIG_TPS43_DAILY
 void output_arm(bool enabled) {
     K_SPINLOCK(&lock) {
 #ifdef CONFIG_TPS43_PRESSURE_PROBE
@@ -139,6 +140,7 @@ void output_arm(bool enabled) {
     }
     wake(NULL);
 }
+#endif
 static int changed(const zmk_event_t *event) {
     output_reset();
     return ZMK_EV_EVENT_BUBBLE;
@@ -150,30 +152,40 @@ static void publish(const struct frame *f) {
 #ifdef CONFIG_TPS43_PRESSURE_PROBE
     observe(f);
 #endif
+#ifndef CONFIG_TPS43_DAILY
     atomic_set(&stats.error, f->error);
+#endif
     if (f->error) {
+#ifndef CONFIG_TPS43_DAILY
         atomic_inc(&stats.faults);
+#endif
         if (f->n || f->error == RESET_SEEN || f->error == PALM || f->error == EXCESS) {
+#ifndef CONFIG_TPS43_DAILY
             atomic_clear(&stats.contacts);
+#endif
             if (atomic_get(&stats.armed))
                 output_reset();
         }
         return;
     }
+#ifndef CONFIG_TPS43_DAILY
     unsigned active = 0;
     for (unsigned i = 0; i < f->n; i++)
         active += f->events[i].phase < LIFT;
     atomic_set(&stats.contacts, active);
     atomic_set(&stats.last_ms, f->time_us / 1000);
     atomic_inc(&stats.valid);
+#endif
     bool notify = false;
     K_SPINLOCK(&lock) {
         if (accepting && f->time_us >= since &&
             (atomic_get(&stats.synced) ? f->n != 0 : f->n == 0)) {
             adapt(&queue, now_us(), budget, flight, false);
             enum queued result = push(&queue, f);
+#ifndef CONFIG_TPS43_DAILY
             if (result != ADDED)
                 atomic_inc(&stats.dropped);
+#endif
             if (result == LOST)
                 invalidate();
             notify = true;
@@ -217,11 +229,13 @@ static bool inspect_link(struct bt_conn *c, unsigned *us) {
     bool ble = selected.transport == ZMK_TRANSPORT_BLE &&
                selected.ble.profile_index == zmk_ble_active_profile_index();
     bool paired = !zmk_ble_active_profile_is_open();
+#ifndef CONFIG_TPS43_DAILY
     atomic_set(&stats.paired, paired);
     atomic_set(&stats.sec, security);
     atomic_set(&stats.mtu, mtu);
     atomic_set(&stats.interval, ci.le.interval);
     atomic_set(&stats.subscribed, sub);
+#endif
     atomic_set(&stats.selected, ble);
     atomic_set(&stats.wired, selected.transport == ZMK_TRANSPORT_USB);
     *us = CLAMP(ci.le.interval * 1250u, CONFIG_TPS43_MIN_BUDGET_US, CONFIG_TPS43_MAX_BUDGET_US);
@@ -272,7 +286,9 @@ static void pump(struct k_work *work) {
         struct report *r = &clearing.report;
         apple_tail(r, 1, now / 1000);
         if (!apple_usb_send(ready, r)) {
+#ifndef CONFIG_TPS43_DAILY
             atomic_inc(&stats.usb_tx);
+#endif
             if (r->len == HEADER_BYTES)
                 clearing.session = 0;
             else
@@ -280,7 +296,9 @@ static void pump(struct k_work *work) {
         }
     }
     unsigned usb = atomic_get(&stats.wired) ? ready : 0;
+#ifndef CONFIG_TPS43_DAILY
     atomic_set(&stats.feature, !!ready);
+#endif
     if (usb) {
         usable = !clearing.session;
         us = CONFIG_TPS43_MIN_BUDGET_US;
@@ -323,7 +341,9 @@ static void pump(struct k_work *work) {
             while (queue.count && !transition(at(&queue, 0)) &&
                    ((queue.congested && queue.count > 1) || now - at(&queue, 0)->time_us > us)) {
                 pop(&queue);
+#ifndef CONFIG_TPS43_DAILY
                 atomic_inc(&stats.dropped);
+#endif
             }
             if (queue.count && now - at(&queue, 0)->time_us >= STALE_US) {
                 lost = true;
@@ -381,8 +401,10 @@ static void pump(struct k_work *work) {
                                            .func = completed,
                                            .user_data = (void *)(uintptr_t)tx.generation};
     int rc = tx.usb ? apple_usb_send(tx.usb, &r) : bt_gatt_notify_cb(tx.peer, &params);
+#ifndef CONFIG_TPS43_DAILY
     if (!rc)
         atomic_inc(tx.usb ? &stats.usb_tx : &stats.ble_tx);
+#endif
     K_SPINLOCK(&lock) {
         if (epoch == tx.generation) {
             if (rc) {

@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from control import exchange, inventory, opened, require, walk
-from image_config import LEFT
+from image_config import DAILY, LEFT, RECOVERY
 from verify import Z, verify
 
 SESSION = (
@@ -77,15 +77,22 @@ def unlocked():
     )
 
 
+def require_experiment():
+    require(
+        not DAILY and RECOVERY, "Only recovery-equipped experiments use this installer"
+    )
+
+
 def checked_build():
+    require_experiment()
     image = verify()
     subprocess.run([sys.executable, "tests/arm.py"], check=True)
-    if not LEFT:
-        subprocess.run([sys.executable, "tests/usb_host.py"], check=True)
+    subprocess.run([sys.executable, "tests/usb_host.py"], check=True)
     return image
 
 
 def resume():
+    require_experiment()
     require(unlocked(), "Unlock macOS first")
     image = checked_build()
     matches = bootloader()
@@ -100,6 +107,7 @@ def resume():
 
 
 def run(from_6b, from_mac1, from_mac2):
+    require_experiment()
     require(unlocked(), "Unlock macOS before entering UF2")
     require(
         not bootloader() and not list(VOLUME.parent.glob("NICENANO*")),
@@ -139,6 +147,7 @@ def run(from_6b, from_mac1, from_mac2):
 
 
 def copy(image, location):
+    require_experiment()
     path = Z / "zmk.uf2"
     check_volume(location)
     matches = bootloader()

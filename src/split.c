@@ -5,6 +5,13 @@
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/sys/util.h>
 
+#ifdef CONFIG_TPS43_DAILY
+// Reconnect saved peers only. Provisioning requires the experimental USB gates.
+bool tps43_split_permitted(const bt_addr_le_t *addr) { return false; }
+#ifdef CONFIG_TPS43
+bool tps43_pairing_open(void) { return false; }
+#endif
+#else
 atomic_t split_security, key_drops, key_failures;
 // The pairing gate needs the current split security level even without a host.
 static bool split_connection(struct bt_conn *conn) {
@@ -64,6 +71,8 @@ bool local_identity(char *out) {
     return count == 1 && addr.type == BT_ADDR_LE_RANDOM && BT_ADDR_IS_STATIC(&addr.a) &&
            bin2hex(addr.a.val, 6, out, 13) == 12;
 }
+
+#endif
 
 #ifdef CONFIG_TPS43_LEFT
 static enum bt_security_err accept_split(struct bt_conn *conn,

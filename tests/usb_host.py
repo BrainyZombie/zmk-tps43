@@ -16,6 +16,9 @@ from arm import (
 )
 from unicorn.arm_const import UC_ARM_REG_R3
 
+from image_config import CDC, LEFT, RECOVERY, STUDIO, USB
+
+keyboard = 4 if RECOVERY else 2
 setup = 0x20037000
 data = setup + 32
 
@@ -60,19 +63,30 @@ def bus(status, config=1):
 
 
 def enumerate_usb():
-    hook("z_impl_device_get_binding", lambda *_: symbols["__device_usb_hid_device_0"])
+    if not USB:
+        assert LEFT and "usb_enable" not in symbols
+        print("Left USB device stack absent")
+        return
+    if not LEFT:
+        hook(
+            "z_impl_device_get_binding", lambda *_: symbols["__device_usb_hid_device_0"]
+        )
+        assert not call("zmk_usb_hid_init")
     hook(
         "z_impl_hwinfo_get_device_id",
         lambda p, *_: m.mem_write(p, bytes(range(8))) or 8,
     )
-    assert not call("zmk_usb_hid_init")
     start = call("usb_get_device_descriptor")
     assert start == symbols["__usb_descriptor_start"]
     assert not call("usb_set_config", start)
     raw = bytes(m.mem_read(start, symbols["__usb_descriptor_end"] - start))
-    assert raw[7:12] == bytes.fromhex("40 ac 05 65 02")
+    assert raw[7:12] == bytes.fromhex("40 09 12 07 00" if LEFT else "40 ac 05 65 02")
     n, count = struct.unpack_from("<HB", raw, 20)
-    assert (n, count) == (216, 7), (n, count)
+    hid_count = 0 if LEFT else 3
+    assert (n, count) == (
+        9 + 25 * hid_count + 66 * len(CDC),
+        hid_count + 2 * len(CDC),
+    ), (n, count)
     desc = raw[18 : 18 + n]
     interfaces, endpoints, iads, unions, calls, hids = [], [], [], [], [], []
     while desc:
@@ -93,20 +107,54 @@ def enumerate_usb():
             assert request(index, 0x2100, descriptor=True) == desc[:size]
             hids.append((index, int.from_bytes(desc[7:9], "little")))
         desc = desc[size:]
-    assert interfaces == list(enumerate((3, 3, 2, 10, 3, 2, 10))), interfaces
-    assert iads == [(2, 2), (5, 2)] and unions == [(2, 3), (5, 6)] and calls == [3, 6]
-    assert endpoints == [
-        (0, 129, 3, 8, 10),
-        (1, 130, 3, 64, 1),
-        (2, 131, 3, 16, 10),
-        (3, 132, 2, 64, 0),
-        (3, 1, 2, 64, 0),
-        (4, 133, 3, 16, 1),
-        (5, 134, 3, 16, 10),
-        (6, 135, 2, 64, 0),
-        (6, 2, 2, 64, 0),
-    ], endpoints
-    assert hids == [(0, 31), (1, 110), (4, 77)], hids
+    classes, expected_eps, controls = [], [], []
+
+    def cdc():
+        i = len(classes)
+        classes.extend([2, 10])
+        controls.append(i)
+        expected_eps.extend(
+            [
+                (i, 129 + i, 3, 16, 10),
+                (i + 1, 130 + i, 2, 64, 0),
+                (i + 1, len(controls), 2, 64, 0),
+            ]
+        )
+
+    if not LEFT:
+        classes.extend([3, 3])
+        expected_eps.extend([(0, 129, 3, 8, 10), (1, 130, 3, 64, 1)])
+    if RECOVERY:
+        cdc()
+    if not LEFT:
+        classes.append(3)
+        expected_eps.append((keyboard, 129 + keyboard, 3, 16, 1))
+    if STUDIO:
+        cdc()
+    assert interfaces == list(enumerate(classes)), interfaces
+    assert iads == [(i, 2) for i in controls]
+    assert unions == [(i, i + 1) for i in controls] and calls == [
+        i + 1 for i in controls
+    ]
+    assert endpoints == expected_eps, endpoints
+
+    # Check the endpoint callback tables updated by Zephyr, too. On Cortex-M
+    # usb_ep_cfg_data is an 8-byte struct with ep_addr after the callback.
+    def allocated(name, idx=0):
+        return m.mem_read(symbols[name] + idx * 8 + 4, 1)[0]
+
+    for i, control in enumerate(controls):
+        actual = [allocated(f"cdc_acm_ep_data_{i}", j) for j in range(3)]
+        assert actual == [129 + control, i + 1, 130 + control], actual
+    if not LEFT:
+        assert allocated("management_ep") == 0x81 and allocated("touch_ep") == 0x82
+        assert allocated("hid_ep_data_0") == 129 + keyboard
+    assert hids == ([] if LEFT else [(0, 31), (1, 110), (keyboard, 77)]), hids
+    print(
+        f"Linked USB fixup: {count} interfaces, {count} IN + {len(controls)} OUT, CDC {dict(zip(CDC, controls))}"
+    )
+    if LEFT:
+        return
     for (index, n), digest in zip(
         hids,
         [
@@ -117,15 +165,14 @@ def enumerate_usb():
     ):
         report = request(index, 0x2200, descriptor=True)
         assert len(report) == n and hashlib.sha256(report).hexdigest() == digest
-    assert m.mem_read(symbols["touch_ep"] + 4, 1) == b"\x82"
-    print(
-        "Linked USB fixup, 7 IN + 2 OUT, recovery 2/3, Studio 5/6, management/touch/keyboard report descriptors passed"
-    )
+    print("Management/touch/keyboard report descriptors passed")
 
 
 if __name__ == "__main__":
     hook("k_work_submit", lambda *_: 0)
     enumerate_usb()
+    if LEFT:
+        raise SystemExit(0)
     request(1, 0x302, reject=True)
     bus(3)
     assert request(0, 0x190) == bytes([0x90, 5, 100])
@@ -180,7 +227,7 @@ if __name__ == "__main__":
     call("zmk_hid_press", 0x70004)
     assert not call("zmk_usb_hid_send_keyboard_report")
     assert writes == [bytes([49, 0, 0, 4]) + bytes(5)]
-    assert request(4, 0x131) == writes[0]
+    assert request(keyboard, 0x131) == writes[0]
     call("usb_status_cb", 5, 0)
     call("zmk_hid_release", 0x70004)
     call("zmk_usb_hid_send_keyboard_report")
@@ -189,7 +236,7 @@ if __name__ == "__main__":
     m.mem_write(symbols["current_instance"], b"\2")
     call("zmk_hid_press", 0x7000D)
     call("usb_status_cb", 6, 0)
-    request(4, 0x131, reject=True)
+    request(keyboard, 0x131, reject=True)
     call("retry_keyboard", 0)
     call("retry_keyboard", 0)
     assert writes[1:] == [b"\x31" + bytes(8), b"\x32" + bytes(12)]

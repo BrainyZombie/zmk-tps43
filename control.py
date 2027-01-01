@@ -11,7 +11,7 @@ import zlib
 import serial
 from serial.tools import list_ports
 
-from image_config import BASELINE, LEFT, MAC1, MAC2, ROOT, VERSION
+from image_config import BASELINE, LEFT, MAC1, MAC2, RECOVERY, ROOT, VERSION
 
 PIN = ROOT / ".work" / ("left.sha256" if LEFT else "right.sha256")
 PRODUCT = "Corne 6B Left" if LEFT else "Corne TPS43 E5"
@@ -130,6 +130,7 @@ def exchange(port, command):
 
 @contextlib.contextmanager
 def opened(*, baseline=False, mac1=False, mac2=False):
+    require(RECOVERY, "Selected production firmware has no recovery port")
     require(sum((baseline, mac1, mac2)) <= 1, "Select one predecessor")
     name, location = identify(baseline=baseline, mac1=mac1)
     with serial.Serial(
@@ -163,6 +164,7 @@ if __name__ == "__main__":
     p.add_argument(
         "command",
         choices=[
+            "version",
             "status",
             "restart",
             "bootloader",

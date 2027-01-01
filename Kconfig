@@ -1,13 +1,12 @@
 menuconfig TPS43
     bool "TPS43 native Apple BLE touch (right nice!nano)"
     depends on ZMK_BLE && ZMK_USB && SOC_NRF52840_QIAA
-    select REBOOT
-    select CRC
 
 if TPS43
 
 config TPS43_PRESSURE_PROBE
     bool "Expose single-contact samples on request while disarmed"
+    depends on !TPS43_DAILY
 
 menu "Right sensor profile"
 
@@ -158,8 +157,19 @@ endmenu
 endif
 
 config TPS43_LEFT
-    bool "Corne 6B split peripheral with independent CDC recovery"
+    bool "Corne 6B split peripheral"
     depends on ZMK_SPLIT_BLE && !ZMK_SPLIT_ROLE_CENTRAL && SOC_NRF52840_QIAA
+    select HWINFO
+
+if TPS43 || TPS43_LEFT
+
+config TPS43_DAILY
+    bool "Production only: provisioned peers, no diagnostic controls"
+
+config TPS43_RECOVERY
+    bool "Include independent USB recovery" if TPS43_DAILY
+    default y if !TPS43_DAILY
     select REBOOT
     select CRC
-    select HWINFO
+
+endif

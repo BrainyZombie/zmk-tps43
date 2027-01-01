@@ -7,19 +7,24 @@ from pathlib import Path
 
 from arm import UC_ARM_REG_PC, UC_ARM_REG_SP, delays, execute
 from chords import call, hook, m, reports, symbols, test_chords
-from image_config import VARIANT
+from image_config import BUILD, RECOVERY, STUDIO
 
-root = Path(__file__).resolve().parents[1]
-proto = root / ".work/zmk/modules/msgs/zmk-studio-messages/proto/zmk"
-out = root / "build" / VARIANT / "studio"
-out.mkdir(exist_ok=True)
-subprocess.run(
-    ["protoc", f"--python_out={out}", *sorted(p.name for p in proto.glob("*.proto"))],
-    cwd=proto,
-    check=True,
-)
-sys.path.insert(0, str(out))
-from studio_pb2 import Request, Response
+if STUDIO:
+    root = Path(__file__).resolve().parents[1]
+    proto = root / ".work/zmk/modules/msgs/zmk-studio-messages/proto/zmk"
+    out = BUILD / "studio"
+    out.mkdir(exist_ok=True)
+    subprocess.run(
+        [
+            "protoc",
+            f"--python_out={out}",
+            *sorted(p.name for p in proto.glob("*.proto")),
+        ],
+        cwd=proto,
+        check=True,
+    )
+    sys.path.insert(0, str(out))
+    from studio_pb2 import Request, Response
 
 test_chords()
 writes = {}
@@ -101,57 +106,68 @@ for name in (
     "z_impl_k_mutex_lock",
     "z_impl_k_mutex_unlock",
     "k_work_reschedule",
-    "cdc_acm_irq_rx_enable",
-    "cdc_acm_irq_rx_disable",
 ):
     hook(name, lambda *_: 0)
 hook("settings_save_one", save)
-hook("tx_notify", drain)
+if STUDIO:
+    hook("cdc_acm_irq_rx_enable", lambda *_: 0)
+    hook("cdc_acm_irq_rx_disable", lambda *_: 0)
+    hook("tx_notify", drain)
 hook("zmk_ble_active_profile_is_connected", lambda *_: connected)
 hook("zmk_physical_layouts_get_selected", lambda *_: 1)
 assert call("behavior_handle_commit") == 0
 assert writes and all(k.startswith("behavior/local_id/") for k in writes)
 writes.clear()
 assert call("zmk_endpoints_init") == 0 and route() == 2
-assert call("zmk_rpc_init") == 0
-lower(15)
-assert call("zmk_studio_core_get_lock_state") == 0
-cable(2, 2)  # powered without HID
-cable(3, 1)  # configured
-assert rpc(get_keymap=True).meta.simple_error == 1
-lower(15)  # Lower+D
-assert call("zmk_studio_core_get_lock_state") == 1
-layouts = rpc(get_physical_layouts=True).keymap.get_physical_layouts
-assert len(layouts.layouts) == 1 and len(layouts.layouts[0].keys) == 42
-keymap = rpc(get_keymap=True).keymap.get_keymap
-assert [len(l.bindings) for l in keymap.layers] == [42] * 3
-kp = keymap.layers[0].bindings[1].behavior_id
-assert kp > 0
-result = rpc(
-    set_layer_binding={
-        "layer_id": 0,
-        "key_position": 1,
-        "binding": {"behavior_id": kp, "param1": 0x7001D},
-    }
-)
-assert (
-    result.keymap.HasField("set_layer_binding") and result.keymap.set_layer_binding == 0
-)
-assert rpc(check_unsaved_changes=True).keymap.check_unsaved_changes
-assert rpc(save_changes=True).keymap.save_changes.ok
-assert writes["keymap/l/0/1"] == struct.pack("<HI", kp, 0x7001D)
-assert writes["physical_layouts/selected"] == b"\x01"
-reports.clear()
-for down in (1, 0):
-    assert call("zmk_keymap_position_state_changed", 0, 1, down) == 0
-assert reports == [bytes([0, 0, 29]) + bytes(5), bytes(8)]
-print(
-    "Studio RPC locked, unlocked, read 42-key layout and layers, remapped Q to Z and saved to mock settings"
-)
+if STUDIO:
+    assert call("zmk_rpc_init") == 0
+    lower(15)
+    assert call("zmk_studio_core_get_lock_state") == 0
+    cable(2, 2)  # powered without HID
+    cable(3, 1)  # configured
+    assert rpc(get_keymap=True).meta.simple_error == 1
+    lower(15)  # Lower+D
+    assert call("zmk_studio_core_get_lock_state") == 1
+    layouts = rpc(get_physical_layouts=True).keymap.get_physical_layouts
+    assert len(layouts.layouts) == 1 and len(layouts.layouts[0].keys) == 42
+    keymap = rpc(get_keymap=True).keymap.get_keymap
+    assert [len(l.bindings) for l in keymap.layers] == [42] * 3
+    kp = keymap.layers[0].bindings[1].behavior_id
+    assert kp > 0
+    result = rpc(
+        set_layer_binding={
+            "layer_id": 0,
+            "key_position": 1,
+            "binding": {"behavior_id": kp, "param1": 0x7001D},
+        }
+    )
+    assert (
+        result.keymap.HasField("set_layer_binding")
+        and result.keymap.set_layer_binding == 0
+    )
+    assert rpc(check_unsaved_changes=True).keymap.check_unsaved_changes
+    assert rpc(save_changes=True).keymap.save_changes.ok
+    assert writes["keymap/l/0/1"] == struct.pack("<HI", kp, 0x7001D)
+    assert writes["physical_layouts/selected"] == b"\x01"
+    reports.clear()
+    for down in (1, 0):
+        assert call("zmk_keymap_position_state_changed", 0, 1, down) == 0
+    assert reports == [bytes([0, 0, 29]) + bytes(5), bytes(8)]
+    print(
+        "Studio RPC locked, unlocked, read 42-key layout and layers, remapped Q to Z and saved to mock settings"
+    )
+else:
+    cable(2, 2)
+    cable(3, 1)
+    reports.clear()
+    lower(15)
+    assert not reports and "rpc_main" not in symbols
 writes.clear()
 reports.clear()
 lower(14)  # Lower+S
-assert route() == 2 and call("zmk_studio_core_get_lock_state") == 0
+assert route() == 2
+if STUDIO:
+    assert call("zmk_studio_core_get_lock_state") == 0
 assert reports == [bytes(8), bytes(12)]
 cable(5, 2)
 cable(6, 2)
@@ -169,9 +185,12 @@ cable(4, 2)
 cable(3, 1)
 assert not writes
 print(
-    "USB priority, explicit BLE, suspend/resume, keyboard fallback, replug, Studio relock and no preference writes passed"
+    "USB priority, explicit BLE, suspend/resume, keyboard fallback, replug and no preference writes passed"
 )
 
+
+if not STUDIO:
+    sys.exit(0)
 
 # Stop draining Studio during a large response. RPC must abort, freeing the
 # transport, and the dedicated recovery thread must still use its own FIFO.
@@ -179,6 +198,7 @@ lower(15)
 delays.clear()
 stalled = True
 assert rpc(get_keymap=True) is None and len(delays) == 100
-execute("restart", b"RESTART", 0)
-execute("bootloader", b"UF2", 0x57)
-print("Stalled Studio response bounded, both linked recovery commands passed")
+if RECOVERY:
+    execute("restart", b"RESTART", 0)
+    execute("bootloader", b"UF2", 0x57)
+print("Stalled Studio response bounded")

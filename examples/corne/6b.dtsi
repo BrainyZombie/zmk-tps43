@@ -9,12 +9,6 @@
 &reg0 { status = "disabled"; };
 &adc { status = "disabled"; };
 &uart0 { status = "disabled"; };
-&zephyr_udc0 {
-    recovery: cdc_acm_uart0 {
-        compatible = "zephyr,cdc-acm-uart";
-        tx-fifo-size = <2048>;
-    };
-};
 / {
     chosen {
         /delete-property/ zmk,battery;

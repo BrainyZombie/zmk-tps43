@@ -5,7 +5,7 @@ import zlib
 from unittest.mock import patch
 
 import control
-from image_config import BASELINE, LEFT, MAC1, MAC2, VERSION
+from image_config import BASELINE, LEFT, MAC1, MAC2, RECOVERY, VERSION
 
 
 def reply(body):
@@ -46,6 +46,7 @@ class PortSelection(unittest.TestCase):
             with self.assertRaises(ValueError):
                 choose(studio, recovery, mac1=True)
             for bad in [
+                (interface(4, "studio only"),),
                 old,
                 (studio,),
                 (recovery, interface(3, "q")),
@@ -55,6 +56,7 @@ class PortSelection(unittest.TestCase):
                     choose(*bad)
 
 
+@unittest.skipUnless(RECOVERY, "No recovery interface")
 class Client(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(control.time, "sleep"))
