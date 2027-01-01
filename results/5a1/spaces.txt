@@ -1,0 +1,25 @@
+28482.54693 A state key=0 active=1 full=0 visible=0 inside=1
+28482.54782 B state key=1 active=1 full=0 visible=0 inside=1
+28482.58565 A state key=0 active=1 full=0 visible=1 inside=1
+28482.58568 B state key=1 active=1 full=0 visible=1 inside=1
+28483.07635 B state key=1 active=0 full=1 visible=1 inside=1
+28483.11093 B state key=1 active=0 full=1 visible=0 inside=1
+28483.53573 A state key=0 active=1 full=0 visible=0 inside=1
+28483.58919 system active-space-changed
+28483.63486 A state key=0 active=0 full=0 visible=0 inside=1
+28483.63490 B state key=1 active=1 full=1 visible=0 inside=1
+28483.66012 B state key=1 active=1 full=1 visible=1 inside=1
+28510.66089 A state key=0 active=0 full=0 visible=1 inside=1
+28512.71095 A state key=0 active=0 full=0 visible=0 inside=1
+28514.21093 A state key=0 active=0 full=0 visible=1 inside=1
+28516.13556 A state key=0 active=0 full=0 visible=0 inside=1
+28517.28550 A state key=0 active=0 full=0 visible=1 inside=1
+28517.61091 B state key=1 active=1 full=1 visible=0 inside=1
+28517.81122 system active-space-changed
+28517.81956 A state key=1 active=1 full=0 visible=1 inside=1
+28517.81966 B state key=0 active=0 full=1 visible=0 inside=1
+28518.23555 B state key=0 active=0 full=1 visible=1 inside=1
+28518.53554 A state key=1 active=1 full=0 visible=0 inside=1
+28518.71201 system active-space-changed
+28518.71799 A state key=0 active=0 full=0 visible=0 inside=1
+28518.71807 B state key=1 active=1 full=1 visible=1 inside=1

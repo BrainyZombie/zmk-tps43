@@ -39,7 +39,20 @@ def check_volume(location):
     )
     media = {n["BSD Name"] for n in walk(matches[0]) if "BSD Name" in n}
     require(vol["DeviceIdentifier"] in media, "Mount not on confirmed USB device")
-    info = (VOLUME / "INFO_UF2.TXT").read_text()
+    try:
+        info = (VOLUME / "INFO_UF2.TXT").read_text()
+    except PermissionError:
+        # Only accept a transcription of Finder Quick Look for this very session.
+        observation = SESSION.with_name("observed-info")
+        require(
+            observation.exists(),
+            "Read INFO_UF2.TXT in Finder Quick Look for this session",
+        )
+        observed, info = observation.read_text().split("\n", 1)
+        require(
+            observed == str(matches[0]["IORegistryEntryID"]) == SESSION.read_text(),
+            "Stale Quick Look observation",
+        )
     for field in (
         "UF2 Bootloader 0.6.0 ",
         "Board-ID: nRF52840-nicenano",
@@ -100,13 +113,14 @@ def run(previous):
                 len(devices) == 1 and devices[0]["locationID"] == location,
                 "Unexpected UF2 device",
             )
+            SESSION.with_name("observed-info").unlink(missing_ok=True)
             SESSION.write_text(str(devices[0]["IORegistryEntryID"]))
             break
         time.sleep(0.2)
     else:
         raise RuntimeError("Bootloader did not appear")
     for _ in range(50):
-        if (VOLUME / "INFO_UF2.TXT").is_file():
+        if VOLUME.is_mount():
             break
         time.sleep(0.25)
     check_volume(location)
@@ -124,6 +138,12 @@ def copy(image, location):
         "Bootloader session changed",
     )
     require(path.read_bytes() == image, "Image mismatch")
+    if SESSION.with_name("observed-info").exists():
+        print(
+            "Direct access restricted. Copy only the verified file in Finder and verify the pinned CDC reply."
+        )
+        print(path)
+        return
     result = subprocess.run(
         [
             "osascript",
@@ -153,6 +173,7 @@ def copy(image, location):
                         "Confirmed application on same right hardware",
                         exchange(port, "status"),
                     )
+                    SESSION.with_name("observed-info").unlink(missing_ok=True)
                     SESSION.unlink(missing_ok=True)
                     return
             except (OSError, ValueError):

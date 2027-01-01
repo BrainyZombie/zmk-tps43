@@ -1,0 +1,1 @@
+armed=0 sync=0 paired=1 pairing=1 sec=2 mtu=247 interval=12 sub=1 ble=0 valid=681 age=128 mode=3 contacts=0 down=0 lift=0 cancel=0 faults=0 sent=0 dropped=0 resets=1 pressure=0 err=0 up=103148

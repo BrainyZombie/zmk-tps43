@@ -1,16 +1,23 @@
-# Experiment 5 · 5A1 awaits installation
+# Experiment 5 · 5A1 installed on the right
 
-## Current hardware · 1 January 2027
+## Hardware · 1 January 2027
 
-The right controller matched the existing local hardware pin, CDC classes and
-TPS43/4B4 reply after closing TPS43 BLE Live. The 4B4 software bootloader
-command acknowledged UF2 and the sole nice_nano bootloader appeared on the
-same USB port. macOS loginwindow repeatedly requested eject while the session
-was locked. The mount check stopped the installer before the copy. The user
-is away. **No UF2 was copied. 4B4 remains in application flash.** The last
-check found the same bootloader session, unmounted. No automatic retry,
-pairing, input, erase, private export access, left or spare operations.
-No independent flash readback. No previous project sources were edited.
+The hardware pin matched 4B4 before software UF2 entry. While the Mac was
+locked, loginwindow ejected the drive repeatedly. After unlock, the same
+bootloader session mounted. The install and the later 5A1 UF2 reinstall
+both passed the port, volume, INFO_UF2.TXT and image checks. Finder gave
+−36 at volume disappearance both times. The pinned 5A1 CDC endpoint
+returned with valid sensor scans after each copy. See [installation](results/5a1/installation.txt)
+and [warm restart](results/5a1/warm.txt). No flash readback, left or spare operations.
+
+The user paired Corne TPS43 E5 on macOS 27.2.1. The [native driver](results/5a1/driver.txt)
+and keyboard share one BLE location. The [encrypted HID link](results/5a1/paired.txt)
+negotiated ATT MTU 247 and interval 12 × 1.25 ms = 15 ms. A warm restart
+restored [all four interfaces](results/5a1/reconnected-driver.txt) before the serial
+client reopened, with [touch subscribed and disarmed](results/5a1/reconnected.txt).
+System Settings showed tap to click, pinch and rotation enabled,
+three-finger horizontal Spaces swipes and natural scrolling off. No
+settings were changed. The displayed battery percentage is synthetic.
 
 ## Offline evidence
 
@@ -36,49 +43,81 @@ No independent flash readback. No previous project sources were edited.
 - Both linked recovery handlers passed in Cortex-M emulation with armed=0
   and armed=1. Replies with CRC preceded 250 ms and GPREGRET index 0
   writes of 0x00 for restart and 0x57 for bootloader, then SYS_REBOOT_WARM.
-  **5A1 hardware restart pending. 5A1 hardware UF2 pending.**
+  Both were subsequently verified on the right.
   Simulated I²C and BLE tests include stale cancellation, recovery,
   malformed identity, transient failures, MTU, partial lifts, held-contact
   gating, endpoint loss, end sequence and overflow. Host sanitizer tests
-  passed. The AppKit probe compiled. No 5A1 radio or Mac gesture result yet.
+  passed. The AppKit probe compiled.
 
-## Resume with the user present
+## Subsequent tests
 
-1. Keep independent USB CDC restart and UF2 in every future experiment and
-   temporary probe. ZMK initializes USB once. Recovery must work without BLE,
-   sensor, keymap, viewer or input. Use software routinely. The right switch
-   is unreliable. Never use another board. Confirm the Mac is unlocked and
-   the right is still attached. Run `source env.sh` then `./test.sh`.
-2. If the same uninterrupted bootloader session is mounted, use
-   `python install.py --resume`. The ignored session marker is local only.
-   If 4B4 has already restarted, use `python install.py --from-4b4`.
-   A changed bootloader session with no matching CDC identity must be
-   re-identified before any copy. Always verify the sole matching port,
-   mount and INFO_UF2.TXT for nRF52840-nicenano, UF2 0.6.0 and S140 6.1.1.
-3. Verify 5A1 disarmed with valid scans. Test `python control.py restart`
-   and confirm the same pinned identity, reset uptime and disarmed status.
-   Then `python install.py` exercises 5A1 direct UF2 entry and reinstalls
-   the verified app. Record both results including re-enumeration before
-   pairing. Keep the hardware controls accessible without the probe.
-4. Coordinate `python control.py pair` and Bluetooth Settings with the user.
-   Connect only **Corne TPS43 E5**. Inspect status and run recognition.py.
-   Check actual native driver, Trackpad settings, tap to click, rotation,
-   Spaces finger count, security, subscription, MTU and interval. Link
-   interval units are 1.25 ms. Experiment 4's 15 ms and MTU 247 were
-   diagnostic measurements. Experiment 2 used synthetic input on the left.
-5. Use `open "build/TPS43 Probe.app"` and a safe focused window. Coordinate
-   explicit arm and disarm with the user. With the pad clear, confirm sync=1.
-   Test one-finger direction and response, tap, precise two-finger scroll in
-   both directions, pinch, spread and rotation. For Spaces relaunch with
-   `--args --spaces` and two adjacent test Spaces. Check a partial reveal
-   and reversal without switching, then full three-finger switches both ways.
-   Correlate the probe's own events with status counters. Separate initial
-   window setup and other input. Keep local logs under ignored build.
-6. Test partial lifts, merges, palm suppression and no accidental click on
-   cancellation. Test sensor recovery, idle through both transitions, wake,
-   intentional disarm, link loss during contact, held-finger gating, clean
-   retouch and bond reconnect. Check battery power availability with the
-   user before unplugging. Arming is volatile and survives USB removal only
-   if power continues. End disarmed. Physical matrix, split, Windows,
-   keyboard OS shortcut, USB touch and power characterization remain future
-   work. No diagnostic BLE service or daily translation app is required.
+All experimental images and reduced probes must keep independent USB CDC
+restart and direct UF2 entry. ZMK owns USB initialization. Keep recovery
+available without BLE, sensor, viewer, matrix, keymap or input. Verify the
+linked handlers and application bounds before each install, then test both
+paths on the confirmed right and record the results. Use software routinely.
+The right switch is unreliable. Never operate on the left or spare.
+See [controls and checks](README.md).
+
+
+## Real contact trial
+
+The test window was foreground with the pointer inside. Arming first selected
+BLE and sent a fresh all-up report. Before arming, the board had already
+counted three downs and three lifts with zero submissions. At the end of
+the first trial the board reported 118 downs, 118 lifts, zero cancellations,
+faults or dropped frames and 6911 submitted notifications. A further idle
+notification was counted by the time disarm completed. Subsequent touches
+increased the sensor totals while submissions held at 6912.
+
+[AppKit counts](results/5a1/gestures.txt) cover pointer motion, 16 mouse
+down/up pairs, precise scrolling in both directions, magnification and
+rotation in both directions. Pointer events are sampled as a running total.
+AppKit observes all input delivered to the focused view and cannot identify
+the physical source by itself. [CDC snapshots](results/5a1/partial.txt)
+show two contacts at 123492 ms, one at 124978 ms and zero at 126216 ms,
+plus 2→1→2 around 151486 ms. The counters cannot distinguish a physical
+merge from a brief lift. No contact coordinates, device identifiers or bonds
+are in these records.
+
+The user said the first test felt mostly nice and that zoom was a bit
+hard to trigger. Positive and negative magnification were observed, which
+does not establish how many attempts succeeded. Tuning was held constant.
+
+## Spaces and held contacts
+
+[Initial Spaces sequence](results/5a1/spaces.txt) starts with window B
+entering full screen. Exclude the setup change at 28483.58919. A appeared
+without becoming active and disappeared twice, from 28510.66089 to
+28512.71095 and from 28514.21093 to 28516.13556. Those 2.050 and 1.925 s
+reveals had no active Space notification. macOS then switched from B
+to A at 28517.81122 and back to B at 28518.71201. Additional activity
+after that first round trip is outside the excerpt. CDC sampled three
+contacts and recorded 154 downs and 154 lifts through the end of this
+trial, with zero sensor faults, cancellations or dropped frames.
+
+In two focused trials, hold.py explicitly disarmed the pad while a
+finger was present, forcing a real disconnect. The user held the finger
+through the encrypted reconnection and re-arm. No input submissions
+advanced while gated. The first all-up measurement allowed one new empty
+report, followed by pointer motion on fresh contact. No click events were
+observed in the probe during either hold trial.
+
+| Trial | Time between disconnected and subscribed samples | Re-armed hold check | Submitted count until release |
+| --- | --- | --- | --- |
+| [First](results/5a1/hold.txt) | 881 ms | 4.019 s | 8882 |
+| [Repeat](results/5a1/hold-repeat.txt) | 2884 ms | 8.033 s | 9530 |
+
+These are sampled firmware times and include polling uncertainty. Each
+reconnection initially showed a 30 ms interval, settled to 15 ms, and
+kept MTU 247. The first hold used a four-second check. The current
+hold.py uses eight seconds. This tests deliberate teardown, not a physical
+sensor failure. No real stale or palm CANCEL was generated. Linked tests
+exercise those paths with mocked time and peripherals.
+
+The board was seen at mode 4 after reconnect before finger input, then
+mode 0 with contact and mode 2 after release. The sensor can retain an
+idle stage across a controller reset. No wake latency can be inferred.
+USB supplied power throughout. Battery operation was skipped because power
+availability is unconfirmed. Test the matrix, split central, keyboard overlap,
+Windows, OS shortcut and USB touch separately in later phases.

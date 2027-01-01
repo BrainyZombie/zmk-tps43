@@ -1,0 +1,3 @@
+Events {'state': 2, 'pointer': 86, 'click-down': 16, 'click-up': 16, 'scroll': 877, 'precise non-momentum': 590, 'magnify': 532, 'rotate': 126}
+Signed totals excluding momentum {'scroll negative': -2309.0, 'magnify negative': -10.07, 'magnify positive': 8.183, 'rotate negative': -60.156, 'rotate positive': 52.818, 'scroll positive': 1333.0}
+Pointer event count and net delta per window {'A': ['757', '-240.00', '-232.00']}

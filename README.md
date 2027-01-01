@@ -102,7 +102,15 @@ checks the sole bootloader and its associated disk on the same USB port,
 checks INFO_UF2.TXT, compares the verified bytes and copies only zmk.uf2.
 Use `--resume` only after an interrupted mount in the same USB session.
 A standalone bootloader command does not create an installer session.
-Never mass erase, transfer private exports or write the original settings.
+If macOS blocks terminal access to removable volumes, use Finder Quick Look
+on INFO_UF2.TXT on the checked volume. Save the local boot session marker
+from .work/boot-session as the first line of ignored .work/observed-info
+and the observed metadata below it. Run install.py --resume to verify
+those fields, session, disk and build, then use Finder to copy only the
+verified UF2 if prompted. Check the same pinned CDC version and status
+before trusting the transfer. A Finder error on disappearance alone does
+not establish success. Never mass erase, transfer private exports or write
+the original settings.
 Test both commands on real hardware after each install and record both results.
 
 ## Provenance
@@ -117,3 +125,19 @@ ZMK patch context retains upstream MIT terms. Zephyr and modules retain
 their own licenses. See sources.lock for exact upstream revisions. USB
 1209/0006 and Apple-compatible BLE identification are personal test values.
 Management battery data is synthetic and actuator writes have no effect.
+
+## Focused hardware tests
+
+The AppKit probe is an optional event receiver. Open build/TPS43 Probe.app
+for one window or launch it with --args --spaces for a desktop window A and
+full-screen B. It displays local instructions from build/guide.txt and records
+only its own events in build/events.log. Save the log before relaunching.
+Run `python probe/summary.py` for aggregate results. Exclude transitions
+during full-screen setup from Spaces results. Test without other pointing
+devices in use.
+
+With the user ready, the probe focused, touch disarmed, sensor clear and
+the encrypted subscription active, `python hold.py` deliberately arms,
+disconnects while touched, waits for reconnection, and re-arms to check
+held-contact suppression. Follow the instructions in the window. The test
+requests disarm on exit. Verify status after any interruption.

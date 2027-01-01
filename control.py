@@ -30,11 +30,19 @@ def walk(root):
 
 
 def inventory():
-    return plistlib.loads(
-        subprocess.check_output(
-            ["ioreg", "-a", "-r", "-c", "IOUSBHostDevice", "-l", "-w0"]
-        )
-    )
+    # A USB transition may invalidate the tree during ioreg enumeration.
+    for attempt in range(4):
+        try:
+            return plistlib.loads(
+                subprocess.check_output(
+                    ["ioreg", "-a", "-r", "-c", "IOUSBHostDevice", "-l", "-w0"],
+                    stderr=subprocess.PIPE,
+                )
+            )
+        except (subprocess.CalledProcessError, plistlib.InvalidFileException):
+            if attempt == 3:
+                raise
+            time.sleep(0.12)
 
 
 def identify(previous=False):

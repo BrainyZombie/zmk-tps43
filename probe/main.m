@@ -9,6 +9,7 @@ static void record(NSString *msg) {
 }
 @interface Probe : NSView
 @property NSString *label;
+@property NSString *guide;
 @property CGFloat offset, zoom, angle, dx, dy;
 @property NSUInteger scrolls, magnifications, clicks, moves;
 @end
@@ -73,6 +74,19 @@ static void record(NSString *msg) {
     }
     [[NSColor colorWithWhite:1 alpha:.10] setStroke];
     [lines stroke];
+    if (self.guide.length) {
+        NSArray *steps = [self.guide componentsSeparatedByString:@"\n"];
+        for (NSUInteger i = 0; i < steps.count; i++) {
+            NSDictionary *attrs = @{
+                NSFontAttributeName : [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold],
+                NSForegroundColorAttributeName : i == 0 ? NSColor.systemMintColor
+                                                        : NSColor.whiteColor
+            };
+            NSSize size = [steps[i] sizeWithAttributes:attrs];
+            [steps[i] drawAtPoint:NSMakePoint(NSMidX(b) - size.width / 2, NSHeight(b) - 45 - 27 * i)
+                   withAttributes:attrs];
+        }
+    }
     NSBezierPath *needle = [NSBezierPath bezierPath];
     CGFloat theta = self.angle * M_PI / 180;
     [needle moveToPoint:NSMakePoint(NSMidX(b), NSMidY(b) + 154)];
@@ -186,6 +200,17 @@ static void record(NSString *msg) {
                                            prev[i] = current;
                                        }
                                        Probe *p = (Probe *)w.contentView;
+                                       if (ticks % 10 == 0) {
+                                           NSString *guide = [NSString
+                                               stringWithContentsOfURL:
+                                                   [dir URLByAppendingPathComponent:@"guide.txt"]
+                                                              encoding:NSUTF8StringEncoding
+                                                                 error:nil];
+                                           if (guide && ![guide isEqualToString:p.guide]) {
+                                               p.guide = guide;
+                                               p.needsDisplay = YES;
+                                           }
+                                       }
                                        if (ticks % 10 == 0 && p.moves != moves[i]) {
                                            moves[i] = p.moves;
                                            record([NSString

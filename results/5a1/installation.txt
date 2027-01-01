@@ -1,0 +1,13 @@
+1 January 2027, right controller only
+Verified exact 5A1 application SHA-256 9c126265a3d383e30c4942aca472a1dfaa3f9a7aa1ce91bd210c0c8513873deb
+Application 0x26000..0x58cff. Experimental NVS 0x80000..0x83fff.
+Original 4B4 UF2 session survived screen lock. Matched registry session, one disk and original right USB location.
+Both entries verified through Finder Quick Look, nRF52840-nicenano UF2 0.6.0 S140 6.1.1.
+macOS blocked direct metadata access and the scripting helper. Stopped scripted copy during preparation.
+Finder manual application-only transfer reported -36 on disappearance. New pinned USB identity and 5A1 CRC response confirmed.
+First status armed=0 valid=14 faults=0 up=3016
+Initial warm restart acknowledged, inventory raced disconnect. Repeated cleanly in warm.txt.
+5A1 bootloader command acknowledged UF2. Same port, sole matched bootloader and volume. Same checks and same application bytes.
+Second Finder transfer reported -36 on disappearance. Pinned 5A1 CDC status on same USB port after reinstallation follows.
+armed=0 sync=0 paired=0 pairing=0 sec=0 mtu=0 interval=0 sub=0 ble=0 valid=83 age=72 mode=3 contacts=0 down=0 lift=0 cancel=0 faults=0 sent=0 dropped=0 resets=1 pressure=0 err=0 up=13339
+No flash readback. No physical switch use, left or spare operations.
