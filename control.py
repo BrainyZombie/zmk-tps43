@@ -15,7 +15,7 @@ from serial.tools import list_ports
 ROOT = Path(__file__).resolve().parent
 PIN = ROOT / ".work/right.sha256"
 PRODUCT = "Corne TPS43 E5"
-VERSION = "TPS43/5A4"
+VERSION = "TPS43/5A5"
 
 
 def require(condition, message):
@@ -103,7 +103,9 @@ def opened(previous=False, *, predecessor=None):
         time.sleep(0.18)
         port.reset_input_buffer()
         version = exchange(port, "status" if previous else "version")
-        require(predecessor in (None, "5A1", "5A2", "5A3"), "Unknown predecessor")
+        require(
+            predecessor in (None, "5A1", "5A2", "5A3", "5A4"), "Unknown predecessor"
+        )
         expected = (
             "TPS43/4B4"
             if previous

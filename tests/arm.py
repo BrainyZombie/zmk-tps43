@@ -92,7 +92,7 @@ if not __debug__:
     raise RuntimeError("Run linked tests without Python optimization")
 
 if __name__ == "__main__":
-    execute("version", b"TPS43/5A4")
+    execute("version", b"TPS43/5A5")
     execute("bootloader extra", b"ERR command")
     for armed in (0, 1):
         m.mem_write(symbols["stats"], struct.pack("<I", armed))

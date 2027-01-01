@@ -141,19 +141,10 @@ assert len(pump()) == 11
 publish(0, 0, measurements=[(580, 1), (2268, 4)])
 busy = 1
 assert not pump()
-approach = pump(2000)
-assert approach[14] >> 5 == 1 and approach[23] >> 5 == 1
-busy = 1
-assert not pump()
 down = pump(2000)
-
-
-def stamp(report):
-    return int.from_bytes(report[8:11], "little") >> 3
-
-
-assert stamp(down) > stamp(approach)
-assert down[15:20] == approach[15:20] and down[24:29] == approach[24:29]
+assert down[14] >> 5 == down[23] >> 5 == 3
+assert int.from_bytes(down[8:11], "little") >> 3 == (now - 2000 - 50) // 1000
+assert not pump()  # no fabricated landing or duplicate after retry
 assert len(down) == 29 and down[14] >> 5 == 3
 assert down[15:19] == bytes([85, 76, 10, 28]) and down[24:28] == bytes(
     [101, 88, 18, 36]
@@ -177,26 +168,22 @@ assert not pump()
 publish()
 assert len(pump()) == 11
 publish(0)
+publish(3)  # lift already waiting when the down is sent
 one = pump()
-assert one[19] != down[19] and one[14] >> 5 == 1
-publish(3)
-make = pump()
-assert make[14] >> 5 == 3 and make[19] == one[19] and stamp(make) > stamp(one)
-assert pump()[14] >> 5 == 7
+assert one[19] != down[19] and one[14] >> 5 == 3
+lift = pump()
+assert lift[14] >> 5 == 7 and lift[19] == one[19]
 assert not pump(8000)
 assert pump(2000)[14] >> 5 == 7
 assert pump()[14] >> 5 == 0
 assert len(pump(10000)) == 11
 publish(0)
-assert pump()[14] >> 5 == 1
 first = pump()
 assert first[14] >> 5 == 3
 publish(1, 0)
-join = pump()
-assert join[14] >> 5 == 4 and join[19] == first[19] and join[23] >> 5 == 1
 second = pump()
 assert second[14] >> 5 == 4 and second[19] == first[19] and second[23] >> 5 == 3
-assert second[28] == join[28] and stamp(first) < stamp(join) < stamp(second)
+assert second[28] != first[19] and not pump()
 endpoint = 1
 assert not pump() and len(disconnect) == 2
 endpoint = 2
@@ -211,7 +198,6 @@ pump()
 publish()
 assert len(pump()) == 11
 publish(0)
-assert pump()[14] >> 5 == 1
 assert pump()[14] >> 5 == 3
 for _ in range(33):
     publish(3)
@@ -224,15 +210,17 @@ pump()
 publish()
 assert len(pump()) == 11
 publish(0)
-assert pump()[14] >> 5 == 1
+busy = 1
+assert not pump()
 publish(4, error=11)
-assert not pump() and len(disconnect) == 4
+assert not pump() and len(disconnect) == 3  # no contact exposed
+
 pump()
 publish()
 assert len(pump()) == 11
 assert not pump()
 print(
-    "Linked state 1 then 3, stable IDs, retries, one-scan tap, staggered landing and interstage cancellation passed"
+    "Linked direct state 3, stable IDs, retries, one-scan tap, staggered landing and pre-send cancellation passed"
 )
 
 
@@ -251,7 +239,7 @@ corners = [(0, 0), (1024, 1024), (512, 512)]
 expected = [(1219, -1180), (-963, 1071), (128, -55)]
 publish(0, 0, 0, positions=corners)
 assert coords(pump()) == expected
-assert coords(pump()) == expected
+assert not pump()
 publish(3, 3, 3, positions=corners)
 assert coords(pump()) == expected
-print("Linked 43 x 40 mm centered corners, midpoint, approach, down and lift passed")
+print("Linked 43 x 40 mm centered corners, midpoint, direct down and lift passed")

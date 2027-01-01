@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "encoder.h"
-#include <string.h>
 
 static void stamp(struct report *r, uint32_t ms) {
     r->data[6] = r->active ? 3 : 2;
@@ -95,39 +94,6 @@ bool apple_frame(struct encoder *e, const struct frame *f, struct report *r) {
     r->active = active != 0;
     stamp(r, f->time_us / 1000);
     return true;
-}
-
-// Keep the current coordinates, shape and ID, including on the first
-// observation of a contact. Only change the state bits of arriving fingers.
-bool apple_approach(struct report *r, uint32_t ms) {
-    bool found = false;
-    for (unsigned i = HEADER_BYTES; i < r->len; i += RECORD_BYTES) {
-        if ((r->data[i + 3] >> 5) == 3) {
-            r->data[i + 3] ^= (3u ^ 1u) << 5;
-            found = true;
-        }
-    }
-    if (found)
-        stamp(r, ms);
-    return found;
-}
-
-// Called on the accepted approach report. A simultaneous lift was already
-// delivered in that report. Do not send it twice or allocate new IDs.
-void apple_make(struct report *r, uint32_t ms) {
-    unsigned out = HEADER_BYTES;
-    for (unsigned i = HEADER_BYTES; i < r->len; i += RECORD_BYTES) {
-        unsigned state = r->data[i + 3] >> 5;
-        if (state == 7)
-            continue;
-        if (state == 1)
-            r->data[i + 3] ^= (1u ^ 3u) << 5;
-        if (out != i)
-            memcpy(r->data + out, r->data + i, RECORD_BYTES);
-        out += RECORD_BYTES;
-    }
-    r->len = out;
-    stamp(r, ms);
 }
 
 // After the measured final lift, repeat at +10, clear the first record at

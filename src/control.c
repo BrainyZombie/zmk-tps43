@@ -54,7 +54,7 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         nrf_power_gpregret_set(NRF_POWER, 0, dfu ? 0x57 : 0x00);
         sys_reboot(SYS_REBOOT_WARM);
     } else if (!strcmp(cmd, "e5 version")) {
-        reply("TPS43/5A4");
+        reply("TPS43/5A5");
     } else if (!strcmp(cmd, "e5 status")) {
         char s[360];
 #define V(x) ((unsigned)atomic_get(&stats.x))

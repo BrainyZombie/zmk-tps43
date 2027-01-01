@@ -61,21 +61,15 @@ int main(void) {
     assert((r.data[50] >> 5) == 3 && r.data[55] != ids[1]);
     for (unsigned i = 0; i < 4; i++)
         assert(ids[i] == r.data[19 + 9 * i]);
-    struct report onset = r;
-    assert(apple_approach(&onset, 100) && onset.data[50] >> 5 == 1);
-    assert(onset.data[23] >> 5 == 7 && onset.len == TOUCH_BYTES);
-    apple_make(&onset, 108);
-    assert(onset.len == 47 && onset.data[41] >> 5 == 3 && onset.data[46] == r.data[55]);
-    assert(memcmp(onset.data + 11, r.data + 11, 9) == 0);
-    assert(memcmp(onset.data + 20, r.data + 29, 27) == 0);
-    assert(apple_approach(&onset, (1u << 21) - 1));
-    assert(onset.data[10] == 255);
-    apple_make(&onset, 1u << 21);
-    assert(onset.data[8] == 4 && !onset.data[9] && !onset.data[10]);
+    f.time_us = ((1ull << 21) - 1) * 1000;
     f.n = 4;
     f.events[1] = f.events[4];
     f.events[1].phase = MOVE;
     assert(apple_frame(&e, &f, &r) && (r.data[23] >> 5) == 4);
+    assert(r.data[10] == 255);
+    f.time_us += 1000;
+    assert(apple_frame(&e, &f, &r));
+    assert(r.data[8] == 4 && !r.data[9] && !r.data[10]);
     f.events[0].phase = CANCEL;
     assert(!apple_frame(&e, &f, &r));
     for (unsigned i = 0; i < 4; i++)
