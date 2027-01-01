@@ -4,11 +4,10 @@ import base64
 import contextlib
 import json
 import os
-import secrets
 import select
-import struct
 import sys
 import time
+from enum import IntEnum
 from pathlib import Path
 
 import serial
@@ -16,107 +15,30 @@ import serial
 from capture import opened, send
 from monitor import Timing, active
 from separation import Separation
-from wire import checked, decode, extract, require
+from settings import DEFAULT_PROFILE, Profile, favorite
+from stream import start
+from wire import decode, extract, require
 
-SAVE = Path(".local/preferred-profile.json")
-DEFAULT = [390, 6, 8, 9, 13, 9, 15]
 MODES = ("usb", "ble", "compare")
 POLICIES = ("all", "latest", "coalesced", "adaptive")
-# Follow flag, three periods (ms), two dwell times (seconds).
-IDLE_DEFAULT = [1, 50, 80, 250, 10, 20]
 
 
-def valid_idle(v):
-    return (
-        isinstance(v, list)
-        and len(v) == 6
-        and all(type(i) is int for i in v)
-        and v[0] in (0, 1)
-        and all(10 <= ms <= 250 and ms % 5 == 0 for ms in v[1:4])
-        and 1 <= v[4] <= 240
-        and 20 <= v[5] <= 1200
-        and v[5] % 20 == 0
-    )
+HEARTBEAT_SECONDS = 0.35
+DISPLAY_SECONDS = 0.1
+SUMMARY_SECONDS = 2
 
 
-def idle_bytes(v):
-    require(valid_idle(v), "Invalid idle schedule")
-    return bytes([*v[1:5], v[5] // 20])
-
-
-def valid_profile(v):
-    return isinstance(v, list) and allowed(v[:7]) and valid_idle(v[7:])
-
-
-def allowed(values):
-    if (
-        not isinstance(values, list)
-        or len(values) != 7
-        or not all(type(x) == int for x in values)
-    ):
-        return False
-    speed, ms, split, filtering, threshold, clear, palm = values
-    return (
-        speed in (100, 250, 390)
-        and 5 <= ms <= 20
-        and 0 <= split <= 12
-        and filtering in (8, 9, 10, 11)
-        and 8 <= threshold <= 32
-        and clear == threshold - 4
-        and 8 <= palm <= 64
-    )
-
-
-def favorite():
-    try:
-        values = json.loads(SAVE.read_text())
-    except (ValueError, OSError):
-        return None
-    if allowed(values):
-        return values + IDLE_DEFAULT
-    return values if valid_profile(values) else None
+class Control(IntEnum):
+    END_AXES = 0
+    START_AXES = 1
+    RESET_AXES = 2
+    STOP = 3
+    PRESSURE = 4
+    SAVE = 5
 
 
 def emit(**fields):
     print(json.dumps(fields, separators=(",", ":")), flush=True)
-
-
-def start(port, profile, mode, policy, idle=IDLE_DEFAULT):
-    require(allowed(profile), "Invalid touch settings")
-    encoded = idle_bytes(idle)
-    run = secrets.randbelow(0xFFFFFFFF) + 1
-    token = secrets.token_bytes(16)
-    request = struct.pack(
-        "<I10B5s16s",
-        run,
-        mode,
-        policy,
-        [100, 250, 390].index(profile[0]),
-        idle[0],
-        *profile[1:],
-        encoded,
-        token,
-    )
-    for _ in range(12):
-        send(port, "start " + request.hex())
-        reply = checked(port.read_until(b"\n", 128))
-        if reply != ["ERR", "busy"]:
-            break
-        time.sleep(0.12)
-    require(
-        reply
-        == [
-            "READY",
-            f"{run:08x}",
-            bytes(profile[1:]).hex(),
-            str(idle[0]),
-            encoded.hex(),
-        ],
-        "Setup failed · " + " ".join(reply),
-    )
-    if mode:
-        emit(radio=f"T4{run:08x}", key=base64.b64encode(token).decode())
-    return run
 
 
 def inputs(port):
@@ -124,7 +46,7 @@ def inputs(port):
     pipe = bytearray()
     ping = time.monotonic()
     while True:
-        if time.monotonic() - ping > 0.35:
+        if time.monotonic() - ping > HEARTBEAT_SECONDS:
             send(port, "ping")
             ping = time.monotonic()
         ready, _, _ = select.select([port, sys.stdin], [], [], 0.05)
@@ -147,18 +69,18 @@ def inputs(port):
         yield "tick"
 
 
-def session(port, settings, mode, policy):
-    profile, idle = settings[:7], settings[7:]
-    run = start(port, profile, mode, policy, idle)
+def session(port, profile: Profile, mode, policy):
+    run, token = start(port, profile, mode, policy)
     target = f"T4{run:08x}"
-    tracker = Timing(profile, MODES[mode], POLICIES[policy])
+    if mode:
+        emit(radio=target, key=base64.b64encode(token).decode())
+    tracker = Timing(profile.touch(), MODES[mode], POLICIES[policy])
     sep = Separation()
     axes = False
     emit(
         bounds=[1024, 1024],
         max=4,
-        profile=settings,
-        favorite=favorite(),
+        profile=profile.values(),
         transport=MODES[mode],
         policy=policy,
     )
@@ -169,13 +91,8 @@ def session(port, settings, mode, policy):
     def save():
         tmp = path.with_suffix(".tmp")
         summary = tracker.summary()
-        summary["idle_schedule"] = dict(
-            zip(
-                ("follow", "idle_ms", "lp1_ms", "lp2_ms", "idle_s", "lp1_s"),
-                idle,
-                strict=True,
-            )
-        )
+        summary["idle_schedule"] = profile.idle_record()
+        summary["firmware"] = port.lab_version
         tmp.write_text(json.dumps(summary, indent=2) + "\n")
         tmp.replace(path)
 
@@ -185,30 +102,37 @@ def session(port, settings, mode, policy):
                 return None
             if item == "tick":
                 now = time.monotonic()
-                if now - last > 0.1:
+                if now - last > DISPLAY_SECONDS:
                     emit(stats=tracker.snapshot(time.monotonic_ns()))
                     last = now
-                if now - saved > 2:
+                if now - saved > SUMMARY_SECONDS:
                     save()
                     saved = now
                 continue
             if isinstance(item, list):
-                if item in ([0], [1], [2]):
-                    axes = item != [0]
-                    if item == [2]:
-                        sep = Separation()
-                    else:
-                        sep.reset()
-                elif item == [5]:
-                    SAVE.write_text(json.dumps(settings) + "\n")
-                    emit(saved=settings)
-                elif item == [4] and policy == 3 and mode:
+                if len(item) == 13:
+                    return Profile.from_values(item), mode, policy
+                if len(item) != 1:
+                    continue
+                action = item[0]
+                if action == Control.STOP:
+                    return profile, -1, policy
+                if action == Control.SAVE:
+                    profile.save()
+                    emit(saved=profile.values())
+                elif (
+                    action == Control.PRESSURE
+                    and POLICIES[policy] == "adaptive"
+                    and mode
+                ):
                     send(port, "pressure")
                     tracker.totals["manual_test"] += 1
-                elif valid_profile(item):
-                    return item, mode, policy
-                elif item == [3]:
-                    return settings, -1, policy
+                elif action == Control.RESET_AXES:
+                    axes = True
+                    sep = Separation()
+                elif action in (Control.END_AXES, Control.START_AXES):
+                    axes = action == Control.START_AXES
+                    sep.reset()
                 continue
             if isinstance(item, dict):
                 if item.get("target") != target:
@@ -242,13 +166,18 @@ def session(port, settings, mode, policy):
 
 
 def selection(item):
-    return (
-        isinstance(item, list)
-        and len(item) == 15
-        and valid_profile(item[2:])
-        and item[0] in range(3)
-        and item[1] in range(4)
-    )
+    if (
+        not isinstance(item, list)
+        or len(item) != 15
+        or not all(type(i) is int for i in item)
+    ):
+        return None
+    if item[0] not in range(len(MODES)) or item[1] not in range(len(POLICIES)):
+        return None
+    try:
+        return Profile.from_values(item[2:]), item[0], item[1]
+    except ValueError:
+        return None
 
 
 def main():
@@ -257,12 +186,16 @@ def main():
         "Expected Darwin absolute clock",
     )
     saved = favorite()
-    settings = saved or DEFAULT + IDLE_DEFAULT
-    emit(initial=settings, favorite=saved)
-    config = (settings, -1, 3)
+    profile = saved or DEFAULT_PROFILE
+    emit(
+        initial=profile.values(),
+        defaults=DEFAULT_PROFILE.values(),
+        favorite=saved.values() if saved else None,
+    )
+    config = (profile, -1, POLICIES.index("adaptive"))
     notice = "Select a mode and press Start"
     while config:
-        settings, mode, policy = config
+        profile, mode, policy = config
         if mode < 0:
             emit(offline=notice)
             notice = "Select a mode and press Start"
@@ -270,8 +203,7 @@ def main():
             if not line:
                 break
             item = json.loads(line)
-            if selection(item):
-                config = (item[2:], item[0], item[1])
+            config = selection(item) or config
             continue
         try:
             with opened() as port:
@@ -285,7 +217,7 @@ def main():
                     emit(radio="", key="")
         except (ValueError, OSError, serial.SerialException) as e:
             notice = str(e)
-            config = (settings, -1, policy)
+            config = (profile, -1, policy)
 
 
 if __name__ == "__main__":

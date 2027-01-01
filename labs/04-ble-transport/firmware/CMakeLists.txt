@@ -1,1 +1,10 @@
-target_sources(app PRIVATE src/main.c src/track.c src/iqs.c src/radio.c)
+target_sources(app PRIVATE
+  src/main.c
+  src/profile.c
+  src/acquisition.c
+  src/bus.c
+  src/iqs.c
+  src/track.c
+  src/wire.c
+  src/radio.c
+)

@@ -1,0 +1,5 @@
+name: tps43-lab
+build:
+  kconfig: Kconfig
+  settings:
+    dts_root: .

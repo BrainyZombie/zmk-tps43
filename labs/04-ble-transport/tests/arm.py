@@ -1,6 +1,10 @@
 """Exercise the linked Cortex-M application. All time, I2C and USB are simulated."""
 
+import re
 import struct
+import sys
+import zlib
+from pathlib import Path
 
 import unicorn as u
 from elftools.elf.elffile import ELFFile
@@ -39,8 +43,6 @@ def hook(name, fn):
 
     m.hook_add(u.UC_HOOK_CODE, substitute, begin=symbols[name], end=symbols[name])
 
-
-import zlib
 
 output = bytearray()
 delays = []
@@ -89,7 +91,7 @@ def execute(cmd, reply, magic=None):
         assert m.mem_read(0x4000051C, 8) == b"\xaa" * 8
 
 
-execute("status", b"TPS43/4B4")
+execute("status", b"TPS43/4B5")
 execute("bootloader extra", b"ERR command")
 for state in [0, 1]:
     for cmd, magic, reply in [("bootloader", 87, b"UF2"), ("restart", 0, b"RESTART")]:
@@ -102,13 +104,23 @@ for state in [0, 1]:
 
 # Run the linked acquisition and ZMK dispatch. Supply deterministic registers and
 # schedule the real sender separately, substituting only kernel and platform calls.
-import sys
-from pathlib import Path
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from live import DEFAULT
+
+from evidence import REFERENCE as TEST_TOUCH
 from monitor import Timing
+from settings import DEFAULT_PROFILE
 from wire import SIZE, checked, decode
+
+cfg = {
+    k: int(v)
+    for k, v in re.findall(
+        r"^CONFIG_TPS43_(\w+)=(\d+)$",
+        Path("build/right/zephyr/.config").read_text(),
+        re.MULTILINE,
+    )
+}
+assert m.mem_read(symbols["default_profile"], 13) == DEFAULT_PROFILE.encode()
+print("Linked Kconfig defaults match the named host profile")
 
 
 def put(name, n):
@@ -160,10 +172,12 @@ def read(reg, ptr, n):
                 )
         data = bytes(data)
     else:
-        if 0x57A <= reg <= 0x58F:
-            data = registers[0x57A][reg - 0x57A : reg - 0x57A + n]
-        else:
-            data = registers[reg]
+        base = next(
+            base
+            for base, values in registers.items()
+            if base <= reg and reg + n <= base + len(values)
+        )
+        data = registers[base][reg - base : reg - base + n]
     assert len(data) == n
     m.mem_write(ptr, data)
 
@@ -172,11 +186,29 @@ updates = []
 
 
 def write(reg, value, _):
-    if reg in (0x57F, 0x581, 0x583, 0x586, 0x587):
-        rates = bytearray(registers[0x57A])
-        rates[reg - 0x57A] = value
+    if reg in (
+        0x57B,
+        0x57F,
+        0x581,
+        0x583,
+        0x586,
+        0x587,
+        0x632,
+        0x66B,
+        0x66C,
+        0x596,
+        0x597,
+    ):
+        base = next(
+            base
+            for base, values in registers.items()
+            if base <= reg < base + len(values)
+        )
+        values = bytearray(registers[base])
+        values[reg - base] = value
         updates.append((reg, value))
-        registers[0x57A] = bytes(rates)
+        registers[base] = bytes(values)
+        assert registers[0x596][0] > registers[0x596][1], "unsafe threshold ordering"
         return
     assert (reg, value) == (0xEEEE, 0)
 
@@ -191,6 +223,7 @@ for name in (
     "z_impl_k_mutex_unlock",
     "z_impl_k_sem_give",
     "lab_radio_start",
+    "lab_radio_stop",
     "bt_conn_unref",
     "z_impl_k_usleep",
     "wait_retry",
@@ -257,7 +290,7 @@ for mode, policy in [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)]:
             policy,
             2,
             1,
-            *DEFAULT[1:],
+            *TEST_TOUCH[1:],
             50,
             80,
             160,
@@ -274,15 +307,16 @@ for mode, policy in [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)]:
         "0608090d090f",
         "1",
         "3250a00a01",
+        "2",
     ]
     assert len(usb) == (0 if mode == 1 else 13 * SIZE), len(usb)
     for _ in range(30):
-        t += 800
+        t += cfg["COALESCE_US"] * 32768 // 1000000 + 800
         if not drain():
             break
     assert len(sent) == (0 if not mode else (13 if not policy else 12)), len(sent)
     rows = {}
-    tracker = Timing(DEFAULT, ["usb", "ble", "compare"][mode], "simulated")
+    tracker = Timing(TEST_TOUCH, ["usb", "ble", "compare"][mode], "simulated")
     for packet, src in [
         (usb[i : i + SIZE], "usb") for i in range(0, len(usb), SIZE)
     ] + [(p, "ble") for p, _ in sent]:
@@ -336,7 +370,7 @@ assert not drain()
 offer_usb(13)
 assert drain() == 1
 assert decode(sent[-1][0], "ble", 0, 42)["sync"]
-for _ in range(33):
+for _ in range(cfg["QUEUE_SIZE"] + 1):
     offer_usb(2)
 assert not drain()
 offer_usb(2)
@@ -365,13 +399,13 @@ r = decode(sent[-1][0], "ble", 0, 42)
 assert r["reason"] == 2 and r["switches"] == 1
 offer_usb(4)
 offer_usb(5)
-t += 1200
+t += cfg["MAX_BUDGET_US"] * 32768 // 1000000 + 500
 assert drain() == 0
 offer_usb(6)
 assert drain() == 1
 r = decode(sent[-1][0], "ble", 0, 42)
 assert r["reason"] == 1 and r["expired"] == 1 and r["points"][0][2] == 3
-t += 66000
+t += cfg["RECOVERY_MS"] * 32768 // 1000 + 500
 offer_usb(13)
 assert drain() == 1
 r = decode(sent[-1][0], "ble", 0, 42)
@@ -382,7 +416,7 @@ print(
 
 
 # Exercise all five writes through acquisition, retaining the other IQS settings.
-def schedule(values):
+def schedule(values, touch=TEST_TOUCH):
     global seq
     seq = 0
     output.clear()
@@ -390,7 +424,7 @@ def schedule(values):
     put("running", 1)
     m.mem_write(
         0x2003E000,
-        struct.pack("<I15B16s", 42, 0, 0, 2, 1, *DEFAULT[1:], *values, bytes(16)),
+        struct.pack("<I15B16s", 42, 0, 0, 2, 1, *touch[1:], *values, bytes(16)),
     )
     call("acquire", 0x2003E000)
     return checked(bytes(output).split(b"\n", 1)[0] + b"\n")
@@ -405,11 +439,55 @@ for invalid in [
 ]:
     assert schedule(invalid) == ["ERR", "sensor"] and not updates
 v = (25, 65, 210, 35, 9)
-assert schedule(v)[-1] == bytes(v).hex()
+assert schedule(v)[-2] == bytes(v).hex()
 assert updates == list(zip((0x57F, 0x581, 0x583, 0x586, 0x587), v))
-assert schedule(v)[-1] == bytes(v).hex() and not updates
-assert schedule((50, 80, 160, 10, 1))[-1] == "3250a00a01"
+assert schedule(v)[-2] == bytes(v).hex() and not updates
+assert schedule((50, 80, 160, 10, 1))[-2] == "3250a00a01"
 assert registers[0x57A] == orig
 print(
     "Linked Idle, LP1, LP2 intervals, dwell times, unchanged values and validation passed"
+)
+
+# Crossing the original 13/9 pair must never set touch below release.
+idle = (50, 80, 160, 10, 1)
+assert schedule(idle, [390, 6, 8, 9, 9, 7, 15])[2] == "06080909070f"
+assert updates == [(0x597, 7), (0x596, 9)]
+assert schedule(idle, [390, 6, 8, 9, 13, 11, 15])[2] == "0608090d0b0f"
+assert updates == [(0x596, 13), (0x597, 11)]
+assert schedule(idle, [390, 6, 8, 9, 13, 13, 15]) == ["ERR", "sensor"] and not updates
+assert schedule(idle)[2] == "0608090d090f"
+print(
+    "Linked threshold ordering, independent release and invalid profile refusal passed"
+)
+
+# Send both commands through the linked parser. Capture the actual object handed
+# to the acquisition thread before running the compiled profile against mock I2C.
+requests = []
+hook("z_impl_k_msgq_put", lambda _, ptr, n: requests.append(bytes(m.mem_read(ptr, 35))))
+prefix = struct.pack("<IBB", 42, 0, 0)
+token = bytes(range(16))
+for verb, body in [
+    ("preset", prefix + token),
+    ("start", prefix + DEFAULT_PROFILE.encode() + token),
+]:
+    put("busy", 0)
+    execute(verb + " " + body.hex()[:-2], b"ERR command")
+    m.mem_write(0x2003E000, f"lab4 {verb} {body.hex()}".encode() + b"\0")
+    call("command", 0x2003E000)
+    assert requests[-1] == prefix + DEFAULT_PROFILE.encode() + token
+assert len(requests) == 2
+seq = 0
+output.clear()
+m.mem_write(0x2003E000, requests[0])
+call("acquire", 0x2003E000)
+assert checked(bytes(output).split(b"\n", 1)[0] + b"\n") == [
+    "READY",
+    "0000002a",
+    DEFAULT_PROFILE.touch_bytes().hex(),
+    str(DEFAULT_PROFILE.follow),
+    DEFAULT_PROFILE.idle_bytes().hex(),
+    str(DEFAULT_PROFILE.speed),
+]
+print(
+    "Linked preset and explicit override produced the same request and verified readback"
 )

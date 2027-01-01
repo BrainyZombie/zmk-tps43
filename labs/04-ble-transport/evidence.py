@@ -3,8 +3,10 @@
 import json
 from pathlib import Path
 
-from live import DEFAULT
 from wire import require
+
+# Historical 4B1 trial, independent of future build profiles.
+REFERENCE = [390, 6, 8, 9, 13, 9, 15]
 
 
 def report(path):
@@ -17,7 +19,7 @@ def report(path):
         doc["mode"],
         doc["policy"],
         doc["profile"],
-        "reference" if doc["profile"] == DEFAULT else "alternate",
+        "reference" if doc["profile"] == REFERENCE else "alternate",
     )
     require(
         0 <= t["valid"] <= t["samples"]
@@ -118,7 +120,9 @@ if __name__ == "__main__":
     ]
     for d in reference:
         t = d["totals"]
-        require(d["profile"] == DEFAULT and d["mode"] == "compare", "baseline settings")
+        require(
+            d["profile"] == REFERENCE and d["mode"] == "compare", "baseline settings"
+        )
         require(
             t["ble"] == t["matched"] == d["distributions"]["ble_minus_usb_ms"]["n"],
             "unmatched notifications",

@@ -1,5 +1,5 @@
 #pragma once
-#include "wire.h"
+#include "backlog.h"
 
 enum pressure { HEALTHY, BACKLOG, HOST_DELAY, TX_BUSY };
 struct delivery {
@@ -8,7 +8,11 @@ struct delivery {
 };
 static inline uint32_t link_budget(uint16_t interval) {
     uint32_t us = interval * 1250u;
-    return us < 15000 ? 15000 : us > 30000 ? 30000 : us;
+    if (us < CONFIG_TPS43_MIN_BUDGET_US)
+        return CONFIG_TPS43_MIN_BUDGET_US;
+    if (us > CONFIG_TPS43_MAX_BUDGET_US)
+        return CONFIG_TPS43_MAX_BUDGET_US;
+    return us;
 }
 static inline void pressure(struct delivery *d, uint32_t now, enum pressure cause) {
     if (!d->reason)
@@ -20,9 +24,11 @@ static inline void update_delivery(struct delivery *d, struct backlog *q, uint32
                                    uint32_t budget, unsigned pending, bool slow) {
     if (slow)
         pressure(d, now, HOST_DELAY);
-    else if (q->count >= 3 || pending >= 4 || (q->count && now - front(q)->enqueue_us > budget))
+    else if (q->count >= CONFIG_TPS43_QUEUE_PRESSURE || pending >= CONFIG_TPS43_TX_PRESSURE ||
+             (q->count && now - front(q)->enqueue_us > budget))
         pressure(d, now, BACKLOG);
-    else if (d->reason && !q->count && pending <= 1 && now - d->since >= 2000000) {
+    else if (d->reason && !q->count && pending <= 1 &&
+             now - d->since >= CONFIG_TPS43_RECOVERY_MS * 1000u) {
         d->reason = HEALTHY;
         d->switches++;
     }

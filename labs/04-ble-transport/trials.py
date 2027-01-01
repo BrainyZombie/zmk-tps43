@@ -7,25 +7,27 @@ from collections import Counter
 from pathlib import Path
 
 from capture import opened, send
-from live import DEFAULT, IDLE_DEFAULT, start
 from monitor import Timing
+from settings import DEFAULT_PROFILE, Profile
+from stream import start
 from wire import SIZE, decode, require
 
 SCHEDULES = [
     [0, 50, 80, 160, 10, 20],
     [1, 50, 80, 160, 10, 20],
     [1, 50, 80, 150, 10, 20],
-    IDLE_DEFAULT,
+    DEFAULT_PROFILE.idle(),
 ]
 
 
 def run(cadence, seconds):
     schedule = SCHEDULES[cadence]
-    tracker = Timing(DEFAULT, "usb", "all")
+    profile = Profile.from_values(DEFAULT_PROFILE.touch() + schedule)
+    tracker = Timing(profile.touch(), "usb", "all")
     states = Counter()
     with opened() as port:
         try:
-            runid = start(port, DEFAULT, 0, 0, schedule)
+            runid, _ = start(port, profile, 0, 0)
             print("Verified", cadence, schedule[3], flush=True)
             began = ping = time.monotonic()
             while time.monotonic() - began < seconds:
@@ -46,6 +48,7 @@ def run(cadence, seconds):
             send(port, "stop")
             time.sleep(0.35)
     doc = tracker.summary()
+    doc["idle_schedule"] = profile.idle_record()
     doc["mode_rawCycle_counts"] = dict(states)
     print(
         "Samples",

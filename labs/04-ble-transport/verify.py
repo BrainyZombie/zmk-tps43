@@ -112,6 +112,13 @@ def verify():
         ),
         "TWIM configuration",
     )
+    check(
+        re.search(
+            r'pad: trackpad@74\s*\{\s*compatible = "azoteq,iqs572-lab";\s*reg = < 0x74 >;',
+            dts,
+        ),
+        "right sensor address",
+    )
     image = (Z / "zmk.uf2").read_bytes()
     data = blocks(image)
     binary = (Z / "zmk.bin").read_bytes()
@@ -156,8 +163,13 @@ def verify():
         check(
             {
                 "track",
+                "default_profile",
+                "valid_profile",
+                "sensor_prepare",
+                "sensor_read",
+                "acquire",
+                "encode_sample",
                 "inspect",
-                "read_report",
                 "main",
                 "sys_reboot",
                 "command",

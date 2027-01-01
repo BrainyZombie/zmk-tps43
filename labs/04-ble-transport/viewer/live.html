@@ -153,12 +153,13 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </div>
 </div>
 <div id="tuner" hidden>
-<div class="row"><button id="fastPreset">Fast</button><button id="basePreset">Baseline</button><button id="savedPreset">Saved</button></div>
+<div class="row"><button id="fastPreset">Defaults</button><button id="basePreset">Baseline</button><button id="savedPreset">Saved</button></div>
 <label>I²C bus<select id="bus"></select></label>
 <label><span>Active target<small>Actual cycle can be longer</small></span><select id="target"></select></label>
 <label><span>Finger split<small>Higher may split one finger in two</small></span><select id="split"></select></label>
 <label>Position filtering<select id="filter"><option value="11">Default</option><option value="9">Light</option><option value="10">Average only</option><option value="8">Off</option></select></label>
 <label><span>Touch threshold<small>Higher reduces sensitivity</small></span><select id="threshold"></select></label>
+<label><span>Release threshold<small>Below touch keeps a contact stable</small></span><select id="release"></select></label>
 <label><span>Palm threshold<small>Lower rejects smaller areas</small></span><select id="palm"></select></label>
 <div class="row"><button id="apply">Apply</button><button id="save">Save current</button></div>
 <span class="caption" id="notice">Changes stay in sensor RAM. Apply with fingers lifted.</span>
@@ -227,299 +228,715 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </div>
 <span>Invalid <b id="invalid">0</b> · UI skipped <b id="skipped">0</b></span></footer>
 <script>
-const $=s=>document.getElementById(s);
-const green='#65e2ba',blue='#78baff';
-let transport='usb', running=false, stats={}, link='', overlay=[],blueOK=0;
-let colors=Array(5).fill(green);
-$("testFallback").onclick=()=>window.webkit.messageHandlers.tune.postMessage([4]);
-function controls(active){
- $("testFallback").hidden=!active||$("policy").selectedIndex!==3||!$("transport").selectedIndex;
- running=active;
- $('start').classList.toggle('running',active);set('start',active?'Stop':'Start');
- settingActions(active&&!!current);
- $('transport').disabled=active;
- $('policy').disabled=active||!$('transport').selectedIndex;
-}
-$('transport').onchange=()=>controls(false);
-$('start').onclick=()=>{
- const msg=running?[3]:[$('transport').selectedIndex,$('policy').selectedIndex,...settings()];
- message=running?'Stopping…':'Checking right controller…';
- controls(!running);window.webkit.messageHandlers.tune.postMessage(msg);
-};
-const modes=['Active','Idle touch','Idle','Low power 1','Deep idle'];
-let online=false,frozen=false,showTrail=true,turns=2,mirrored=false;
-let coords=[1024,1024],limit=4,points=[],paths=new Map(),lastOK=0,lastRx=0;
-let invalid=0,lost=0,skipped=0,skipBase=0,frames=0,latest=null,message='',dirty=true,rendered=0;
-let fixture=false;
-const contacts=$('contacts'),surface=$('surface'),chart=$('chart');
-function resize(c){
- const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio;
- if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){
-  c.width=Math.round(w*d);c.height=Math.round(h*d);
- }
- const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
- return [g,w,h];
-}
-const set=(id,str)=>{if($(id).textContent!==String(str))$(id).textContent=str};
-let baseline={};
-function retryCounts(t){
- const delta=k=>Math.max(0,(t[k]||0)-(baseline[k]||0));
- set('reads',delta('samples'));set('retry',delta('retries'));set('failed',delta('retry_failed'));
- set('recovered',delta('retries')-delta('retry_failed'));set('immediate',delta('immediate'));
-}
-$('clearRetries').onclick=()=>{baseline={...stats.totals};retryCounts(baseline)};
-function reset(){
- baseline={};
- points=[];overlay=[];blueOK=0;stats={};paths.clear();latest=null;lastOK=0;
- invalid=lost=0;skipBase=skipped;dirty=true;
-}
-let current=null,saved=null;
-const params=['bus','target','split','filter','threshold','palm'];
-function options(id,items,unit=''){for(const v of items)$(id).add(new Option(v+unit,v))}
-const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
-options('bus',[100,250,390],' kHz');options('target',range(5,20),' ms');
-options('split',range(0,12)); options('threshold',range(8,32));options('palm',range(8,64));
-const schedule=['cadence','idleMs','lp1Ms','lp2Ms','idleSecs','lp1Secs'];
-const idleDefaults=[1,50,80,250,10,20];
-const duration=s=>s<60?s+' s':Math.floor(s/60)+'m'+(s%60?' '+s%60+'s':'');
-for(const id of ['idleMs','lp1Ms','lp2Ms'])options(id,range(2,50).map(x=>5*x),' ms');
-for(const sec of range(1,240))$('idleSecs').add(new Option(duration(sec),sec));
-for(const n of range(1,60))$('lp1Secs').add(new Option(duration(n*20),n*20));
-function settings(){
- const v=params.map(k=>Number($(k).value));v.splice(5,0,v[4]-4);
- return [...v,...schedule.map(k=>Number($(k).value))];
-}
-function settingActions(active){
- for(const id of ['apply','idleApply','save','idleSave'])$(id).disabled=!active;
-}
-function note(text){set('notice',text);set('idleNote',text)}
-function previewIdle(){
- const [follow,idle,lp1,lp2,idleS,lp1S]=settings().slice(7);
- set('estimate',duration(idleS+lp1S));
- set('idleHelp',!follow?'Fixed polls every 8 ms when idle. The sensor still uses your scan settings.':
-  idle>lp1||lp1>lp2?'A later stage scans faster with these settings. Short intervals use more power.':
-  'Follow matches polling to the sensor. Longer intervals can delay the first touch.');
-}
-function loadIdle(p){schedule.forEach((k,i)=>$(k).value=p[i]);previewIdle()}
-function loadProfile(p){
- if(!p)return;params.forEach((k,i)=>$(k).value=p[i===5?6:i]);
- if(p.length===13)loadIdle(p.slice(7));
-}
-loadProfile([390,6,8,9,13,9,15,...idleDefaults]);settingActions(false);
-function edited(){
- previewIdle();
- note(running?'Lift fingers and apply. Bluetooth will reconnect.':'Press Start to use these settings.');
-}
-for(const id of [...schedule,...params])$(id).onchange=edited;
-$('idleReset').onclick=()=>{loadIdle(idleDefaults);edited()};
-$('idleSaved').onclick=()=>{if(saved){loadIdle(saved.slice(7));edited()}else note('No saved settings yet.')};
-function axisReport(r){
- for(const [i,name] of ['horizontal','vertical'].entries()){
-  const key=(turns+i)%2===0?'X':'Y',v=r[key];
-  $(name).innerHTML=(i?'Vertical':'Horizontal')+' · '+key+'<b>'+(v.n?v.median+'%':'—')+'</b>'+v.n+' trials';
- }
- set('step',r.state);
-}
-function tabs(tune,axes=false,idle=false){
- if(axes!==!$('axes').hidden)window.webkit.messageHandlers.tune.postMessage([axes?1:0]);
- for(const [tab,panel,show] of [['viewTab','readings',!tune&&!axes&&!idle],['tuneTab','tuner',tune],
-  ['axesTab','axes',axes],['idleTab','idlePanel',idle]]){
-  $(panel).hidden=!show;$(tab).setAttribute('aria-pressed',show);
- }
- dirty=true;rendered=0;
-}
-$('idleTab').onclick=()=>tabs(false,false,true);
-$('axesTab').onclick=()=>tabs(false,true);
-$('clearAxes').onclick=()=>window.webkit.messageHandlers.tune.postMessage([2]);
-$('viewTab').onclick=()=>tabs(false);$('tuneTab').onclick=()=>tabs(true);
-$('fastPreset').onclick=()=>loadProfile([390,6,8,9,13,9,15]);
-$('basePreset').onclick=()=>loadProfile([100,13,3,11,16,12,25]);
-$('savedPreset').onclick=()=>{if(saved){loadProfile(saved);edited()}else note('No saved settings yet.')};
-$('apply').onclick=$('idleApply').onclick=()=>{
- if(!running||!current)return;
- settingActions(false);note('Applying and checking readback…');
- window.webkit.messageHandlers.tune.postMessage(settings());
-};
-$('save').onclick=$('idleSave').onclick=()=>{
- if(!running||!current)return;
- if(settings().some((v,i)=>v!==current[i])){note('Apply changes before saving.');return}
- window.webkit.messageHandlers.tune.postMessage([5]);
-};
-function accept(f,now){
- if(f.initial){saved=f.favorite;loadProfile(f.initial);return}
- if(f.link){link=f.link;if(link.includes('disconnected')){overlay=[];blueOK=0;if(transport==='ble')points=[];dirty=true}return}
- if(f.stats){stats=f.stats;return}
- if(f.transport){transport=f.transport;controls(true);colors.fill(transport==='ble'?blue:green);contacts.replaceChildren();link=transport==='usb'?'Radio off':'Waiting for the link'}
- if(f.separation&&!frozen)axisReport(f.separation);
- if(f.saved){saved=f.saved;note('Touch and idle settings saved on this Mac.');return}
- if(f.profile){
-  if(!$('axes').hidden)window.webkit.messageHandlers.tune.postMessage([1]);
-  current=f.profile;saved=f.favorite||saved;
-  loadProfile(current);
-  set('profile',current[0]+' kHz · '+current[1]+' ms · Split '+current[2]);
-  note('Verified on sensor. Save current to use on launch.');settingActions(true);
-  if(frozen)freeze();
- }
+const $ = (s) => document.getElementById(s);
+const green = '#65e2ba',
+  blue = '#78baff';
+let transport = 'usb',
+  running = false,
+  stats = {},
+  link = '',
+  overlay = [],
+  blueOK = 0;
+let colors = Array(5).fill(green);
+$('testFallback').onclick = () => window.webkit.messageHandlers.tune.postMessage([4]);
 
- if(f.offline){current=null;controls(false);note(f.offline);link="";online=false;message=f.offline;reset();return}
- if(f.bounds){coords=f.bounds;limit=f.max;reset();message=transport==='ble'?'Waiting for Bluetooth · lift fingers':'';return}
- if(f.source==='ble'){
-  if(f.sync){overlay=[];paths.clear()}
-  if(!f.error){overlay=f.points.filter(p=>p[2]!==3);blueOK=now;dirty=true}
-  if(transport==='compare')return;
- }
- lastRx=now;online=true;frames++;lost+=f.lost;
- if(f.error){invalid++;message=f.error;return}
- message='';lastOK=now;latest=f;
- points=f.points.filter(e=>e[2]!==3);
- for(const p of points){
-  const id=p[1];if(!paths.has(id))paths.set(id,[]);
-  paths.get(id).push([now,p[3],p[4],p[0]]);
- }
- dirty=true;
+// Connection and transport controls
+function controls(active) {
+  $('testFallback').hidden =
+    !active || $('policy').selectedIndex !== 3 || !$('transport').selectedIndex;
+  running = active;
+  $('start').classList.toggle('running', active);
+  set('start', active ? 'Stop' : 'Start');
+  settingActions(active && !!current);
+  $('transport').disabled = active;
+  $('policy').disabled = active || !$('transport').selectedIndex;
 }
-window.receive=(rows,drop)=>{
- if(fixture)return;
- skipped=drop;
- const now=performance.now();
- for(const row of rows)accept(JSON.parse(row),now);
- // WebKit may pause requestAnimationFrame in an occluded window.
- if(now-rendered>150)render(now);
+$('transport').onchange = () => controls(false);
+$('start').onclick = () => {
+  const msg = running ? [3] : [$('transport').selectedIndex, $('policy').selectedIndex, ...settings()];
+  message = running ? 'Stopping…' : 'Checking right controller…';
+  controls(!running);
+  window.webkit.messageHandlers.tune.postMessage(msg);
 };
-function project(x,y,w,h){
- let u=x/coords[0],v=y/coords[1];
- for(let i=0;i<turns;i++)[u,v]=[1-v,u];
- if(mirrored)u=1-u;
- return [14+u*(w-28),14+v*(h-28)];
-}
-function drawPad(now){
- const [g,w,h]=resize(surface);
- g.fillStyle='#354044';
- for(let x=0;x<=24;x++)for(let y=0;y<=24;y++){
-  const X=14+x*(w-28)/24,Y=14+y*(h-28)/24;
-  if(x%6===0&&y%6===0){
-    g.fillStyle='#48575c';g.fillRect(X-3,Y-.5,6,1);g.fillRect(X-.5,Y-3,1,6);g.fillStyle='#354044';
-  }else g.fillRect(X-.75,Y-.75,1.5,1.5);
- }
- g.lineCap='round';
- for(const [id,path] of paths){
-  while(path.length&&now-path[0][0]>450)path.shift();
-  if(!path.length){paths.delete(id);continue}
-  if(!showTrail)continue;
-  for(let i=1;i<path.length;i++){
-   const [t,x,y,slot]=path[i],a=path[i-1];
-   if(t-a[0]>80)continue;
-   g.lineWidth=3;g.globalAlpha=.8*(1-(now-t)/450);g.strokeStyle=colors[slot];
-   g.beginPath();g.moveTo(...project(a[1],a[2],w,h));g.lineTo(...project(x,y,w,h));g.stroke();
+const modes = ['Active', 'Idle touch', 'Idle', 'Low power 1', 'Deep idle'];
+let online = false,
+  frozen = false,
+  showTrail = true,
+  turns = 2,
+  mirrored = false;
+let coords = [1024, 1024],
+  limit = 4,
+  points = [],
+  paths = new Map(),
+  lastOK = 0,
+  lastRx = 0;
+let invalid = 0,
+  lost = 0,
+  skipped = 0,
+  skipBase = 0,
+  frames = 0,
+  latest = null,
+  message = '',
+  dirty = true,
+  rendered = 0;
+let fixture = false;
+const contacts = $('contacts'),
+  surface = $('surface'),
+  chart = $('chart');
+function resize(c) {
+  const w = c.clientWidth,
+    h = c.clientHeight,
+    d = devicePixelRatio;
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) {
+    c.width = Math.round(w * d);
+    c.height = Math.round(h * d);
   }
- }
- g.globalAlpha=1;
- for(const [slot,id,phase,x,y,strength,area] of (transport==='ble'?[]:points)){
-  const [X,Y]=project(x,y,w,h),c=colors[slot],r=18+Math.min(15,area*1.6);
-  g.beginPath();g.arc(X,Y,r,0,Math.PI*2);g.fillStyle=c+'25';g.fill();
-  g.strokeStyle=c;g.lineWidth=1.6;g.stroke();
-  g.beginPath();g.arc(X,Y,12,0,Math.PI*2);g.fillStyle=c;g.fill();
-  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#0d1b1c';g.font='bold 13px system-ui';g.fillText(slot+1,X,Y+.5);
- }
- if(transport!=='usb')for(const [slot,id,phase,x,y,strength,area] of overlay){
-  const [X,Y]=project(x,y,w,h),r=25+Math.min(15,area*1.6);
-  g.beginPath();g.arc(X,Y,r,0,2*Math.PI);g.strokeStyle=blue;g.lineWidth=2.4;g.stroke();
-  g.beginPath();g.arc(X,Y,7,0,2*Math.PI);g.fillStyle=blue+'33';g.fill();
-  g.fillStyle=blue;g.textBaseline='middle';g.textAlign='center';g.font='bold 12px system-ui';
-  g.fillText('B'+(slot+1)+' · '+id,Math.min(w-25,Math.max(25,X)),Y<r+22?Y+r+11:Y-r-11);
- }
- $('empty').style.display=points.length||overlay.length||paths.size?'none':'grid';
- const stale=online&&now-lastOK>staleDelay();
- set('prompt',!online?(running?'Waiting for data':'Ready to capture'):stale?'Waiting for a valid sample':'Touch the pad');
- set('help',!online?(message||'Choose USB, BLE or Compare, then press Start.'):stale?message:'Move one to four fingers on the right trackpad');
+  const g = c.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return [g, w, h];
 }
-function slots(){
- let d=Infinity;
- for(let i=0;i<points.length;i++)for(let j=0;j<i;j++)d=Math.min(d,Math.hypot((points[i][3]-points[j][3])*43/coords[0],(points[i][4]-points[j][4])*40/coords[1]));
- $('distance').hidden=!isFinite(d);
- set('spacing',isFinite(d)?d.toFixed(1)+' mm':'—');
- if(isFinite(d))set('distance','≈ '+d.toFixed(1)+' mm');
+const set = (id, str) => {
+  if ($(id).textContent !== String(str)) $(id).textContent = str;
+};
 
- const n=Math.max(limit,...points.map(e=>e[0]+1));
- while(contacts.children.length>n)contacts.lastChild.remove();
- while(contacts.children.length<n){
-  const i=contacts.children.length,el=document.createElement('div');
-  el.className='finger';el.style.setProperty('--c',colors[i]);
-  el.innerHTML='<span class="slot">'+(i+1)+'</span><div><span class="none">No contact</span><div class="detail"><div class="row"><span class="pos"></span><span class="id"></span></div><div class="row sub"><span></span><div class="bar"><div></div></div></div></div></div>';
-  contacts.append(el);
- }
- Array.from(contacts.children).forEach((el,i)=>{
-  const e=points.find(p=>p[0]===i);
-  el.classList.toggle('on',!!e);el.querySelector('.detail').hidden=!e;
-  if(!e)return;
-  const [,id,phase,x,y,s,a]=e;
-  el.querySelector('.pos').textContent='X '+x+'   Y '+y;
-  el.querySelector('.id').textContent='ID '+id;
-  el.querySelector('.sub span').textContent='Strength '+s+' · Area '+a;
-  el.querySelector('.bar div').style.width=Math.min(100,s/45)+'%';
- });
- set('count',points.length+' / '+limit);
+// Display-only counters. Resetting these keeps the acquisition totals intact.
+let baseline = {};
+function retryCounts(t) {
+  const delta = (k) => Math.max(0, (t[k] || 0) - (baseline[k] || 0));
+  set('reads', delta('samples'));
+  set('retry', delta('retries'));
+  set('failed', delta('retry_failed'));
+  set('recovered', delta('retries') - delta('retry_failed'));
+  set('immediate', delta('immediate'));
 }
-function plot(id,a,color,hist=false,signed=false){
- const [g,w,h]=resize($(id));if(w<1||h<1)return;
- const lo=signed?Math.min(0,...a):0,hi=Math.max(hist?1:5,...a);
- const y=x=>h-2-(x-lo)/(hi-lo)*(h-5);
- g.strokeStyle='#324046';g.lineWidth=1;
- for(const v of [lo,(lo+hi)/2,hi,0]){g.beginPath();g.moveTo(0,y(v));g.lineTo(w,y(v));g.stroke()}
- if(hist){g.fillStyle=color;a.forEach((v,i)=>g.fillRect(i*w/a.length+1,y(v),w/a.length-3,y(0)-y(v)));return}
- g.beginPath();g.strokeStyle=color;g.lineWidth=1.6;
- a.forEach((v,i)=>g.lineTo(i*w/Math.max(1,a.length-1),y(v)));g.stroke();
- if(a.length){g.fillStyle='#a4b2bd';g.font='10px Menlo';g.fillText(hi.toFixed(1)+' ms',3,11);if(lo<0)g.fillText(lo.toFixed(1),3,h-3)}
+$('clearRetries').onclick = () => {
+  baseline = { ...stats.totals };
+  retryCounts(baseline);
+};
+function reset() {
+  baseline = {};
+  points = [];
+  overlay = [];
+  blueOK = 0;
+  stats = {};
+  paths.clear();
+  latest = null;
+  lastOK = 0;
+  invalid = lost = 0;
+  skipBase = skipped;
+  dirty = true;
 }
-function timing(now){
- const s=stats,t=s.totals||{},l=s.link||{},seq=s.seq||{};
- const read=s.reads||[],sorted=[...read].sort((a,b)=>a-b);
- plot('chart',read,green);plot('latency',s.plot||[],blue,false,true);plot('hist',s.hist||[],blue,true);
- set('p95',read.length?'p95 '+sorted[Math.ceil(sorted.length*.95)-1].toFixed(1)+' ms':'Waiting for adjacent reads');
- set('latest',read.length?read.at(-1).toFixed(1)+' ms':'—');
- set('cycle',latest?latest.cycle+' ms':'—');set('rate',s.rate!=null?s.rate+' Hz':'—');
- set('mode',latest?modes[latest.mode]:'—');
- set('idleMode',latest?modes[latest.mode]+' · '+latest.cycle+' ms':running?'Waiting':'Stopped');
- set('usbSeq',seq.usb?'#'+seq.usb:'—');set('bleSeq',seq.ble?'#'+seq.ble:'—');
- set('delivery',s.bleHz!=null?s.bleHz+' Hz':'—');
- set('link',!running?'Stopped':transport!=='usb'&&blueOK&&now-blueOK<500?'Receiving · epoch '+l.epoch:link||'Waiting');
- set('params',l.mtu?l.interval_ms+' ms · '+l.mtu:'—');
- set('depth',l.depth??'—');
- set('completion',s.queue?.n?(s.queue.p95+' · '+(s.completion.p95??'—')+' ms'):'—');
- set('match',s.pair?'#'+s.pair:'—');
- set('relative',s.delta?.n?s.delta.median+' · '+s.delta.p95+' ms':'—');
- set('jitter',s.jitter!=null?'SD '+s.jitter+' ms':'—');
- const pair=(a,b)=>(a||0)+' · '+(b||0);
- set('gaps',pair(t.usb_lost,t.ble_lost));set('drops',[t.replaced||0,t.expired||0,t.overflow||0].join(' · '));
- set('period',s.poll?.period_ms?s.poll.period_ms+' · '+s.poll.lp2+' ms':'—');
- const adaptive=$('policy').selectedIndex===3;
- set('strategy',!l.mtu?'—':adaptive?(l.reason==='All'?'All frames':'Latest · '+l.reason)+' / '+(t.switches||0):$('policy').value);
- $('testFallback').disabled=!l.mtu;
- set('errors',pair(t.rejected,(t.usb_bad||0)+(t.ble_bad||0)));set('faults',pair(t.palms,t.bus));
- set('misses',t.missedTotal||0);set('lifts',pair(t.sync,transport==='usb'?t.usb_partial:t.ble_partial));
- retryCounts(t);set('invalid',(t.samples||0)-(t.valid||0));set('skipped',skipped-skipBase);
- set('info','IQS572   /   '+coords.join(' × ')+'   /   '+turns*90+'°'+(mirrored?' mirrored':'')+'   /   '+transport.toUpperCase());
+
+// Settings use the same ordered fields as Profile.values() on the Python bridge.
+let current = null,
+  saved = null;
+const params = ['bus', 'target', 'split', 'filter', 'threshold', 'release', 'palm'];
+function options(id, items, unit = '') {
+  for (const v of items) $(id).add(new Option(v + unit, v));
 }
-function staleDelay(){return latest?.mode>=2&&!points.length?Math.max(250,latest.period/1000+120):250}
-function render(now,force=false){
- if(overlay.length&&now-blueOK>250){overlay=[];dirty=true}
- if(online&&now-lastRx>500){online=false;message='No recent '+transport.toUpperCase()+' data';points=[];paths.clear();dirty=true}
- if(online&&now-lastOK>staleDelay()){points=[];paths.clear();latest=null;dirty=true}
- set('state',frozen?'Frozen':!online?(running?'Waiting':'Stopped'):now-lastOK>staleDelay()?'Waiting':'Live');
- $('state').classList.toggle('warn',frozen||!online||now-lastOK>staleDelay());
- if(frozen&&!force)return;
- if(force||dirty||paths.size||!online||now-lastOK>staleDelay()){drawPad(now);slots();dirty=false}
- if(force||now-rendered>100){timing(now);rendered=now}
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+options('bus', [100, 250, 390], ' kHz');
+options('target', range(5, 20), ' ms');
+options('split', range(0, 12));
+options('threshold', range(8, 32));
+options('palm', range(8, 64));
+const schedule = ['cadence', 'idleMs', 'lp1Ms', 'lp2Ms', 'idleSecs', 'lp1Secs'];
+let defaults;
+const duration = (s) =>
+  s < 60 ? s + ' s' : Math.floor(s / 60) + 'm' + (s % 60 ? ' ' + (s % 60) + 's' : '');
+for (const id of ['idleMs', 'lp1Ms', 'lp2Ms'])
+  options(
+    id,
+    range(2, 50).map((x) => 5 * x),
+    ' ms',
+  );
+for (const sec of range(1, 240)) $('idleSecs').add(new Option(duration(sec), sec));
+for (const n of range(1, 60)) $('lp1Secs').add(new Option(duration(n * 20), n * 20));
+function settings() {
+  return [...params, ...schedule].map((k) => Number($(k).value));
 }
-function animate(){requestAnimationFrame(animate);if(!fixture)render(performance.now())}
-function freeze(){frozen=!frozen;set('freeze',frozen?'▶  Resume':'Ⅱ  Freeze');dirty=true}
-$('freeze').onclick=freeze;
-document.onkeydown=e=>{if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='SELECT'){e.preventDefault();freeze()}};
-$('rotate').onclick=()=>{turns=(turns+1)%4;dirty=true};
-$('flip').onclick=()=>{mirrored=!mirrored;$('flip').setAttribute('aria-pressed',mirrored);dirty=true};
-$('trail').onclick=()=>{showTrail=!showTrail;$('trail').setAttribute('aria-pressed',showTrail);dirty=true};
-$('reset').onclick=()=>{turns=2;if(mirrored)$('flip').click();if(!showTrail)$('trail').click();if(frozen)freeze();reset()};
-window.onresize=()=>{dirty=true};
-window.health=()=>({frames,online,lost,skipped,invalid,contacts:points.length,readout:$('rate').textContent});
-render(performance.now(),true);animate();
+function settingActions(active) {
+  for (const id of ['apply', 'idleApply', 'save', 'idleSave']) $(id).disabled = !active;
+}
+function note(text) {
+  set('notice', text);
+  set('idleNote', text);
+}
+function previewIdle() {
+  const [follow, idle, lp1, lp2, idleS, lp1S] = settings().slice(7);
+  set('estimate', duration(idleS + lp1S));
+  set(
+    'idleHelp',
+    !follow
+      ? 'Fixed uses the firmware polling floors. The sensor still uses your scan settings.'
+      : idle > lp1 || lp1 > lp2
+        ? 'A later stage scans faster with these settings. Short intervals use more power.'
+        : 'Follow matches polling to the sensor. Longer intervals can delay the first touch.',
+  );
+}
+function loadIdle(p) {
+  schedule.forEach((k, i) => ($(k).value = p[i]));
+  previewIdle();
+}
+function updateRelease(desired) {
+  const max = Number($('threshold').value) - 1;
+  $('release').replaceChildren();
+  options('release', range(1, max));
+  $('release').value = Math.min(desired, max);
+}
+function loadProfile(p) {
+  if (!p) return;
+  params.forEach((k, i) => ($(k).value = p[i]));
+  updateRelease(p[5]);
+  if (p.length === 13) loadIdle(p.slice(7));
+}
+$('start').disabled = true;
+settingActions(false);
+function edited(event) {
+  if (event?.target === $('threshold')) updateRelease(Number($('release').value));
+  previewIdle();
+  note(
+    !running
+      ? 'Press Start to use these settings.'
+      : transport === 'usb'
+        ? 'Lift fingers and apply.'
+        : 'Lift fingers and apply. Bluetooth will reconnect.',
+  );
+}
+for (const id of [...schedule, ...params]) $(id).onchange = edited;
+$('idleReset').onclick = () => {
+  loadIdle(defaults.slice(7));
+  edited();
+};
+$('idleSaved').onclick = () => {
+  if (saved) {
+    loadIdle(saved.slice(7));
+    edited();
+  } else note('No saved settings yet.');
+};
+function axisReport(r) {
+  for (const [i, name] of ['horizontal', 'vertical'].entries()) {
+    const key = (turns + i) % 2 === 0 ? 'X' : 'Y',
+      v = r[key];
+    $(name).innerHTML =
+      (i ? 'Vertical' : 'Horizontal') +
+      ' · ' +
+      key +
+      '<b>' +
+      (v.n ? v.median + '%' : '—') +
+      '</b>' +
+      v.n +
+      ' trials';
+  }
+  set('step', r.state);
+}
+function tabs(tune, axes = false, idle = false) {
+  if (axes !== !$('axes').hidden) window.webkit.messageHandlers.tune.postMessage([axes ? 1 : 0]);
+  for (const [tab, panel, show] of [
+    ['viewTab', 'readings', !tune && !axes && !idle],
+    ['tuneTab', 'tuner', tune],
+    ['axesTab', 'axes', axes],
+    ['idleTab', 'idlePanel', idle],
+  ]) {
+    $(panel).hidden = !show;
+    $(tab).setAttribute('aria-pressed', show);
+  }
+  dirty = true;
+  rendered = 0;
+}
+$('idleTab').onclick = () => tabs(false, false, true);
+$('axesTab').onclick = () => tabs(false, true);
+$('clearAxes').onclick = () => window.webkit.messageHandlers.tune.postMessage([2]);
+$('viewTab').onclick = () => tabs(false);
+$('tuneTab').onclick = () => tabs(true);
+$('fastPreset').onclick = () => {
+  loadProfile(defaults.slice(0, 7));
+  edited();
+};
+$('basePreset').onclick = () => {
+  loadProfile([100, 13, 3, 11, 16, 12, 25]);
+  edited();
+};
+$('savedPreset').onclick = () => {
+  if (saved) {
+    loadProfile(saved);
+    edited();
+  } else note('No saved settings yet.');
+};
+$('apply').onclick = $('idleApply').onclick = () => {
+  if (!running || !current) return;
+  settingActions(false);
+  note('Applying and checking readback…');
+  window.webkit.messageHandlers.tune.postMessage(settings());
+};
+$('save').onclick = $('idleSave').onclick = () => {
+  if (!running || !current) return;
+  if (settings().some((v, i) => v !== current[i])) {
+    note('Apply changes before saving.');
+    return;
+  }
+  window.webkit.messageHandlers.tune.postMessage([5]);
+};
+
+// Consume pre-timestamped sensor data and separate USB and BLE overlays.
+function accept(f, now) {
+  if (f.initial) {
+    defaults = f.defaults;
+    saved = f.favorite;
+    loadProfile(f.initial);
+    $('start').disabled = false;
+    return;
+  }
+  if (f.link) {
+    link = f.link;
+    if (link.includes('disconnected')) {
+      overlay = [];
+      blueOK = 0;
+      if (transport === 'ble') points = [];
+      dirty = true;
+    }
+    return;
+  }
+  if (f.stats) {
+    stats = f.stats;
+    return;
+  }
+  if (f.transport) {
+    transport = f.transport;
+    controls(true);
+    colors.fill(transport === 'ble' ? blue : green);
+    contacts.replaceChildren();
+    link = transport === 'usb' ? 'Radio off' : 'Waiting for the link';
+  }
+  if (f.separation && !frozen) axisReport(f.separation);
+  if (f.saved) {
+    saved = f.saved;
+    note('Touch and idle settings saved on this Mac.');
+    return;
+  }
+  if (f.profile) {
+    if (!$('axes').hidden) window.webkit.messageHandlers.tune.postMessage([1]);
+    current = f.profile;
+    saved = f.favorite || saved;
+    loadProfile(current);
+    set('profile', current[0] + ' kHz · ' + current[1] + ' ms · Split ' + current[2]);
+    note('Verified on sensor. Save current to use on launch.');
+    settingActions(true);
+    if (frozen) freeze();
+  }
+
+  if (f.offline) {
+    current = null;
+    controls(false);
+    note(f.offline);
+    link = '';
+    online = false;
+    message = f.offline;
+    reset();
+    return;
+  }
+  if (f.bounds) {
+    coords = f.bounds;
+    limit = f.max;
+    reset();
+    message = transport === 'ble' ? 'Waiting for Bluetooth · lift fingers' : '';
+    return;
+  }
+  if (f.source === 'ble') {
+    if (f.sync) {
+      overlay = [];
+      paths.clear();
+    }
+    if (!f.error) {
+      overlay = f.points.filter((p) => p[2] !== 3);
+      blueOK = now;
+      dirty = true;
+    }
+    if (transport === 'compare') return;
+  }
+  lastRx = now;
+  online = true;
+  frames++;
+  lost += f.lost;
+  if (f.error) {
+    invalid++;
+    message = f.error;
+    return;
+  }
+  message = '';
+  lastOK = now;
+  latest = f;
+  points = f.points.filter((e) => e[2] !== 3);
+  for (const p of points) {
+    const id = p[1];
+    if (!paths.has(id)) paths.set(id, []);
+    paths.get(id).push([now, p[3], p[4], p[0]]);
+  }
+  dirty = true;
+}
+window.receive = (rows, drop) => {
+  if (fixture) return;
+  skipped = drop;
+  const now = performance.now();
+  for (const row of rows) accept(JSON.parse(row), now);
+  // WebKit may pause requestAnimationFrame in an occluded window.
+  if (now - rendered > 150) render(now);
+};
+
+// Pad rendering and contact details
+function project(x, y, w, h) {
+  let u = x / coords[0],
+    v = y / coords[1];
+  for (let i = 0; i < turns; i++) [u, v] = [1 - v, u];
+  if (mirrored) u = 1 - u;
+  return [14 + u * (w - 28), 14 + v * (h - 28)];
+}
+function drawPad(now) {
+  const [g, w, h] = resize(surface);
+  g.fillStyle = '#354044';
+  for (let x = 0; x <= 24; x++)
+    for (let y = 0; y <= 24; y++) {
+      const X = 14 + (x * (w - 28)) / 24,
+        Y = 14 + (y * (h - 28)) / 24;
+      if (x % 6 === 0 && y % 6 === 0) {
+        g.fillStyle = '#48575c';
+        g.fillRect(X - 3, Y - 0.5, 6, 1);
+        g.fillRect(X - 0.5, Y - 3, 1, 6);
+        g.fillStyle = '#354044';
+      } else g.fillRect(X - 0.75, Y - 0.75, 1.5, 1.5);
+    }
+  g.lineCap = 'round';
+  for (const [id, path] of paths) {
+    while (path.length && now - path[0][0] > 450) path.shift();
+    if (!path.length) {
+      paths.delete(id);
+      continue;
+    }
+    if (!showTrail) continue;
+    for (let i = 1; i < path.length; i++) {
+      const [t, x, y, slot] = path[i],
+        a = path[i - 1];
+      if (t - a[0] > 80) continue;
+      g.lineWidth = 3;
+      g.globalAlpha = 0.8 * (1 - (now - t) / 450);
+      g.strokeStyle = colors[slot];
+      g.beginPath();
+      g.moveTo(...project(a[1], a[2], w, h));
+      g.lineTo(...project(x, y, w, h));
+      g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+  for (const [slot, id, phase, x, y, strength, area] of transport === 'ble' ? [] : points) {
+    const [X, Y] = project(x, y, w, h),
+      c = colors[slot],
+      r = 18 + Math.min(15, area * 1.6);
+    g.beginPath();
+    g.arc(X, Y, r, 0, Math.PI * 2);
+    g.fillStyle = c + '25';
+    g.fill();
+    g.strokeStyle = c;
+    g.lineWidth = 1.6;
+    g.stroke();
+    g.beginPath();
+    g.arc(X, Y, 12, 0, Math.PI * 2);
+    g.fillStyle = c;
+    g.fill();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#0d1b1c';
+    g.font = 'bold 13px system-ui';
+    g.fillText(slot + 1, X, Y + 0.5);
+  }
+  if (transport !== 'usb')
+    for (const [slot, id, phase, x, y, strength, area] of overlay) {
+      const [X, Y] = project(x, y, w, h),
+        r = 25 + Math.min(15, area * 1.6);
+      g.beginPath();
+      g.arc(X, Y, r, 0, 2 * Math.PI);
+      g.strokeStyle = blue;
+      g.lineWidth = 2.4;
+      g.stroke();
+      g.beginPath();
+      g.arc(X, Y, 7, 0, 2 * Math.PI);
+      g.fillStyle = blue + '33';
+      g.fill();
+      g.fillStyle = blue;
+      g.textBaseline = 'middle';
+      g.textAlign = 'center';
+      g.font = 'bold 12px system-ui';
+      g.fillText(
+        'B' + (slot + 1) + ' · ' + id,
+        Math.min(w - 25, Math.max(25, X)),
+        Y < r + 22 ? Y + r + 11 : Y - r - 11,
+      );
+    }
+  $('empty').style.display = points.length || overlay.length || paths.size ? 'none' : 'grid';
+  const stale = online && now - lastOK > staleDelay();
+  set(
+    'prompt',
+    !online
+      ? running
+        ? 'Waiting for data'
+        : 'Ready to capture'
+      : stale
+        ? 'Waiting for a valid sample'
+        : 'Touch the pad',
+  );
+  set(
+    'help',
+    !online
+      ? message || 'Choose USB, BLE or Compare, then press Start.'
+      : stale
+        ? message
+        : 'Move one to four fingers on the right trackpad',
+  );
+}
+function slots() {
+  let d = Infinity;
+  for (let i = 0; i < points.length; i++)
+    for (let j = 0; j < i; j++)
+      d = Math.min(
+        d,
+        Math.hypot(
+          ((points[i][3] - points[j][3]) * 43) / coords[0],
+          ((points[i][4] - points[j][4]) * 40) / coords[1],
+        ),
+      );
+  $('distance').hidden = !isFinite(d);
+  set('spacing', isFinite(d) ? d.toFixed(1) + ' mm' : '—');
+  if (isFinite(d)) set('distance', '≈ ' + d.toFixed(1) + ' mm');
+
+  const n = Math.max(limit, ...points.map((e) => e[0] + 1));
+  while (contacts.children.length > n) contacts.lastChild.remove();
+  while (contacts.children.length < n) {
+    const i = contacts.children.length,
+      el = document.createElement('div');
+    el.className = 'finger';
+    el.style.setProperty('--c', colors[i]);
+    el.innerHTML =
+      '<span class="slot">' +
+      (i + 1) +
+      '</span><div><span class="none">No contact</span><div class="detail"><div class="row"><span class="pos"></span><span class="id"></span></div><div class="row sub"><span></span><div class="bar"><div></div></div></div></div></div>';
+    contacts.append(el);
+  }
+  Array.from(contacts.children).forEach((el, i) => {
+    const e = points.find((p) => p[0] === i);
+    el.classList.toggle('on', !!e);
+    el.querySelector('.detail').hidden = !e;
+    if (!e) return;
+    const [, id, phase, x, y, s, a] = e;
+    el.querySelector('.pos').textContent = 'X ' + x + '   Y ' + y;
+    el.querySelector('.id').textContent = 'ID ' + id;
+    el.querySelector('.sub span').textContent = 'Strength ' + s + ' · Area ' + a;
+    el.querySelector('.bar div').style.width = Math.min(100, s / 45) + '%';
+  });
+  set('count', points.length + ' / ' + limit);
+}
+
+// Rolling measurements
+function plot(id, a, color, hist = false, signed = false) {
+  const [g, w, h] = resize($(id));
+  if (w < 1 || h < 1) return;
+  const lo = signed ? Math.min(0, ...a) : 0,
+    hi = Math.max(hist ? 1 : 5, ...a);
+  const y = (x) => h - 2 - ((x - lo) / (hi - lo)) * (h - 5);
+  g.strokeStyle = '#324046';
+  g.lineWidth = 1;
+  for (const v of [lo, (lo + hi) / 2, hi, 0]) {
+    g.beginPath();
+    g.moveTo(0, y(v));
+    g.lineTo(w, y(v));
+    g.stroke();
+  }
+  if (hist) {
+    g.fillStyle = color;
+    a.forEach((v, i) => g.fillRect((i * w) / a.length + 1, y(v), w / a.length - 3, y(0) - y(v)));
+    return;
+  }
+  g.beginPath();
+  g.strokeStyle = color;
+  g.lineWidth = 1.6;
+  a.forEach((v, i) => g.lineTo((i * w) / Math.max(1, a.length - 1), y(v)));
+  g.stroke();
+  if (a.length) {
+    g.fillStyle = '#a4b2bd';
+    g.font = '10px Menlo';
+    g.fillText(hi.toFixed(1) + ' ms', 3, 11);
+    if (lo < 0) g.fillText(lo.toFixed(1), 3, h - 3);
+  }
+}
+function timing(now) {
+  const s = stats,
+    t = s.totals || {},
+    l = s.link || {},
+    seq = s.seq || {};
+  const read = s.reads || [],
+    sorted = [...read].sort((a, b) => a - b);
+  plot('chart', read, green);
+  plot('latency', s.plot || [], blue, false, true);
+  plot('hist', s.hist || [], blue, true);
+  set(
+    'p95',
+    read.length
+      ? 'p95 ' + sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(1) + ' ms'
+      : 'Waiting for adjacent reads',
+  );
+  set('latest', read.length ? read.at(-1).toFixed(1) + ' ms' : '—');
+  set('cycle', latest ? latest.cycle + ' ms' : '—');
+  set('rate', s.rate != null ? s.rate + ' Hz' : '—');
+  set('mode', latest ? modes[latest.mode] : '—');
+  set(
+    'idleMode',
+    latest ? modes[latest.mode] + ' · ' + latest.cycle + ' ms' : running ? 'Waiting' : 'Stopped',
+  );
+  set('usbSeq', seq.usb ? '#' + seq.usb : '—');
+  set('bleSeq', seq.ble ? '#' + seq.ble : '—');
+  set('delivery', s.bleHz != null ? s.bleHz + ' Hz' : '—');
+  set(
+    'link',
+    !running
+      ? 'Stopped'
+      : transport !== 'usb' && blueOK && now - blueOK < 500
+        ? 'Receiving · epoch ' + l.epoch
+        : link || 'Waiting',
+  );
+  set('params', l.mtu ? l.interval_ms + ' ms · ' + l.mtu : '—');
+  set('depth', l.depth ?? '—');
+  set('completion', s.queue?.n ? s.queue.p95 + ' · ' + (s.completion.p95 ?? '—') + ' ms' : '—');
+  set('match', s.pair ? '#' + s.pair : '—');
+  set('relative', s.delta?.n ? s.delta.median + ' · ' + s.delta.p95 + ' ms' : '—');
+  set('jitter', s.jitter != null ? 'SD ' + s.jitter + ' ms' : '—');
+  const pair = (a, b) => (a || 0) + ' · ' + (b || 0);
+  set('gaps', pair(t.usb_lost, t.ble_lost));
+  set('drops', [t.replaced || 0, t.expired || 0, t.overflow || 0].join(' · '));
+  set('period', s.poll?.period_ms ? s.poll.period_ms + ' · ' + s.poll.lp2 + ' ms' : '—');
+  const adaptive = $('policy').selectedIndex === 3;
+  set(
+    'strategy',
+    !l.mtu
+      ? '—'
+      : adaptive
+        ? (l.reason === 'All' ? 'All frames' : 'Latest · ' + l.reason) + ' / ' + (t.switches || 0)
+        : $('policy').value,
+  );
+  $('testFallback').disabled = !l.mtu;
+  set('errors', pair(t.rejected, (t.usb_bad || 0) + (t.ble_bad || 0)));
+  set('faults', pair(t.palms, t.bus));
+  set('misses', t.missedTotal || 0);
+  set('lifts', pair(t.sync, transport === 'usb' ? t.usb_partial : t.ble_partial));
+  retryCounts(t);
+  set('invalid', (t.samples || 0) - (t.valid || 0));
+  set('skipped', skipped - skipBase);
+  set(
+    'info',
+    'IQS572   /   ' +
+      coords.join(' × ') +
+      '   /   ' +
+      turns * 90 +
+      '°' +
+      (mirrored ? ' mirrored' : '') +
+      '   /   ' +
+      transport.toUpperCase(),
+  );
+}
+function staleDelay() {
+  return latest?.mode >= 2 && !points.length ? Math.max(250, latest.period / 1000 + 120) : 250;
+}
+
+// WebKit animation and keyboard controls
+function render(now, force = false) {
+  if (overlay.length && now - blueOK > 250) {
+    overlay = [];
+    dirty = true;
+  }
+  if (online && now - lastRx > 500) {
+    online = false;
+    message = 'No recent ' + transport.toUpperCase() + ' data';
+    points = [];
+    paths.clear();
+    dirty = true;
+  }
+  if (online && now - lastOK > staleDelay()) {
+    points = [];
+    paths.clear();
+    latest = null;
+    dirty = true;
+  }
+  set(
+    'state',
+    frozen
+      ? 'Frozen'
+      : !online
+        ? running
+          ? 'Waiting'
+          : 'Stopped'
+        : now - lastOK > staleDelay()
+          ? 'Waiting'
+          : 'Live',
+  );
+  $('state').classList.toggle('warn', frozen || !online || now - lastOK > staleDelay());
+  if (frozen && !force) return;
+  if (force || dirty || paths.size || !online || now - lastOK > staleDelay()) {
+    drawPad(now);
+    slots();
+    dirty = false;
+  }
+  if (force || now - rendered > 100) {
+    timing(now);
+    rendered = now;
+  }
+}
+function animate() {
+  requestAnimationFrame(animate);
+  if (!fixture) render(performance.now());
+}
+function freeze() {
+  frozen = !frozen;
+  set('freeze', frozen ? '▶  Resume' : 'Ⅱ  Freeze');
+  dirty = true;
+}
+$('freeze').onclick = freeze;
+document.onkeydown = (e) => {
+  if (e.code === 'Space' && !e.repeat && e.target.tagName !== 'SELECT') {
+    e.preventDefault();
+    freeze();
+  }
+};
+$('rotate').onclick = () => {
+  turns = (turns + 1) % 4;
+  dirty = true;
+};
+$('flip').onclick = () => {
+  mirrored = !mirrored;
+  $('flip').setAttribute('aria-pressed', mirrored);
+  dirty = true;
+};
+$('trail').onclick = () => {
+  showTrail = !showTrail;
+  $('trail').setAttribute('aria-pressed', showTrail);
+  dirty = true;
+};
+$('reset').onclick = () => {
+  turns = 2;
+  if (mirrored) $('flip').click();
+  if (!showTrail) $('trail').click();
+  if (frozen) freeze();
+  reset();
+};
+window.onresize = () => {
+  dirty = true;
+};
+window.health = () => ({
+  frames,
+  online,
+  lost,
+  skipped,
+  invalid,
+  contacts: points.length,
+  readout: $('rate').textContent,
+});
+render(performance.now(), true);
+animate();
 </script></body></html>

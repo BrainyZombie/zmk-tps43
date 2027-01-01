@@ -2,9 +2,11 @@
 
 > **Archived experiment.** This record describes the original bench setup. See the [experiment index](../../docs/experiments.md) for omitted files and recovery requirements. Use the [current firmware](../../README.md) for the keyboard.
 
-**Current hardware** runs right-4b4.uf2. See [Idle tuning](README.md#idle-tuning) and the [adaptive delivery audit](ADAPTIVE.md). Default scans are Idle 50 ms, LP1 80 ms and LP2 250 ms. The sensor's programmed Idle and LP1 durations are 10 and 20 seconds. They are distinct from scan time. The 30 second estimate starts on entry to Idle. It is not calibrated touch-to-wake latency.
+**Current hardware** runs right-4b4.uf2. See [Idle tuning](README.md#idle-tuning) and the [adaptive delivery audit](ADAPTIVE.md). The user's saved schedule is Idle 50 ms for 60 seconds, LP1 150 ms for 240 seconds, then LP2 250 ms. This supersedes the original 4B4 trial profile below.
 
-On 1 January 2027 readback verified a custom 25/65/210 ms schedule with 35/180 second timers and the restored defaults. The measured deep idle gaps averaged 209.99 and 250.00 ms. Timer settings were read back, without timing a full custom transition. [Live BLE](results/idle-tuning/live.json) resumed with MTU 247 and 15 ms link interval.
+**4B5 is an offline candidate only.** [Configuration and code flow](CONFIGURATION.md) covers the compiled defaults, named Mac preferences, independent release threshold and validation. Keep both USB software recovery commands in every experiment. Both linked handlers passed in simulation. At the next authorized install reverify the right hardware, then test and record both commands on the actual board. No firmware was installed as part of the refactor.
+
+On 1 January 2027 readback verified a custom 25/65/210 ms schedule with 35/180 second timers and the original 4B4 defaults. The measured deep idle gaps averaged 209.99 and 250.00 ms. Timer settings were read back, without timing a full custom transition. [Live BLE](results/idle-tuning/live.json) resumed with MTU 247 and 15 ms link interval.
 
 Every image and probe must retain independent USB CDC restart and direct UF2 entry without sensor, viewer, BLE, matrix or input. Use the [recovery checklist](README.md#build-and-recovery) and verify each linked build before installing. The right 4B4 passed linked tests, software warm restart and direct UF2 entry and reinstall. The pinned right controller remained at 02100000 with UF2 0.6.0, nRF52840-nicenano and S140 6.1.1 checked both times. Both copies reported Finder −36 at volume disappearance followed by matched TPS43/4B4 replies. Payload 26000–511FF hex. No settings, bootloader or SoftDevice writes. Left and spare untouched.
 

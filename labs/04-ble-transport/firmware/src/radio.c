@@ -1,5 +1,6 @@
 #include "radio.h"
 #include "adaptive.h"
+#include "clock.h"
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/gatt.h>
@@ -8,7 +9,10 @@
 #define UUID(n) BT_UUID_128_ENCODE(n, 0x44aa, 0x49b8, 0xace1, 0x4447ec325bb1)
 #define SERVICE UUID(0x43ec0400)
 #define STREAM_UUID UUID(0x43ec0401)
+// Protect connection state, delivery counters and the queue together. Never
+// wait for Bluetooth resources or perform a radio call while holding lock.
 static K_MUTEX_DEFINE(lock);
+static K_MUTEX_DEFINE(adv_lock);
 static K_SEM_DEFINE(wake, 0, 1);
 static struct bt_conn *peer;
 static bool enabled, authorized, synced, advertising;
@@ -42,6 +46,8 @@ static void joined(struct bt_conn *conn, uint8_t err) {
         clear_queue();
     }
     k_mutex_unlock(&lock);
+    if (err)
+        k_sem_give(&wake);
     if (!err && refuse)
         bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
 }
@@ -122,7 +128,9 @@ void lab_radio_stop(void) {
     clear_queue();
     struct bt_conn *c = peer ? bt_conn_ref(peer) : NULL;
     k_mutex_unlock(&lock);
+    k_mutex_lock(&adv_lock, K_FOREVER);
     bt_le_adv_stop();
+    k_mutex_unlock(&adv_lock);
     k_mutex_lock(&lock, K_FOREVER);
     advertising = false;
     k_mutex_unlock(&lock);
@@ -141,11 +149,43 @@ void lab_radio_stop(void) {
     }
 }
 
+static bool all_up(const struct packet *p) {
+    if (p->error)
+        return false;
+    for (unsigned i = 0; i < SLOTS; i++)
+        if (p->slot[i].id)
+            return false;
+    return true;
+}
+
+// Caller holds lock. Only a valid empty sample can start a new epoch.
+static void enqueue(const struct packet *p) {
+    if (!synced && !all_up(p))
+        return;
+    struct packet item = *p;
+    if (!synced)
+        item.flags |= SYNC;
+    item.enqueue_us = now_us();
+    item.epoch = epoch;
+    item.overflow = q.overflow;
+    enum policy strategy = policy;
+    if (policy == ADAPTIVE) {
+        update_delivery(&delivery, &q, item.enqueue_us, link_budget(item.interval), outstanding,
+                        atomic_clear(&delayed));
+        strategy = delivery.reason ? LATEST : ALL;
+    }
+    synced = offer(&q, &item, strategy);
+    if (!synced)
+        clear_queue();
+    k_sem_give(&wake);
+}
+
 void lab_radio_offer(struct packet *p) {
     k_mutex_lock(&lock, K_FOREVER);
     struct bt_conn *c = authorized && peer ? bt_conn_ref(peer) : NULL;
     uint32_t generation = epoch;
     k_mutex_unlock(&lock);
+    p->mtu = p->interval = 0;
     if (!c)
         return;
     struct bt_conn_info info;
@@ -156,29 +196,8 @@ void lab_radio_offer(struct packet *p) {
     if (ready)
         p->interval = info.le.interval;
     k_mutex_lock(&lock, K_FOREVER);
-    if (ready && generation == epoch && peer == c && authorized) {
-        bool empty = !p->error;
-        for (unsigned i = 0; i < SLOTS; i++)
-            empty = empty && !p->slot[i].id;
-        if (synced || empty) {
-            struct packet item = *p;
-            if (!synced)
-                item.flags |= SYNC;
-            item.enqueue_us = now_us();
-            item.epoch = epoch;
-            item.overflow = q.overflow;
-            enum policy strategy = policy;
-            if (policy == ADAPTIVE) {
-                update_delivery(&delivery, &q, item.enqueue_us, link_budget(item.interval),
-                                outstanding, atomic_clear(&delayed));
-                strategy = delivery.reason ? LATEST : ALL;
-            }
-            synced = offer(&q, &item, strategy);
-            if (!synced)
-                clear_queue();
-            k_sem_give(&wake);
-        }
-    }
+    if (ready && generation == epoch && peer == c && authorized)
+        enqueue(p);
     k_mutex_unlock(&lock);
     bt_conn_unref(c);
 }
@@ -188,7 +207,8 @@ void lab_radio_offer(struct packet *p) {
 struct pending {
     uint32_t id, epoch, seq;
 };
-static struct pending sent[16];
+BUILD_ASSERT(CONFIG_TPS43_MAX_IN_FLIGHT <= CONFIG_BT_CONN_TX_MAX);
+static struct pending sent[CONFIG_BT_CONN_TX_MAX];
 static uint32_t submission;
 static void completed(struct bt_conn *c, void *user) {
     uint32_t id = (uintptr_t)user;
@@ -203,42 +223,92 @@ static void completed(struct bt_conn *c, void *user) {
     k_mutex_unlock(&lock);
     k_sem_give(&wake);
 }
+// Serialize start/stop without taking the queue lock across a Zephyr call.
+static void advertise(void) {
+    k_mutex_lock(&adv_lock, K_FOREVER);
+    k_mutex_lock(&lock, K_FOREVER);
+    bool start = enabled && !peer && !advertising;
+    if (start)
+        advertising = true;
+    k_mutex_unlock(&lock);
+    int rc =
+        start ? bt_le_adv_start(BT_LE_ADV_CONN_FAST_1, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd)) : 0;
+    k_mutex_unlock(&adv_lock);
+    if (rc) {
+        k_mutex_lock(&lock, K_FOREVER);
+        advertising = false;
+        k_mutex_unlock(&lock);
+        k_msleep(100);
+    }
+}
+
+// With lock held, decide whether the sender should wait for a deadline,
+// a new sample or the next callback. Transition frames bypass pacing.
+static k_timeout_t send_delay(uint32_t last) {
+    if (!enabled || !q.count)
+        return K_FOREVER;
+    uint32_t now = now_us();
+    uint32_t budget = link_budget(front(&q)->interval);
+    if (policy == ADAPTIVE && now - front(&q)->enqueue_us > budget)
+        pressure(&delivery, now, BACKLOG);
+    bool conserve = policy == ADAPTIVE && delivery.reason;
+    if (conserve)
+        prune(&delivery, &q, now, budget);
+    bool parallel = policy == ALL || (policy == ADAPTIVE && !conserve);
+    if (!q.count || outstanding >= (parallel ? CONFIG_TPS43_MAX_IN_FLIGHT : 1))
+        return K_FOREVER;
+    uint32_t spacing = conserve ? budget : policy == COALESCE ? CONFIG_TPS43_COALESCE_US : 0;
+    uint32_t elapsed = now - last;
+    if (q.count == 1 && !edge(front(&q)) && elapsed < spacing)
+        return K_USEC(spacing - elapsed);
+    return K_NO_WAIT;
+}
+
+static int notify(struct bt_conn *c, struct packet *p, uint32_t id, bool adaptive) {
+    struct bt_gatt_notify_params params = {.attr = &lab_svc.attrs[2],
+                                           .data = p,
+                                           .len = sizeof *p,
+                                           .func = completed,
+                                           .user_data = (void *)(uintptr_t)id};
+    int rc = bt_gatt_notify_cb(c, &params);
+    // A transient buffer shortage should not throw away an ordered lift.
+    // Only this sender can submit. Retain order and bound retries.
+    for (unsigned retry = 0; adaptive && (rc == -ENOMEM || rc == -EAGAIN) && retry < 3; ++retry) {
+        k_mutex_lock(&lock, K_FOREVER);
+        bool current = epoch == p->epoch && peer == c && authorized;
+        if (current)
+            pressure(&delivery, now_us(), TX_BUSY);
+        k_mutex_unlock(&lock);
+        if (!current)
+            break;
+        k_msleep(2);
+        k_mutex_lock(&lock, K_FOREVER);
+        current = epoch == p->epoch && peer == c && authorized;
+        k_mutex_unlock(&lock);
+        if (!current)
+            break;
+        rc = bt_gatt_notify_cb(c, &params);
+    }
+
+    return rc;
+}
+
 static void transmit(void *a, void *b, void *d) {
     uint32_t last = 0;
     for (;;) {
         k_mutex_lock(&lock, K_FOREVER);
         if (enabled && !peer && !advertising) {
-            advertising = true;
             k_mutex_unlock(&lock);
-            int rc = bt_le_adv_start(BT_LE_ADV_CONN_FAST_1, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
-            k_mutex_lock(&lock, K_FOREVER);
-            bool stop = !enabled;
-            if (rc || stop)
-                advertising = false;
-            k_mutex_unlock(&lock);
-            if (stop)
-                bt_le_adv_stop();
-            if (rc)
-                k_msleep(100);
+            advertise();
             continue;
         }
-        uint32_t now = now_us();
+        k_timeout_t delay = send_delay(last);
+        if (!K_TIMEOUT_EQ(delay, K_NO_WAIT)) {
+            k_mutex_unlock(&lock);
+            k_sem_take(&wake, delay);
+            continue;
+        }
         bool adaptive = policy == ADAPTIVE;
-        uint32_t budget = q.count ? link_budget(front(&q)->interval) : 15000;
-        if (adaptive && q.count && now - front(&q)->enqueue_us > budget)
-            pressure(&delivery, now, BACKLOG);
-        bool conserve = adaptive && delivery.reason;
-        if (conserve)
-            prune(&delivery, &q, now, budget);
-        unsigned limit = (policy == ALL || (adaptive && !conserve)) ? 6 : 1;
-        uint32_t spacing = conserve ? budget : policy == COALESCE ? 12000 : 0;
-        uint32_t elapsed = now - last;
-        bool hold = q.count == 1 && !edge(front(&q)) && elapsed < spacing;
-        if (!enabled || !q.count || outstanding >= limit || hold) {
-            k_mutex_unlock(&lock);
-            k_sem_take(&wake, hold ? K_USEC(spacing - elapsed) : K_FOREVER);
-            continue;
-        }
         struct packet p = *front(&q);
         p.depth = q.count + outstanding;
         pop(&q);
@@ -256,31 +326,7 @@ static void transmit(void *a, void *b, void *d) {
         k_mutex_unlock(&lock);
         p.submit_us = last = now_us();
         seal(&p);
-        struct bt_gatt_notify_params params = {.attr = &lab_svc.attrs[2],
-                                               .data = &p,
-                                               .len = sizeof p,
-                                               .func = completed,
-                                               .user_data = (void *)(uintptr_t)id};
-        int rc = bt_gatt_notify_cb(c, &params);
-        // A transient buffer shortage should not throw away an ordered lift.
-        // Only this sender can submit. Retain order and bound retries.
-        for (unsigned retry = 0; adaptive && (rc == -ENOMEM || rc == -EAGAIN) && retry < 3;
-             ++retry) {
-            k_mutex_lock(&lock, K_FOREVER);
-            bool current = epoch == p.epoch && peer == c && authorized;
-            if (current)
-                pressure(&delivery, now_us(), TX_BUSY);
-            k_mutex_unlock(&lock);
-            if (!current)
-                break;
-            k_msleep(2);
-            k_mutex_lock(&lock, K_FOREVER);
-            current = epoch == p.epoch && peer == c && authorized;
-            k_mutex_unlock(&lock);
-            if (!current)
-                break;
-            rc = bt_gatt_notify_cb(c, &params);
-        }
+        int rc = notify(c, &p, id, adaptive);
         if (rc) {
             k_mutex_lock(&lock, K_FOREVER);
             if (epoch == p.epoch) {

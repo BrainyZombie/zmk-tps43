@@ -1,0 +1,3 @@
+description: Right TPS43 IQS572 polled by the capture application
+compatible: "azoteq,iqs572-lab"
+include: i2c-device.yaml

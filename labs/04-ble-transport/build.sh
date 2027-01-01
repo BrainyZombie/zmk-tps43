@@ -9,8 +9,8 @@ source env.sh
   fi
   git apply --reverse --check "$LAB_ROOT/zmk.patch"
   west build -s app -d "$LAB_ROOT/build/right" -b nice_nano@2.0.0/nrf52840/zmk -- \
-    -DLAB="$LAB_ROOT/firmware" -DKEYMAP_FILE="$LAB_ROOT/firmware/lab.keymap" \
-    -DEXTRA_CONF_FILE="$LAB_ROOT/firmware/prj.conf"
+    -DZMK_EXTRA_MODULES="$LAB_ROOT/firmware" -DLAB="$LAB_ROOT/firmware" -DKEYMAP_FILE="$LAB_ROOT/firmware/lab.keymap" \
+    -DEXTRA_CONF_FILE="$LAB_ROOT/firmware/prj.conf;$LAB_ROOT/firmware/tps43.conf"
 )
 python verify.py
 python tests/arm.py

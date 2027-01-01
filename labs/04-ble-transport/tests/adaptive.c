@@ -3,16 +3,16 @@
 #include <assert.h>
 #include <stdio.h>
 int main(void) {
-    const uint8_t rates[] = {0, 6, 0, 50, 0, 50, 0, 80, 0, 160};
-    assert(poll_period(FIXED, 4, 160, true, false, rates) == 8000);
+    const uint8_t rates[] = {6, 50, 50, 80, 160};
+    assert(poll_period(FIXED, 4, 160, true, false, rates) == CONFIG_TPS43_IDLE_FLOOR_US);
     assert(poll_period(FOLLOW, 4, 160, true, false, rates) == 160000);
     assert(poll_period(FOLLOW, 2, 50, true, false, rates) == 50000);
     assert(poll_period(FOLLOW, 3, 50, true, false, rates) == 80000);
-    assert(poll_period(FOLLOW, 0, 8, true, true, rates) == 7500);
-    assert(poll_period(FOLLOW, 0, 160, true, true, rates) == 3500);
-    assert(poll_period(FOLLOW, 4, 160, false, false, rates) == 8000);
-    assert(poll_period(FOLLOW, 1, 50, true, true, rates) == 8000);
-    const uint8_t deep[] = {0, 6, 0, 50, 0, 50, 0, 80, 0, 250};
+    assert(poll_period(FOLLOW, 0, 8, true, true, rates) == 8000 - CONFIG_TPS43_ACTIVE_LEAD_US);
+    assert(poll_period(FOLLOW, 0, 160, true, true, rates) == CONFIG_TPS43_ACTIVE_FLOOR_US);
+    assert(poll_period(FOLLOW, 4, 160, false, false, rates) == CONFIG_TPS43_IDLE_FLOOR_US);
+    assert(poll_period(FOLLOW, 1, 50, true, true, rates) == CONFIG_TPS43_IDLE_FLOOR_US);
+    const uint8_t deep[] = {6, 50, 50, 80, 250};
     assert(poll_period(FOLLOW, 4, 250, true, false, deep) == 250000);
     struct delivery d = {0};
     struct backlog q = {0};
@@ -35,9 +35,10 @@ int main(void) {
     prune(&d, &q, t + 20000, 15000);
     assert(d.expired == 3 && q.count == 1 && front(&q)->seq == 5);
     pop(&q);
-    update_delivery(&d, &q, t + 2017999, 15000, 0, false);
+    uint32_t restore = t + 18000 + 1000u * CONFIG_TPS43_RECOVERY_MS;
+    update_delivery(&d, &q, restore - 1, 15000, 0, false);
     assert(d.reason == BACKLOG);
-    update_delivery(&d, &q, t + 2018000, 15000, 0, false);
+    update_delivery(&d, &q, restore, 15000, 0, false);
     assert(!d.reason && d.switches == 2);
     update_delivery(&d, &q, 100, 15000, 0, true);
     assert(d.reason == HOST_DELAY);

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from capture import find
-from live import DEFAULT, allowed
 from monitor import Timing, elapsed
+from settings import DEFAULT_PROFILE, Profile
 from wire import MAGIC, SIZE, checked, decode, extract
 
 
@@ -69,11 +69,14 @@ class TestProtocol(unittest.TestCase):
         self.assertEqual(list(extract(buf)), [])
         buf.extend(data[2:])
         self.assertEqual(list(extract(buf)), [None, data])
-        self.assertTrue(allowed(DEFAULT))
-        self.assertFalse(allowed(DEFAULT[:-1] + [1]))
+        self.assertEqual(Profile.from_values(DEFAULT_PROFILE.values()), DEFAULT_PROFILE)
+        with self.assertRaises(ValueError):
+            Profile.from_values(
+                DEFAULT_PROFILE.values()[:6] + [1] + DEFAULT_PROFILE.idle()
+            )
 
     def test_relative_clock_and_loss(self):
-        t = Timing(DEFAULT, "compare", "latest")
+        t = Timing(DEFAULT_PROFILE.touch(), "compare", "latest")
         for seq, serial, replaced, epoch in [
             (1, 1, 0, 1),
             (4, 2, 2, 1),
@@ -134,13 +137,13 @@ class TestProtocol(unittest.TestCase):
 
 class TestPressure(unittest.TestCase):
     def test_feedback(self):
-        t = Timing(DEFAULT, "compare", "adaptive")
+        t = Timing(DEFAULT_PROFILE.touch(), "compare", "adaptive")
         for i, delay in enumerate([48, 5, 46, 6, 56], 1):
             t.add(decode(frame(i), "usb", i * 60_000_000, 54))
             t.add(decode(frame(i, i), "ble", i * 60_000_000 + delay * 1_000_000, 54))
             self.assertEqual(t.pressure, i == 5)
         self.assertEqual(t.totals["host_pressure"], 1)
-        t = Timing(DEFAULT, "ble", "adaptive")
+        t = Timing(DEFAULT_PROFILE.touch(), "ble", "adaptive")
         for i in range(1, 20):
             t.add(decode(frame(i, i), "ble", i * 10_000_000, 54))
         self.assertFalse(t.pressure)
@@ -150,11 +153,11 @@ class TestPressure(unittest.TestCase):
         self.assertEqual(t.totals["host_pressure"], 1)
 
     def test_no_false_alarm(self):
-        t = Timing(DEFAULT, "compare", "adaptive")
+        t = Timing(DEFAULT_PROFILE.touch(), "compare", "adaptive")
         for i in range(1, 20):
             t.observe_delay(i * 300_000_000, 80)
         self.assertFalse(t.pressure)
-        t = Timing(DEFAULT, "compare", "all")
+        t = Timing(DEFAULT_PROFILE.touch(), "compare", "all")
         for i in range(1, 20):
             t.observe_delay(i * 30_000_000, 80)
         self.assertFalse(t.pressure)

@@ -2,7 +2,7 @@
 
 > **Archived experiment.** This record describes the original bench setup. See the [experiment index](../../docs/experiments.md) for omitted files and recovery requirements. Use the [current firmware](../../README.md) for the keyboard.
 
-The right runs 4B4. See [Idle tuning](#idle-tuning), the [4B3 adaptive measurements](ADAPTIVE.md) and the [original comparison](HANDOFF.md). This is a diagnostic GATT peripheral and CDC application. There is no HID, key scanner, split link, gesture output or host input injection. The Mac displays contacts in a local WebKit window. No web server runs.
+The right runs 4B4. The [4B5 configuration and architecture pass](CONFIGURATION.md) is tested offline. See [Idle tuning](#idle-tuning), the [4B3 adaptive measurements](ADAPTIVE.md) and the [original comparison](HANDOFF.md). This is a diagnostic GATT peripheral and CDC application. There is no HID, key scanner, split link, gesture output or host input injection. The Mac displays contacts in a local WebKit window. No web server runs.
 
 ## Run
 
@@ -12,7 +12,7 @@ Keep the confirmed right controller on USB for power, configuration, heartbeat a
 - **BLE** sends contact data only through GATT. **Compare** overlays blue BLE rings on green USB contacts. The middle panel follows USB in Compare. The label B3 · 7 means slot 3, ID 7. Labels and the sidebar number slots starting at one. The legend tracks each stream's last received sequence. The lag graph identifies the latest matched pair. Relative arrival can be negative. Freeze pauses rendering only.
 - Bluetooth requires Mac permission and may show a pairing prompt. The service is 43EC0400-44AA-49B8-ACE1-4447EC325BB1, with a single write/notify characteristic ending in 0401 in the first group. The viewer filters advertisements by UUID and a per-run T4 name. It writes a fresh 16-byte token from USB on the encrypted link. This is a trusted-bench protocol. The separate lab address is fixed and LE Secure Connections Just Works has no authenticated MITM protection. No bond is stored. No Bluetooth action can reset the board.
 - After subscription or reconnect, lift all fingers. The first notification in each epoch is a valid empty measurement. Held fingers are suppressed until then. A connection needs ATT MTU 179 or larger. Reconnect with Stop and Start if permission or the initial connection failed. Disconnected and stale contact displays clear automatically.
-- **Tune** changes only bounded volatile settings. The default is 390 kHz, 6 ms target, split 8, filter 09, touch 13/9, palm 15. Apply verifies readback twice and starts a new run. Save current stores the numbers locally. **Axes** estimates spacing during repeated two-to-one merges, using the reference lab's procedure. Neither display rotation (180° initially) nor mirror changes sensor coordinates.
+- **Tune** changes only bounded volatile settings. The default is 390 kHz, 6 ms target, split 8, filter 09, touch 13, release 9 and palm 15. The two touch thresholds can be tuned separately. Release must be lower than touch. Apply verifies readback twice and starts a new run. Save current stores the numbers locally. **Axes** estimates spacing during repeated two-to-one merges, using the reference lab's procedure. Neither display rotation (180° initially) nor mirror changes sensor coordinates.
 - For each test leave the pad empty initially. Move one, two and three widely spaced fingers for at least five seconds each. Arrange three in a triangle. Lift one as the others move and finally lift all. Keep the same profile across USB, Compare and BLE. Try all four policies with equivalent motion. Adaptive is selected by default.
 
 ## Idle tuning
@@ -21,15 +21,15 @@ Open **Idle**. Leave Polling on **Follow** to have the controller follow the sen
 
 | Stage | Default scan | Default stay | Adjustable stay |
 |---|---:|---:|---:|
-| Idle | 50 ms | 10 s | 1–240 s |
-| Low power (LP1) | 80 ms | 20 s | 20–1,200 s in 20 s steps |
+| Idle | 50 ms | 60 s | 1–240 s |
+| Low power (LP1) | 150 ms | 240 s | 20–1,200 s in 20 s steps |
 | Deep idle (LP2) | 250 ms | Until wake | — |
 
-Each interval is independently adjustable from 10 to 250 ms in 5 ms steps. These are targets. Faster stages can consume more power and slower ones may delay wake. For a first trial, try 25 ms in Idle and leave LP1 and LP2 alone. To defer deep idle for about two minutes after entering Idle, set Idle to 20 seconds and LP1 to 100 seconds.
+The current [profile](firmware/tps43.conf) enters LP1 after one minute and reaches deep idle after five minutes from entering Idle. Each interval is independently adjustable from 10 to 250 ms in 5 ms steps. These are targets. Faster stages can consume more power and slower ones may delay wake. For a first trial, try 25 ms in Idle and leave LP1 and LP2 alone. To defer deep idle for about two minutes after entering Idle, set Idle to 20 seconds and LP1 to 100 seconds.
 
 Set values before **Start**, or lift all fingers and use **Apply** during a run. Apply starts a new measurement, verifies sensor readback and reconnects Bluetooth. macOS may ask to connect again. USB mode is convenient for repeated changes. **Save current** remembers the applied touch and idle settings on this Mac. Previously saved seven-number touch profiles load with the default schedule. **Defaults** in Idle stages the default schedule only. **Saved** in Idle stages the saved schedule only. Apply or Start to use the staged values. Restore defaults before downgrading to a previous lab image with stricter sensor checks.
 
-Fixed uses the original controller polling floors with the selected sensor settings. To reproduce the older fixed baseline use LP2 at 160 ms. The sensor uses volatile cycle registers 057E–0583 and timers 0586–0587, with readback before streaming. See [Azoteq IQS5xx-B000 sections 4.1–4.2](https://www.azoteq.com/images/stories/pdf/iqs5xx-b000_trackpad_datasheet.pdf#page=20) and [page 33](https://www.azoteq.com/images/stories/pdf/iqs5xx-b000_trackpad_datasheet.pdf#page=33).
+Fixed uses the original controller polling floors with the selected sensor settings. To reproduce the older fixed baseline set Idle, LP1 and LP2 to 50, 80 and 160 ms with durations of 10 and 20 seconds. The sensor uses volatile cycle registers 057E–0583 and timers 0586–0587, with readback before streaming. See [Azoteq IQS5xx-B000 sections 4.1–4.2](https://www.azoteq.com/images/stories/pdf/iqs5xx-b000_trackpad_datasheet.pdf#page=20) and [page 33](https://www.azoteq.com/images/stories/pdf/iqs5xx-b000_trackpad_datasheet.pdf#page=33).
 
 In Adaptive mode, use **Test fallback** to send a single synthetic congestion hint. **Reset counters** clears only the footer retry group for the current view. See [the counter definitions](ADAPTIVE.md).
 
@@ -61,7 +61,7 @@ Setup uses pinned ZMK 603bc3c75759ae59ead26d7e772f91157833a2e8 and Zephyr 10ba6d
 
 **Every experimental image, including reduced probes, must retain USB CDC restart and direct UF2 entry without a working sensor, radio, matrix, viewer or input.** For the confirmed right nice!nano UF2 0.6.0 only, restart sets volatile GPREGRET[0] to 00 and bootloader sets 57 after a CRC acknowledgement and 250 ms delay. Both call SYS_REBOOT_WARM. The sensor has no role. The serial handler runs separately and always accepts stop and recovery. DTR loss or 2.5 seconds without heartbeats cancels acquisition. The physical switch is unreliable and is a fallback if USB or the app fails.
 
-Before migrating from confirmed capture v6, close the reference viewer and run `python capture.py pin-confirmed-right-v6` in this lab. This stores only a local hash. The v6 client in the wired lab handles its reset. For 4B1 through 4B4, stop streaming before using `python capture.py restart` or `python capture.py bootloader` from this lab. The viewer needs 4B4. The control client verifies the unique USB product, VID/PID, CDC classes, matching serial hash, port and firmware reply. Do not clear or transfer this pin to a different board.
+Before migrating from confirmed capture v6, close the reference viewer and run `python capture.py pin-confirmed-right-v6` in this lab. This stores only a local hash. The v6 client in the wired lab handles its reset. For 4B1 through 4B5, stop streaming before using `python capture.py restart` or `python capture.py bootloader` from this lab. The viewer supports 4B4 and 4B5. The control client verifies the unique USB product, VID/PID, CDC classes, matching serial hash, port and firmware reply. Do not clear or transfer this pin to a different board.
 
 Before any authorized installation, rerun verify.py and tests/arm.py against that build, compare the exact UF2, check the physical side and confirm the sole NICENANO at the matched USB port. Verify INFO_UF2.TXT for nRF52840-nicenano, bootloader 0.6.0 and S140 6.1.1. Only copy the application UF2. Test both recovery commands and record re-enumeration. Never erase, copy the device export or write settings. The lab limits images to 26000–6DFFF, inside the original application. MBR/S140 below 26000, settings EC000–F3FFF and boot F4000–FFFFF are excluded. Original settings and bonds have no independent readback. Do not operate on the left or spare.
 

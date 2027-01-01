@@ -15,6 +15,10 @@
     compatible = "nordic,nrf-twim";
     clock-frequency = <100000>;
     zephyr,deferred-init;
+    pad: trackpad@74 {
+        compatible = "azoteq,iqs572-lab";
+        reg = <0x74>;
+    };
     status = "okay";
 };
 / {

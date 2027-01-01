@@ -1,0 +1,130 @@
+menu "TPS43 capture lab"
+
+menu "Right sensor profile"
+
+config TPS43_BUS_KHZ
+    int "Active TWIM speed in kHz (100, 250, 390)"
+    range 100 390
+
+config TPS43_ACTIVE_MS
+    int "Active scan target (ms)"
+    range 5 20
+
+config TPS43_SPLIT
+    int "Finger split factor"
+    range 0 12
+
+config TPS43_FILTER
+    int "Position filter (8 off, 9 light, 10 average, 11 default)"
+    range 8 11
+
+config TPS43_TOUCH_SET
+    int "Touch threshold multiplier"
+    range 8 32
+
+config TPS43_TOUCH_CLEAR
+    int "Release threshold multiplier (below touch)"
+    range 1 31
+
+config TPS43_PALM
+    int "Palm threshold"
+    range 8 64
+
+config TPS43_FOLLOW
+    bool "Follow the sensor's previous cycle"
+
+config TPS43_IDLE_MS
+    int "Idle scan period (ms, step 5)"
+    range 10 250
+
+config TPS43_LP1_MS
+    int "Low power scan period (ms, step 5)"
+    range 10 250
+
+config TPS43_LP2_MS
+    int "Deep idle scan period (ms, step 5)"
+    range 10 250
+
+config TPS43_IDLE_SECONDS
+    int "Seconds in Idle before LP1"
+    range 1 240
+
+config TPS43_LP1_SECONDS
+    int "Seconds in LP1 before LP2 (step 20)"
+    range 20 1200
+
+endmenu
+
+menu "Acquisition"
+
+config TPS43_RETRY_US
+    int "I2C wake retry delay (us)"
+    range 150 1000
+    default 220
+
+config TPS43_ACTIVE_FLOOR_US
+    int "Active fallback poll period (us)"
+    range 3500 5000
+    default 3500
+
+config TPS43_IDLE_FLOOR_US
+    int "Fixed idle and fault poll period (us)"
+    range 5000 20000
+    default 8000
+
+config TPS43_ACTIVE_LEAD_US
+    int "Active poll lead for whole-ms cycle quantization (us)"
+    range 0 1500
+    default 500
+
+config TPS43_MAX_FAULTS
+    int "Consecutive bus faults before halting a stream"
+    range 1 20
+    default 5
+
+endmenu
+
+menu "BLE delivery"
+
+config TPS43_QUEUE_SIZE
+    int "Pending sample capacity"
+    range 8 128
+    default 32
+
+config TPS43_MAX_IN_FLIGHT
+    int "Concurrent all-frame submissions"
+    range 2 12
+    default 6
+
+config TPS43_QUEUE_PRESSURE
+    int "Pending samples before fallback"
+    range 1 TPS43_QUEUE_SIZE
+    default 3
+
+config TPS43_TX_PRESSURE
+    int "Outstanding callbacks before fallback"
+    range 1 TPS43_MAX_IN_FLIGHT
+    default 4
+
+config TPS43_MIN_BUDGET_US
+    int "Minimum adaptive motion budget (us)"
+    range 7500 30000
+    default 15000
+
+config TPS43_MAX_BUDGET_US
+    int "Maximum adaptive motion budget (us)"
+    range TPS43_MIN_BUDGET_US 100000
+    default 30000
+
+config TPS43_RECOVERY_MS
+    int "Quiet time before restoring all frames (ms)"
+    range 100 30000
+    default 2000
+
+config TPS43_COALESCE_US
+    int "Fixed coalescing period (us)"
+    range 1000 100000
+    default 12000
+
+endmenu
+endmenu

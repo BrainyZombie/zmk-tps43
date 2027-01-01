@@ -4,6 +4,14 @@ import math
 from collections import Counter, defaultdict, deque
 from statistics import median, pstdev
 
+# Host timing policy. The firmware has its own independent backlog checks.
+HISTORY_LIMIT = 8000
+WINDOW_NS = 2_000_000_000
+PRESSURE_SAMPLES = 3
+PRESSURE_WINDOW_NS = 500_000_000
+PRESSURE_COOLDOWN_NS = 350_000_000
+PRESSURE_FLOOR_MS = 35
+
 
 def stats(xs):
     if not xs:
@@ -32,16 +40,16 @@ class Timing:
         self.prev = {}
         self.totals = Counter()
         self.recent = defaultdict(lambda: deque(maxlen=1000))
-        self.spans = defaultdict(lambda: deque(maxlen=8000))
+        self.spans = defaultdict(lambda: deque(maxlen=HISTORY_LIMIT))
         self.unmatched = {}
         self.pending = {}
         self.last_pair = None
         self.pressure = False
-        self.slow = deque(maxlen=3)
+        self.slow = deque(maxlen=PRESSURE_SAMPLES)
         self.next_signal = 0
         self.poll = {}
         self.reasons = Counter()
-        self.match_by_count = defaultdict(lambda: deque(maxlen=8000))
+        self.match_by_count = defaultdict(lambda: deque(maxlen=HISTORY_LIMIT))
         self.links = Counter()
         self.last_done = None
         self.link = {}
@@ -57,14 +65,17 @@ class Timing:
         if (
             self.policy != "adaptive"
             or ns < self.next_signal
-            or ms <= max(35, 2 * self.link.get("interval_ms", 15))
+            or ms <= max(PRESSURE_FLOOR_MS, 2 * self.link.get("interval_ms", 15))
         ):
             return
         self.slow.append(ns)
-        if len(self.slow) == 3 and ns - self.slow[0] <= 500_000_000:
+        if (
+            len(self.slow) == PRESSURE_SAMPLES
+            and ns - self.slow[0] <= PRESSURE_WINDOW_NS
+        ):
             self.pressure = True
             self.totals["host_pressure"] += 1
-            self.next_signal = ns + 350_000_000
+            self.next_signal = ns + PRESSURE_COOLDOWN_NS
             self.slow.clear()
 
     def pair(self, r):
@@ -109,113 +120,11 @@ class Timing:
         if p:
             self.measure(src + "_interval_ms", ns, (ns - p["ns"]) / 1e6)
         if src == "ble":
-            if self.mode == "ble" and p:
-                self.observe_delay(
-                    ns, (ns - p["ns"]) / 1e6 - (r["us"] - p["us"]) / 1000
-                )
-            for k in ("replaced", "overflow", "rejected", "expired", "switches"):
-                c[k] = r[k]
-            reason = ("All", "Queue", "Mac delay", "TX busy")[r["reason"]]
-            self.reasons[reason] += 1
-            self.link = {
-                "reason": reason,
-                "interval_ms": r["interval"] * 1.25,
-                "mtu": r["mtu"],
-                "depth": r["depth"],
-                "epoch": r["epoch"],
-            }
-            self.links[f"{r['interval'] * 1.25}ms/{r['mtu']}"] += 1
-            if (
-                p
-                and r["mode"] == 0
-                and p["mode"] == 0
-                and not (r["error"] or p["error"])
-                and active(r)
-                and len(active(r)) == len(active(p))
-            ):
-                self.spans[f"ble_{len(active(r))}_interval_ms"].append(
-                    (ns - p["ns"]) / 1e6
-                )
-            self.measure("depth", ns, r["depth"])
-            self.measure("read_to_enqueue_ms", ns, elapsed(r["enqueue"], r["us"]))
-            self.measure("queue_ms", ns, elapsed(r["submit"], r["enqueue"]))
-            self.pending[r["seq"]] = r["submit"]
-            if len(self.pending) > 256:
-                self.pending.pop(next(iter(self.pending)))
-            done = r["doneSeq"]
-            if done in self.pending and done != self.last_done:
-                self.measure(
-                    "submit_to_callback_ms",
-                    ns,
-                    elapsed(r["done"], self.pending.pop(done)),
-                )
-                self.last_done = done
-            if (
-                p
-                and r["seq"] - p["seq"]
-                != r["serial"]
-                - p["serial"]
-                + r["replaced"]
-                - p["replaced"]
-                + r["expired"]
-                - p["expired"]
-            ):
-                c["unexplained_gap_events"] += 1
+            self._record_delivery(r, p)
         if self.mode == "compare":
             self.pair(r)
         if src == self.source:
-            self.poll = {
-                "cadence": r["cadence"],
-                "lp2": r["lp2"],
-                "period_ms": r["period"] / 1000,
-            }
-            if p and not (p["error"] or r["error"]) and r["seq"] == p["seq"] + 1:
-                if p["mode"] == r["mode"]:
-                    self.spans[f"mode_{r['mode']}_interval_ms"].append(
-                        (r["us"] - p["us"]) / 1000
-                    )
-                elif r["mode"] == 0:
-                    self.spans["observed_wake_gap_ms"].append(
-                        (r["us"] - p["us"]) / 1000
-                    )
-            for k in (
-                "palms",
-                "bus",
-                "retries",
-                "retry_failed",
-                "immediate",
-                "missedTotal",
-                "valid",
-                "short",
-            ):
-                c[k] = r[k]
-            c["samples"] = r["seq"]
-            if r["error"]:
-                c["observed_" + r["error"]] += 1
-            self.recent["valid"].append((ns, (r["us"], r["valid"])))
-            if p and r["seq"] == p["seq"] + 1 and not (r["error"] or p["error"]):
-                self.measure("read_ms", ns, (r["us"] - p["us"]) / 1000)
-            n = len(active(r))
-            if (
-                n
-                and not r["error"]
-                and r["mode"] == 0
-                and p
-                and not p["error"]
-                and p["mode"] == 0
-                and len(active(p)) == n
-                and not r["lost"]
-                and r["valid"] - p["valid"] == r["seq"] - p["seq"]
-            ):
-                # Cumulative counters retain the source rate when BLE coalesces motion.
-                self.spans[f"active_{n}"].append(
-                    (
-                        (r["us"] - p["us"]),
-                        r["seq"] - p["seq"],
-                        r["cycle"],
-                        r["missedTotal"] - p["missedTotal"],
-                    )
-                )
+            self._record_acquisition(r, p)
         if not r["error"]:
             for point in r["points"]:
                 if point[2] in (0, 3):
@@ -224,10 +133,114 @@ class Timing:
                         c[src + "_partial"] += 1
         return True
 
+    def _record_delivery(self, r, p):
+        ns, c = r["ns"], self.totals
+        if self.mode == "ble" and p:
+            self.observe_delay(ns, (ns - p["ns"]) / 1e6 - (r["us"] - p["us"]) / 1000)
+        for k in ("replaced", "overflow", "rejected", "expired", "switches"):
+            c[k] = r[k]
+        reason = ("All", "Queue", "Mac delay", "TX busy")[r["reason"]]
+        self.reasons[reason] += 1
+        self.link = {
+            "reason": reason,
+            "interval_ms": r["interval"] * 1.25,
+            "mtu": r["mtu"],
+            "depth": r["depth"],
+            "epoch": r["epoch"],
+        }
+        self.links[f"{r['interval'] * 1.25}ms/{r['mtu']}"] += 1
+        if (
+            p
+            and r["mode"] == 0
+            and p["mode"] == 0
+            and not (r["error"] or p["error"])
+            and active(r)
+            and len(active(r)) == len(active(p))
+        ):
+            self.spans[f"ble_{len(active(r))}_interval_ms"].append((ns - p["ns"]) / 1e6)
+        self.measure("depth", ns, r["depth"])
+        self.measure("read_to_enqueue_ms", ns, elapsed(r["enqueue"], r["us"]))
+        self.measure("queue_ms", ns, elapsed(r["submit"], r["enqueue"]))
+        self.pending[r["seq"]] = r["submit"]
+        if len(self.pending) > 256:
+            self.pending.pop(next(iter(self.pending)))
+        done = r["doneSeq"]
+        if done in self.pending and done != self.last_done:
+            self.measure(
+                "submit_to_callback_ms",
+                ns,
+                elapsed(r["done"], self.pending.pop(done)),
+            )
+            self.last_done = done
+        if (
+            p
+            and r["seq"] - p["seq"]
+            != r["serial"]
+            - p["serial"]
+            + r["replaced"]
+            - p["replaced"]
+            + r["expired"]
+            - p["expired"]
+        ):
+            c["unexplained_gap_events"] += 1
+
+    def _record_acquisition(self, r, p):
+        ns, c = r["ns"], self.totals
+        self.poll = {
+            "cadence": r["cadence"],
+            "lp2": r["lp2"],
+            "period_ms": r["period"] / 1000,
+        }
+        if p and not (p["error"] or r["error"]) and r["seq"] == p["seq"] + 1:
+            if p["mode"] == r["mode"]:
+                self.spans[f"mode_{r['mode']}_interval_ms"].append(
+                    (r["us"] - p["us"]) / 1000
+                )
+            elif r["mode"] == 0:
+                self.spans["observed_wake_gap_ms"].append((r["us"] - p["us"]) / 1000)
+        for k in (
+            "palms",
+            "bus",
+            "retries",
+            "retry_failed",
+            "immediate",
+            "missedTotal",
+            "valid",
+            "short",
+        ):
+            c[k] = r[k]
+        c["samples"] = r["seq"]
+        if r["error"]:
+            c["observed_" + r["error"]] += 1
+        self.recent["valid"].append((ns, (r["us"], r["valid"])))
+        if p and r["seq"] == p["seq"] + 1 and not (r["error"] or p["error"]):
+            self.measure("read_ms", ns, (r["us"] - p["us"]) / 1000)
+        n = len(active(r))
+        if (
+            n
+            and not r["error"]
+            and r["mode"] == 0
+            and p
+            and not p["error"]
+            and p["mode"] == 0
+            and len(active(p)) == n
+            and not r["lost"]
+            and r["valid"] - p["valid"] == r["seq"] - p["seq"]
+        ):
+            # Cumulative counters retain the source rate when BLE coalesces motion.
+            self.spans[f"active_{n}"].append(
+                (
+                    (r["us"] - p["us"]),
+                    r["seq"] - p["seq"],
+                    r["cycle"],
+                    r["missedTotal"] - p["missedTotal"],
+                )
+            )
+
     def snapshot(self, now):
         def window(key):
             q = self.recent[key]
-            while q and q[0][0] < now - 2_000_000_000:
+            while q and q[0][0] < now - WINDOW_NS:
                 q.popleft()
             return [x for _, x in q]
 
