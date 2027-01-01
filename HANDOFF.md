@@ -33,6 +33,12 @@ The same pinned hardware answered 5A5 after [installation](results/5a5/installed
 Both linked recovery handlers passed before installation. No independent
 flash readback. No other board operations.
 
+The [first combined check](results/5a5/idle-trial.txt) timed out with
+no observed contacts. The board remained synchronized and in deep idle
+for the entire 113-second window, with 451 additional valid scans.
+Touch disarmed automatically. This window provides no evidence for
+or against the gesture behavior of 5A5.
+
 ## 5A4 · centered Corne sample
 
 Firmware commit aa1f3c3. The only config differences from 5A3 are the
