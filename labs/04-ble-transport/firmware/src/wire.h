@@ -18,12 +18,15 @@ struct __attribute__((packed)) packet {
     uint32_t epoch, serial, replaced, overflow, rejected;
     uint32_t enqueue_us, submit_us, done_seq, done_us;
     uint16_t mtu, interval;
+    uint32_t period_us, expired, switches;
+    uint16_t lp2;
+    uint8_t cadence, reason;
     uint32_t crc;
 };
-_Static_assert(sizeof(struct packet) == 152, "wire size");
+_Static_assert(sizeof(struct packet) == 168, "wire size");
 enum { RETRY = 8, MISSED = 16, GAP = 32, SYNC = 64 };
 enum mode { USB, BLE, COMPARE };
-enum policy { ALL, LATEST, COALESCE };
+enum policy { ALL, LATEST, COALESCE, ADAPTIVE };
 
 static inline bool edge(const struct packet *p) {
     if (p->error || (p->flags & (SYNC | GAP)))
@@ -46,10 +49,10 @@ static inline void pop(struct backlog *q) {
 }
 // Replace only pending motion within the same uninterrupted contact lifetime.
 // Overflow is explicit. The caller forces resynchronization before another epoch.
-static inline bool offer(struct backlog *q, struct packet p, enum policy policy) {
+static inline bool offer(struct backlog *q, const struct packet *p, enum policy policy) {
     unsigned end = (q->head + q->count) % CAPACITY;
     unsigned prev = (end + CAPACITY - 1) % CAPACITY;
-    if (policy != ALL && q->count && !edge(&p) && !edge(&q->ring[prev])) {
+    if (policy != ALL && q->count && !edge(p) && !edge(&q->ring[prev])) {
         q->replaced++;
         end = prev;
     } else if (q->count == CAPACITY) {
@@ -57,7 +60,7 @@ static inline bool offer(struct backlog *q, struct packet p, enum policy policy)
         return false;
     } else
         q->count++;
-    p.replaced = q->replaced;
-    q->ring[end] = p;
+    q->ring[end] = *p;
+    q->ring[end].replaced = q->replaced;
     return true;
 }

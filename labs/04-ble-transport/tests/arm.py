@@ -53,7 +53,7 @@ def fifo(dev, buf, n):
 
 hook("cdc_acm_fifo_fill", fifo)
 hook(
-    next(n for n in symbols if n.startswith("k_msleep")),
+    "z_impl_k_sleep",
     lambda ms, *_: delays.append((ms, bytes(output))),
 )
 m.mem_map(0x40000000, 0x1000)
@@ -77,7 +77,7 @@ def execute(cmd, reply, magic=None):
     expected = reply + b" %08x\n" % zlib.crc32(reply)
     assert output == expected, output
     if magic is not None:
-        assert delays == [(250, expected)]
+        assert delays == [(32768 // 4, expected)], delays
         assert (
             m.reg_read(UC_ARM_REG_PC) == symbols["sys_reboot"]
             and m.reg_read(UC_ARM_REG_R0) == 0
@@ -89,7 +89,7 @@ def execute(cmd, reply, magic=None):
         assert m.mem_read(0x4000051C, 8) == b"\xaa" * 8
 
 
-execute("status", b"TPS43/4B1")
+execute("status", b"TPS43/4B2")
 execute("bootloader extra", b"ERR command")
 for state in [0, 1]:
     for cmd, magic, reply in [("bootloader", 87, b"UF2"), ("restart", 0, b"RESTART")]:
@@ -237,11 +237,12 @@ for mode, policy in [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)]:
     put("running", 1)
     m.mem_write(symbols["policy"], bytes([policy]))
     m.mem_write(
-        0x2003E000, struct.pack("<I9B16s", 42, mode, policy, 2, *DEFAULT[1:], bytes(16))
+        0x2003E000,
+        struct.pack("<I10B16s", 42, mode, policy, 2, 1, *DEFAULT[1:], bytes(16)),
     )
     call("acquire", 0x2003E000)
     line, usb = bytes(output).split(b"\n", 1)
-    assert checked(line + b"\n") == ["READY", "0000002a", "0608090d090f"]
+    assert checked(line + b"\n") == ["READY", "0000002a", "0608090d090f", "1", "160"]
     assert len(usb) == (0 if mode == 1 else 13 * SIZE), len(usb)
     for _ in range(30):
         t += 800
@@ -313,4 +314,35 @@ resync = decode(sent[-1][0], "ble", 0, 42)
 assert resync["sync"] and resync["overflow"] == 1
 print(
     "Linked disconnect, unauthorised peer, held contacts, queue overflow and fresh all-up sync passed"
+)
+
+# Run the actual adaptive sender through a USB pressure hint, a queue stall and recovery.
+m.mem_write(symbols["policy"], b"\3")
+call("clear_queue")
+t += 1000
+offer_usb(1)
+assert drain() == 1
+assert decode(sent[-1][0], "ble", 0, 42)["reason"] == 0
+m.mem_write(0x2003E000, b"lab4 pressure\0")
+call("command", 0x2003E000)
+t += 1000
+offer_usb(2)
+assert drain() == 1
+r = decode(sent[-1][0], "ble", 0, 42)
+assert r["reason"] == 2 and r["switches"] == 1
+offer_usb(4)
+offer_usb(5)
+t += 1200
+assert drain() == 0
+offer_usb(6)
+assert drain() == 1
+r = decode(sent[-1][0], "ble", 0, 42)
+assert r["reason"] == 1 and r["expired"] == 1 and r["points"][0][2] == 3
+t += 66000
+offer_usb(13)
+assert drain() == 1
+r = decode(sent[-1][0], "ble", 0, 42)
+assert not r["reason"] and r["switches"] == 2
+print(
+    "Linked adaptive sender, receiver signal, stale motion, preserved lift and recovery passed"
 )

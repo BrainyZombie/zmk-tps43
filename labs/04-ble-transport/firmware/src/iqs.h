@@ -22,3 +22,5 @@ int configure_sensor(struct probe *p, enum operation op);
 // Volatile, bounded tuning of identified B000 modules. No arbitrary register access.
 enum { PARAMS = 6 };
 int tuning(uint8_t out[PARAMS], const uint8_t *requested);
+int bus_lp2(uint16_t ms);
+int set_lp2(struct probe *p, uint16_t wanted);

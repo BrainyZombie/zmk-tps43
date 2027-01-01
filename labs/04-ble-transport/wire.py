@@ -16,8 +16,8 @@ ERRORS = [
     "mode",
     "alignment",
 ]
-MAGIC = b"T4B1"
-SIZE = 152
+MAGIC = b"T4B2"
+SIZE = 168
 META = [
     "valid",
     "missedTotal",
@@ -63,6 +63,24 @@ def decode(packet, source, ns, run):
     )
     require(session == run and seq and error < len(ERRORS), "Wrong session or flags")
     fields = dict(zip(META, struct.unpack_from("<15IHH", packet, 84), strict=True))
+    period, expired, switches, lp2, cadence, reason = struct.unpack_from(
+        "<IIIHBB", packet, 148
+    )
+    require(
+        cadence <= 3
+        and reason <= 3
+        and lp2 in (150, 160, 300)
+        and 3500 <= period <= 300000,
+        "Invalid timing fields",
+    )
+    fields.update(
+        period=period,
+        expired=expired,
+        switches=switches,
+        lp2=lp2,
+        cadence=cadence,
+        reason=reason,
+    )
     points = []
     for i in range(5):
         ident, x, y, strength, area, phase = struct.unpack_from(

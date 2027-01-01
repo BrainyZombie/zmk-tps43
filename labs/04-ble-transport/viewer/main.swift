@@ -25,7 +25,7 @@ final class Viewer: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWin
   ) {
     guard message.name == "tune", message.frameInfo.isMainFrame,
       let values = message.body as? [Int],
-      values.count == 1 || values.count == 2 || values.count == 7 || values.count == 8,
+      [1,3,8,9].contains(values.count),
       reader?.isRunning == true
     else { return }
     write(values)

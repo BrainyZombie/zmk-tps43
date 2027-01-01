@@ -48,7 +48,8 @@ def frame(seq, serial=0, replaced=0, epoch=1):
         185,
         16,
     )
-    struct.pack_into("<I", data, 148, zlib.crc32(data[:-4]))
+    struct.pack_into("<IIIHBB", data, 148, 8000, 0, 0, 160, 1, 0)
+    struct.pack_into("<I", data, SIZE - 4, zlib.crc32(data[:-4]))
     return bytes(data)
 
 
@@ -129,3 +130,31 @@ class TestProtocol(unittest.TestCase):
                 pin.exists.return_value = False
                 with self.assertRaises(ValueError):
                     find()
+
+
+class TestPressure(unittest.TestCase):
+    def test_feedback(self):
+        t = Timing(DEFAULT, "compare", "adaptive")
+        for i, delay in enumerate([48, 5, 46, 6, 56], 1):
+            t.add(decode(frame(i), "usb", i * 60_000_000, 54))
+            t.add(decode(frame(i, i), "ble", i * 60_000_000 + delay * 1_000_000, 54))
+            self.assertEqual(t.pressure, i == 5)
+        self.assertEqual(t.totals["host_pressure"], 1)
+        t = Timing(DEFAULT, "ble", "adaptive")
+        for i in range(1, 20):
+            t.add(decode(frame(i, i), "ble", i * 10_000_000, 54))
+        self.assertFalse(t.pressure)
+        for i in range(20, 23):
+            t.add(decode(frame(i, i), "ble", 190_000_000 + (i - 19) * 70_000_000, 54))
+        self.assertTrue(t.pressure)
+        self.assertEqual(t.totals["host_pressure"], 1)
+
+    def test_no_false_alarm(self):
+        t = Timing(DEFAULT, "compare", "adaptive")
+        for i in range(1, 20):
+            t.observe_delay(i * 300_000_000, 80)
+        self.assertFalse(t.pressure)
+        t = Timing(DEFAULT, "compare", "all")
+        for i in range(1, 20):
+            t.observe_delay(i * 30_000_000, 80)
+        self.assertFalse(t.pressure)

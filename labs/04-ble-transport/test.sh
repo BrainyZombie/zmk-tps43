@@ -6,6 +6,8 @@ source env.sh
 shasum -a 256 -c images/SHA256SUMS
 clang -std=c11 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror -Ifirmware/src tests/track.c firmware/src/track.c -o build/test-track
 ./build/test-track
+clang -std=c11 -O1 -g -fsanitize=address,undefined -Wall -Wextra -Werror -Ifirmware/src tests/adaptive.c -o build/test-adaptive
+./build/test-adaptive
 python -m unittest discover -s tests -p 'test_*.py' -v
 ./viewer/build.sh --check
 "build/TPS43 Fixture.app/Contents/MacOS/TPS43Live" --check

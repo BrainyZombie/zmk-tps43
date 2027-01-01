@@ -72,7 +72,7 @@ def send(port, cmd, v6=False):
 
 
 @contextlib.contextmanager
-def opened(v6=False):
+def opened(v6=False, recovery=False):
     name, digest = find(v6)
     with serial.Serial(
         name, 115200, timeout=1, write_timeout=0.5, exclusive=True
@@ -80,8 +80,12 @@ def opened(v6=False):
         time.sleep(0.18)
         port.reset_input_buffer()
         send(port, "status", v6)
-        expect = ["TPS43/6" if v6 else "TPS43/4B1"]
-        require(checked(port.read_until(b"\n", 512)) == expect, "Unexpected image")
+        expect = [["TPS43/6"]] if v6 else [["TPS43/4B2"]]
+        if recovery and not v6:
+            expect.append(["TPS43/4B1"])
+        version = checked(port.read_until(b"\n", 512))
+        require(version in expect, "Unexpected image")
+        port.lab_version = version[0]
         if v6 and not PIN.exists():
             with PIN.open("x") as f:
                 f.write(digest + "\n")
@@ -95,11 +99,11 @@ if __name__ == "__main__":
         choices=["pin-confirmed-right-v6", "status", "stop", "restart", "bootloader"],
     )
     cmd = parser.parse_args().command
-    with opened(cmd == "pin-confirmed-right-v6") as port:
+    with opened(cmd == "pin-confirmed-right-v6", recovery=True) as port:
         if cmd == "pin-confirmed-right-v6":
             print("Verified and pinned right TPS43/6")
         elif cmd == "status":
-            print("TPS43/4B1")
+            print(port.lab_version)
         else:
             send(port, cmd)
             ack = checked(port.read_until(b"\n", 512))

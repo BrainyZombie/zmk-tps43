@@ -88,6 +88,8 @@ header button{padding-inline:10px}#start{background:var(--mint);color:#0d211a;fo
 #help{max-width:270px;line-height:1.6;overflow-wrap:anywhere}
 #readings{overflow:auto}#contacts{min-height:215px}.tools{flex-wrap:wrap;justify-content:center}
 @media(max-width:1150px){.title small{display:none}.tools button{padding:6px 8px}aside,#diagnostics{padding-inline:14px}#profile{display:none}}
+#testFallback{font-size:11px;padding:5px 7px}#testFallback[hidden]{display:none}
+#diagnostics{gap:9px}#diagnostics .graph{height:52px}
 </style>
 </head>
 <body>
@@ -97,7 +99,7 @@ header button{padding-inline:10px}#start{background:var(--mint);color:#0d211a;fo
 TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </div>
 <div class="actions"><select id="transport" aria-label="Transport"><option>USB</option><option>BLE</option><option>Compare</option></select>
-<select id="policy" aria-label="Motion delivery" disabled><option>All frames</option><option>Latest motion</option><option>Coalesced</option></select>
+<select id="policy" aria-label="Motion delivery" disabled><option>All frames</option><option>Latest motion</option><option>Coalesced</option><option selected>Adaptive</option></select>
 <button id="start">Start</button><div id="state" class="state warn">Stopped</div><button id="freeze" title="Freeze the current view (Space)">Ⅱ &nbsp; Freeze</button></div>
 </header>
 <main>
@@ -133,6 +135,8 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </div>
 <div id="tuner" hidden>
 <div class="row"><button id="fastPreset">Fast</button><button id="basePreset">Baseline</button><button id="savedPreset">Saved</button></div>
+<label><span>Polling · LP2<small>Longer sleep can delay wake</small></span><select id="cadence">
+<option>Fixed · 160 ms</option><option selected>Follow · 160 ms</option><option>Follow · 150 ms</option><option>Follow · 300 ms</option></select></label>
 <label>I²C bus<select id="bus"></select></label>
 <label><span>Active target<small>Actual cycle can be longer</small></span><select id="target"></select></label>
 <label><span>Finger split<small>Higher may split one finger in two</small></span><select id="split"></select></label>
@@ -154,7 +158,9 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </aside>
 <aside id="diagnostics">
 <div class="row"><h2>Bluetooth</h2><b id="delivery">—</b></div>
-<div id="link">Radio off</div>
+<div class="row"><div id="link">Radio off</div><button id="testFallback" hidden title="Send one simulated congestion signal over USB">Test fallback</button></div>
+<div class="row caption"><span>Delivery · switches</span><b id="strategy">—</b></div>
+<div class="row caption"><span>Poll target · LP2</span><b id="period">—</b></div>
 <div class="row caption"><span>Link interval · MTU</span><b id="params">—</b></div>
 <div class="row caption"><span>Queue · in flight incl.</span><b id="depth">—</b></div>
 <div class="row caption"><span>Queue · completion p95</span><b id="completion">—</b></div>
@@ -171,7 +177,7 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </div>
 <div class="group caption">
 <div class="row"><span>USB · BLE gaps</span><b id="gaps">0 · 0</b></div>
-<div class="row"><span>Coalesced · overflow</span><b id="drops">0 · 0</b></div>
+<div class="row"><span>Replaced · expired · overflow</span><b id="drops">0 · 0</b></div>
 <div class="row"><span>Send errors · bad frames</span><b id="errors">0 · 0</b></div>
 <div class="row"><span>Palm · bus faults</span><b id="faults">0 · 0</b></div>
 <div class="row"><span>Missed sensor targets</span><b id="misses">0</b></div>
@@ -186,7 +192,9 @@ const $=s=>document.getElementById(s);
 const green='#65e2ba',blue='#78baff';
 let transport='usb', running=false, stats={}, link='', overlay=[],blueOK=0;
 let colors=Array(5).fill(green);
+$("testFallback").onclick=()=>window.webkit.messageHandlers.tune.postMessage([4]);
 function controls(active){
+ $("testFallback").hidden=!active||$("policy").selectedIndex!==3||!$("transport").selectedIndex;
  running=active;
  $('start').classList.toggle('running',active);set('start',active?'Stop':'Start');
  $('transport').disabled=active;
@@ -194,7 +202,7 @@ function controls(active){
 }
 $('transport').onchange=()=>controls(false);
 $('start').onclick=()=>{
- const msg=running?[3]:[$('transport').selectedIndex,$('policy').selectedIndex];
+ const msg=running?[3]:[$('transport').selectedIndex,$('policy').selectedIndex,$('cadence').selectedIndex];
  message=running?'Stopping…':'Checking right controller…';
  controls(!running);window.webkit.messageHandlers.tune.postMessage(msg);
 };
@@ -255,14 +263,14 @@ function change(values){
  $('apply').disabled=true;set('notice','Applying and checking readback…');
  window.webkit.messageHandlers.tune.postMessage(values);
 }
-$('apply').onclick=()=>{const v=params.map(k=>Number($(k).value));v.splice(5,0,v[4]-4);change(v)};
-$('save').onclick=()=>{if(current)change([...current,1])};
+$('apply').onclick=()=>{const v=params.map(k=>Number($(k).value));v.splice(5,0,v[4]-4);change([...v,$('cadence').selectedIndex])};
+$('save').onclick=()=>{if(current)change([...current,1,1])};
 function accept(f,now){
  if(f.link){link=f.link;if(link.includes('disconnected')){overlay=[];blueOK=0;if(transport==='ble')points=[];dirty=true}return}
  if(f.stats){stats=f.stats;return}
- if(f.transport){transport=f.transport;controls(true);colors.fill(transport==='ble'?blue:green);contacts.replaceChildren();link=transport==='usb'?'Radio off':'Waiting for the link'}
+ if(f.transport){$('cadence').selectedIndex=f.cadence??1;transport=f.transport;controls(true);colors.fill(transport==='ble'?blue:green);contacts.replaceChildren();link=transport==='usb'?'Radio off':'Waiting for the link'}
  if(f.separation&&!frozen)axisReport(f.separation);
- if(f.saved){saved=f.saved;set('notice','Current profile saved on this Mac.');return}
+ if(f.saved){saved=f.saved;set('notice','Touch profile saved. Polling resets to Follow · 160 ms on launch.');return}
  if(f.profile){
   if(!$('axes').hidden)window.webkit.messageHandlers.tune.postMessage([1]);
   current=f.profile;saved=f.favorite||saved;
@@ -343,7 +351,7 @@ function drawPad(now){
   g.fillText('B'+(slot+1)+' · '+id,Math.min(w-25,Math.max(25,X)),Y<r+22?Y+r+11:Y-r-11);
  }
  $('empty').style.display=points.length||overlay.length||paths.size?'none':'grid';
- const stale=online&&now-lastOK>250;
+ const stale=online&&now-lastOK>staleDelay();
  set('prompt',!online?(running?'Waiting for data':'Ready to capture'):stale?'Waiting for a valid sample':'Touch the pad');
  set('help',!online?(message||'Choose USB, BLE or Compare, then press Start.'):stale?message:'Move one to four fingers on the right trackpad');
 }
@@ -391,7 +399,7 @@ function timing(now){
  plot('chart',read,green);plot('latency',s.plot||[],blue,false,true);plot('hist',s.hist||[],blue,true);
  set('p95',read.length?'p95 '+sorted[Math.ceil(sorted.length*.95)-1].toFixed(1)+' ms':'Waiting for adjacent reads');
  set('latest',read.length?read.at(-1).toFixed(1)+' ms':'—');
- set('cycle',latest?latest.cycle+' ms':'—');set('rate',s.rate!=null?s.rate+' Hz':'—');
+ set('cycle',latest?(latest.mode===4&&latest.lp2>255?'8-bit limit':latest.cycle+' ms'):'—');set('rate',s.rate!=null?s.rate+' Hz':'—');
  set('mode',latest?modes[latest.mode]:'—');
  set('usbSeq',seq.usb?'#'+seq.usb:'—');set('bleSeq',seq.ble?'#'+seq.ble:'—');
  set('delivery',s.bleHz!=null?s.bleHz+' Hz':'—');
@@ -403,20 +411,25 @@ function timing(now){
  set('relative',s.delta?.n?s.delta.median+' · '+s.delta.p95+' ms':'—');
  set('jitter',s.jitter!=null?'SD '+s.jitter+' ms':'—');
  const pair=(a,b)=>(a||0)+' · '+(b||0);
- set('gaps',pair(t.usb_lost,t.ble_lost));set('drops',pair(t.replaced,t.overflow));
+ set('gaps',pair(t.usb_lost,t.ble_lost));set('drops',[t.replaced||0,t.expired||0,t.overflow||0].join(' · '));
+ set('period',s.poll?.period_ms?s.poll.period_ms+' · '+s.poll.lp2+' ms':'—');
+ const adaptive=$('policy').selectedIndex===3;
+ set('strategy',!l.mtu?'—':adaptive?(l.reason==='All'?'All frames':'Latest · '+l.reason)+' / '+(t.switches||0):$('policy').value);
+ $('testFallback').disabled=!l.mtu;
  set('errors',pair(t.rejected,(t.usb_bad||0)+(t.ble_bad||0)));set('faults',pair(t.palms,t.bus));
  set('misses',t.missedTotal||0);set('lifts',pair(t.sync,transport==='usb'?t.usb_partial:t.ble_partial));
  set('retry',t.retries||0);set('invalid',(t.samples||0)-(t.valid||0));set('lost',t.usb_lost||0);set('skipped',skipped-skipBase);
  set('info','IQS572   /   '+coords.join(' × ')+'   /   '+turns*90+'°'+(mirrored?' mirrored':'')+'   /   '+transport.toUpperCase());
 }
+function staleDelay(){return latest?.mode===4&&!points.length?Math.max(250,(latest.lp2||0)+120):250}
 function render(now,force=false){
  if(overlay.length&&now-blueOK>250){overlay=[];dirty=true}
  if(online&&now-lastRx>500){online=false;message='No recent '+transport.toUpperCase()+' data';points=[];paths.clear();dirty=true}
- if(online&&now-lastOK>250){points=[];paths.clear();latest=null;last=null;dirty=true}
- set('state',frozen?'Frozen':!online?(running?'Waiting':'Stopped'):now-lastOK>250?'Waiting':'Live');
- $('state').classList.toggle('warn',frozen||!online||now-lastOK>250);
+ if(online&&now-lastOK>staleDelay()){points=[];paths.clear();latest=null;last=null;dirty=true}
+ set('state',frozen?'Frozen':!online?(running?'Waiting':'Stopped'):now-lastOK>staleDelay()?'Waiting':'Live');
+ $('state').classList.toggle('warn',frozen||!online||now-lastOK>staleDelay());
  if(frozen&&!force)return;
- if(force||dirty||paths.size||!online||now-lastOK>250){drawPad(now);slots();dirty=false}
+ if(force||dirty||paths.size||!online||now-lastOK>staleDelay()){drawPad(now);slots();dirty=false}
  if(force||now-rendered>100){timing(now);rendered=now}
 }
 function animate(){if(!fixture)render(performance.now());requestAnimationFrame(animate)}

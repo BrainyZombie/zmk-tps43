@@ -36,6 +36,11 @@ class Timing:
         self.unmatched = {}
         self.pending = {}
         self.last_pair = None
+        self.pressure = False
+        self.slow = deque(maxlen=3)
+        self.next_signal = 0
+        self.poll = {}
+        self.reasons = Counter()
         self.match_by_count = defaultdict(lambda: deque(maxlen=8000))
         self.links = Counter()
         self.last_done = None
@@ -45,6 +50,22 @@ class Timing:
     def measure(self, key, ns, value):
         self.recent[key].append((ns, value))
         self.spans[key].append(value)
+
+    def observe_delay(self, ns, ms):
+        # Ignore isolated OS scheduling hiccups. These are receiver-side
+        # symptoms, not evidence of RF interference.
+        if (
+            self.policy != "adaptive"
+            or ns < self.next_signal
+            or ms <= max(35, 2 * self.link.get("interval_ms", 15))
+        ):
+            return
+        self.slow.append(ns)
+        if len(self.slow) == 3 and ns - self.slow[0] <= 500_000_000:
+            self.pressure = True
+            self.totals["host_pressure"] += 1
+            self.next_signal = ns + 350_000_000
+            self.slow.clear()
 
     def pair(self, r):
         other = self.unmatched.pop(r["seq"], None)
@@ -59,6 +80,7 @@ class Timing:
             return
         delta = (r["ns"] - ns) * (1 if src == "usb" else -1) / 1e6
         self.measure("ble_minus_usb_ms", max(ns, r["ns"]), delta)
+        self.observe_delay(max(ns, r["ns"]), delta)
         if not r["error"] and r["mode"] == 0 and active(r):
             self.match_by_count[len(active(r))].append(delta)
         self.last_pair = r["seq"]
@@ -76,6 +98,7 @@ class Timing:
             c["sync"] += int(r["sync"])
             c["missing_sync"] += int(not r["sync"])
             self.pending.clear()
+            self.slow.clear()
             self.last_done = None
             p = None
         self.prev[src] = r
@@ -85,12 +108,17 @@ class Timing:
         c[src + "_lost"] += r["lost"]
         if p:
             self.measure(src + "_interval_ms", ns, (ns - p["ns"]) / 1e6)
-        if self.mode == "compare":
-            self.pair(r)
         if src == "ble":
-            for k in ("replaced", "overflow", "rejected"):
+            if self.mode == "ble" and p:
+                self.observe_delay(
+                    ns, (ns - p["ns"]) / 1e6 - (r["us"] - p["us"]) / 1000
+                )
+            for k in ("replaced", "overflow", "rejected", "expired", "switches"):
                 c[k] = r[k]
+            reason = ("All", "Queue", "Mac delay", "TX busy")[r["reason"]]
+            self.reasons[reason] += 1
             self.link = {
+                "reason": reason,
                 "interval_ms": r["interval"] * 1.25,
                 "mtu": r["mtu"],
                 "depth": r["depth"],
@@ -125,10 +153,31 @@ class Timing:
             if (
                 p
                 and r["seq"] - p["seq"]
-                != r["serial"] - p["serial"] + r["replaced"] - p["replaced"]
+                != r["serial"]
+                - p["serial"]
+                + r["replaced"]
+                - p["replaced"]
+                + r["expired"]
+                - p["expired"]
             ):
                 c["unexplained_gap_events"] += 1
+        if self.mode == "compare":
+            self.pair(r)
         if src == self.source:
+            self.poll = {
+                "cadence": r["cadence"],
+                "lp2": r["lp2"],
+                "period_ms": r["period"] / 1000,
+            }
+            if p and not (p["error"] or r["error"]) and r["seq"] == p["seq"] + 1:
+                if p["mode"] == r["mode"]:
+                    self.spans[f"mode_{r['mode']}_interval_ms"].append(
+                        (r["us"] - p["us"]) / 1000
+                    )
+                elif r["mode"] == 0:
+                    self.spans["observed_wake_gap_ms"].append(
+                        (r["us"] - p["us"]) / 1000
+                    )
             for k in ("palms", "bus", "retries", "missedTotal", "valid", "short"):
                 c[k] = r[k]
             c["samples"] = r["seq"]
@@ -184,6 +233,7 @@ class Timing:
         return {
             "totals": dict(self.totals),
             "link": self.link,
+            "poll": self.poll,
             "pair": self.last_pair,
             "seq": {s: r["seq"] for s, r in self.prev.items()},
             "rate": rate,
@@ -206,6 +256,8 @@ class Timing:
             "policy": self.policy,
             "totals": dict(self.totals),
             "last_link": self.link,
+            "poll": self.poll,
+            "adaptive_packets": dict(self.reasons) if self.policy == "adaptive" else {},
             "link_packets": dict(self.links),
             "ble_minus_usb_by_count_ms": {
                 n: stats(span) for n, span in self.match_by_count.items()

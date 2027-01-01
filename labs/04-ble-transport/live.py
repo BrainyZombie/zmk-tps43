@@ -21,7 +21,8 @@ from wire import checked, decode, extract, require
 SAVE = Path(".local/preferred-profile.json")
 DEFAULT = [390, 6, 8, 9, 13, 9, 15]
 MODES = ("usb", "ble", "compare")
-POLICIES = ("all", "latest", "coalesced")
+POLICIES = ("all", "latest", "coalesced", "adaptive")
+LP2 = (160, 160, 150, 300)
 
 
 def allowed(values):
@@ -55,15 +56,16 @@ def emit(**fields):
     print(json.dumps(fields, separators=(",", ":")), flush=True)
 
 
-def start(port, profile, mode, policy):
+def start(port, profile, mode, policy, cadence=1):
     run = secrets.randbelow(0xFFFFFFFF) + 1
     token = secrets.token_bytes(16)
     request = struct.pack(
-        "<I9B16s",
+        "<I10B16s",
         run,
         mode,
         policy,
         [100, 250, 390].index(profile[0]),
+        cadence,
         *profile[1:],
         token,
     )
@@ -74,7 +76,14 @@ def start(port, profile, mode, policy):
             break
         time.sleep(0.12)
     require(
-        reply == ["READY", f"{run:08x}", bytes(profile[1:]).hex()],
+        reply
+        == [
+            "READY",
+            f"{run:08x}",
+            bytes(profile[1:]).hex(),
+            str(cadence),
+            str(LP2[cadence]),
+        ],
         "Setup failed · " + " ".join(reply),
     )
     if mode:
@@ -110,8 +119,8 @@ def inputs(port):
         yield "tick"
 
 
-def session(port, profile, mode, policy):
-    run = start(port, profile, mode, policy)
+def session(port, profile, mode, policy, cadence=1):
+    run = start(port, profile, mode, policy, cadence)
     target = f"T4{run:08x}"
     tracker = Timing(profile, MODES[mode], POLICIES[policy])
     sep = Separation()
@@ -122,6 +131,8 @@ def session(port, profile, mode, policy):
         profile=profile,
         favorite=favorite(),
         transport=MODES[mode],
+        cadence=cadence,
+        policy=policy,
     )
     last = 0
     saved = time.monotonic()
@@ -152,15 +163,18 @@ def session(port, profile, mode, policy):
                         sep = Separation()
                     else:
                         sep.reset()
-                elif item == profile + [1]:
+                elif item == profile + [1, 1]:
                     SAVE.write_text(json.dumps(profile) + "\n")
                     emit(saved=profile)
-                elif allowed(item):
-                    return item, mode, policy
-                elif len(item) == 2 and item[0] in range(3) and item[1] in range(3):
+                elif item == [4] and policy == 3 and mode:
+                    send(port, "pressure")
+                    tracker.totals["manual_test"] += 1
+                elif len(item) == 8 and allowed(item[:7]) and item[7] in range(4):
+                    return item[:7], mode, policy, item[7]
+                elif selection(item):
                     return profile, *item
                 elif item == [3]:
-                    return profile, -1, policy
+                    return profile, -1, policy, cadence
                 continue
             if isinstance(item, dict):
                 if item.get("target") != target:
@@ -182,6 +196,9 @@ def session(port, profile, mode, policy):
                 continue
             if not tracker.add(row):
                 continue
+            if tracker.pressure:
+                send(port, "pressure")
+                tracker.pressure = False
             if axes and src == tracker.source:
                 sep.update(dict(row, points=active(row)))
                 row["separation"] = sep.summary()
@@ -190,15 +207,25 @@ def session(port, profile, mode, policy):
         save()
 
 
+def selection(item):
+    return (
+        isinstance(item, list)
+        and len(item) == 3
+        and item[0] in range(3)
+        and item[1] in range(4)
+        and item[2] in range(4)
+    )
+
+
 def main():
     require(
         time.get_clock_info("monotonic").implementation == "mach_absolute_time()",
         "Expected Darwin absolute clock",
     )
-    config = (favorite() or DEFAULT, -1, 0)
+    config = (favorite() or DEFAULT, -1, 3, 1)
     notice = "Select a mode and press Start"
     while config:
-        profile, mode, policy = config
+        profile, mode, policy, cadence = config
         if mode < 0:
             emit(offline=notice)
             notice = "Select a mode and press Start"
@@ -206,11 +233,7 @@ def main():
             if not line:
                 break
             item = json.loads(line)
-            if (
-                isinstance(item, list)
-                and len(item) == 2
-                and all(i in range(3) for i in item)
-            ):
+            if selection(item):
                 config = (profile, *item)
             continue
         try:
@@ -225,7 +248,7 @@ def main():
                     emit(radio="", key="")
         except (ValueError, OSError, serial.SerialException) as e:
             notice = str(e)
-            config = (profile, -1, policy)
+            config = (profile, -1, policy, cadence)
 
 
 if __name__ == "__main__":

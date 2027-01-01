@@ -1,3 +1,4 @@
+#include "cadence.h"
 #include "iqs.h"
 #include "radio.h"
 #include <hal/nrf_power.h>
@@ -19,6 +20,10 @@ int bus_write(uint16_t reg, uint8_t value) {
     uint8_t b[] = {reg >> 8, reg, value};
     return i2c_write(twim, b, sizeof b, ADDR);
 }
+int bus_lp2(uint16_t ms) {
+    uint8_t b[] = {0x05, 0x82, ms >> 8, ms};
+    return i2c_write(twim, b, sizeof b, ADDR);
+}
 void wait_retry(void) { k_busy_wait(220); }
 static bool connected(void) {
     uint32_t dtr = 0;
@@ -35,7 +40,7 @@ static void send_line(const char *line) {
 }
 struct __attribute__((packed)) request {
     uint32_t run;
-    uint8_t mode, policy, speed, profile[PARAMS], token[16];
+    uint8_t mode, policy, speed, cadence, profile[PARAMS], token[16];
 };
 K_MSGQ_DEFINE(requests, sizeof(struct request), 1, 4);
 static atomic_t running, busy, heartbeat;
@@ -59,21 +64,28 @@ static int dispatch(const zmk_event_t *event) {
 ZMK_LISTENER(transport, dispatch);
 ZMK_SUBSCRIPTION(transport, lab_sample);
 
-static int setup_sensor(struct probe *p, const uint8_t *v) {
+static int setup_sensor(struct probe *p, const uint8_t *v, enum cadence cadence) {
     static const uint8_t id[] = {0, 58, 0, 15, 2, 1, 0xa5};
     if (inspect(p, false) || memcmp(p->id, id, 7) || p->limits.x != 1024 || p->limits.y != 1024 ||
         p->xy[0] != 12 || p->xy[1] != 4 || (be16(p->rates + 20) & 0xfffe) != 0x6c06 ||
         (be16(p->xy + 12) != 0 && be16(p->xy + 12) != 13))
         return -EINVAL;
+    static const uint8_t idle_rates[] = {0, 50, 0, 50, 0, 80};
+    if (memcmp(p->rates + 2, idle_rates, sizeof idle_rates))
+        return -EINVAL;
     if ((p->rates[21] & 1) && configure_sensor(p, STREAM))
         return -EIO;
     if (be16(p->xy + 12) && configure_sensor(p, POINTER_ZERO))
+        return -EIO;
+    if (set_lp2(p, lp2_period(cadence)))
         return -EIO;
     uint8_t out[PARAMS];
     if (tuning(out, v) || tuning(out, NULL) || memcmp(out, v, PARAMS))
         return -EIO;
     if (inspect(p, true) || memcmp(p->id, id, 7) || p->limits.x != 1024 || p->limits.y != 1024 ||
-        p->xy[0] != 12 || p->xy[1] != 4 || be16(p->rates + 20) != 0x6c06 || be16(p->xy + 12))
+        p->xy[0] != 12 || p->xy[1] != 4 || memcmp(p->rates + 2, idle_rates, sizeof idle_rates) ||
+        be16(p->rates + 8) != lp2_period(cadence) || be16(p->rates + 20) != 0x6c06 ||
+        be16(p->xy + 12))
         return -EINVAL;
     return 0;
 }
@@ -92,7 +104,7 @@ static void acquire(struct request *r) {
     for (int i = 0; i < 4 && err && atomic_get(&running); i++) {
         if (i)
             k_msleep(40);
-        err = setup_sensor(&probe, r->profile);
+        err = setup_sensor(&probe, r->profile, r->cadence);
     }
     if (!atomic_get(&running))
         return;
@@ -108,11 +120,15 @@ static void acquire(struct request *r) {
         return;
     char msg[50], hex[13];
     bin2hex(r->profile, PARAMS, hex, sizeof hex);
-    snprintk(msg, sizeof msg, "READY %08x %s", r->run, hex);
+    snprintk(msg, sizeof msg, "READY %08x %s %u %u", r->run, hex, r->cadence,
+             be16(probe.rates + 8));
     send_line(msg);
     speed(r->speed);
     struct tracker tr = {0};
-    struct packet p = {.tag = {'T', '4', 'B', '1'}, .run = r->run};
+    struct packet p = {.tag = {'T', '4', 'B', '2'},
+                       .run = r->run,
+                       .cadence = r->cadence,
+                       .lp2 = be16(probe.rates + 8)};
     unsigned faults = 0;
     while (atomic_get(&running)) {
         uint64_t start = now_us();
@@ -144,6 +160,8 @@ static void acquire(struct request *r) {
             struct point *e = &f.events[i];
             p.slot[e->slot] = (struct contact){e->id, e->x, e->y, e->strength, e->area, e->phase};
         }
+        p.period_us =
+            poll_period(r->cadence, p.flags & 7, p.cycle, !p.error, f.n != 0, probe.rates);
         if (!atomic_get(&running))
             break;
         raise_lab_sample((struct lab_sample){&p, r->mode});
@@ -153,9 +171,8 @@ static void acquire(struct request *r) {
             break;
         }
         uint32_t elapsed = now_us() - start;
-        unsigned floor = !f.error && !(raw[15] & 7) ? 3500 : 8000;
-        if (elapsed < floor)
-            k_usleep(floor - elapsed);
+        if (elapsed < p.period_us)
+            k_usleep(p.period_us - elapsed);
     }
     speed(0);
 }
@@ -182,12 +199,16 @@ __attribute__((noinline)) void command(const char *cmd) {
         sys_reboot(SYS_REBOOT_WARM);
     }
     if (!strcmp(cmd, "lab4 status")) {
-        send_line("TPS43/4B1");
+        send_line("TPS43/4B2");
         return;
     }
     if (!strcmp(cmd, "lab4 stop")) {
         atomic_clear(&running);
         send_line("STOP");
+        return;
+    }
+    if (!strcmp(cmd, "lab4 pressure")) {
+        lab_radio_pressure();
         return;
     }
     if (!strcmp(cmd, "lab4 ping")) {
@@ -197,7 +218,7 @@ __attribute__((noinline)) void command(const char *cmd) {
     struct request r;
     if (strncmp(cmd, "lab4 start ", 11) || strlen(cmd) != 11 + 2 * sizeof r ||
         hex2bin(cmd + 11, 2 * sizeof r, (uint8_t *)&r, sizeof r) != sizeof r || !r.run ||
-        r.mode > COMPARE || r.policy > COALESCE || r.speed > 2) {
+        r.mode > COMPARE || r.cadence > SLEEP_300 || r.policy > ADAPTIVE || r.speed > 2) {
         send_line("ERR command");
         return;
     }
@@ -221,13 +242,13 @@ int main(void) {
             atomic_clear(&running);
             used = 0;
             bad = false;
-            k_msleep(10);
+            k_msleep(30);
             continue;
         }
         if (k_uptime_get_32() - (uint32_t)atomic_get(&heartbeat) > 2500)
             atomic_clear(&running);
         if (uart_poll_in(cdc, &c)) {
-            k_msleep(1);
+            k_msleep(8);
             continue;
         }
         if (c == '\n') {
