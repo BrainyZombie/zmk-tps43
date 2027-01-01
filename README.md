@@ -5,9 +5,9 @@ sends keys over the encrypted split and exposes only USB recovery. A single
 Mac pairing carries keyboard, consumer reports and native Apple multitouch.
 No companion app or serial command is required for daily use.
 
-**Offline candidate.** The [hardware results](results/6b/README.md) belong to
-`corne-6b-verified`. See the [handoff](HANDOFF.md) for candidate checks,
-recovery requirements and outstanding hardware trials.
+**Installed on both halves on 2 January 2027.** See the [handoff](HANDOFF.md)
+for mac1 recovery and Studio checks. The [earlier gesture and typing trials](results/6b/README.md)
+belong to `corne-6b-verified`.
 
 ## Everyday use
 
@@ -35,8 +35,9 @@ is reserved for recovery, followed by keyboard HID (2) and Studio (3/4).
 Choose the Studio port in ZMK Studio and press Lower+D when asked to unlock.
 Keep a reachable Studio unlock binding when editing. Save to persist changes
 on the right. Studio relocks when leaving USB or after ten idle minutes.
-Close Studio before maintenance. The actual Mac port presentation and saving
-across a hardware reboot remain to be tested.
+Close Studio before maintenance. The Mac received a locked response over
+the Studio port with recovery active. Editing in the app and retaining
+a saved change across a physical reboot remain to be tested.
 
 Only the six-column layout is exposed for editing. The original split
 layout index is unchanged. The three layers can be remapped, including
@@ -83,7 +84,7 @@ location, CRC and firmware version. Never enroll an unknown device or
 substitute the other side's pin.
 
 `TPS43_IMAGE=6BR` and `TPS43_IMAGE=6BL` select the mac1 versions by default.
-For the last recorded tagged pair, add `--baseline` to `control.py`.
+Use `--baseline` only for a board still on the older tagged 6B firmware.
 For example, `TPS43_IMAGE=6BR python control.py --baseline status` expects
 `TPS43/6BR`. Without the flag it expects `TPS43/6BR-mac1`.
 

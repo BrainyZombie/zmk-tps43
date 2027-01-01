@@ -1,13 +1,39 @@
-# Corne TPS43 · macOS candidate 1 · 1 January 2027
+# Corne TPS43 · macOS candidate 1 · 2 January 2027
 
-**Offline only.** No hardware was queried, reset, paired or flashed.
-The last recorded installation remains the tagged 6BR and 6BL pair at
-`corne-6b-verified` (86fa1a4). The mac1 images build from the streamlined
-source (513f074). See [operation and controls](README.md), the
-[tagged hardware trials](results/6b/README.md) and the earlier handoffs via
-`git show 513f074:HANDOFF.md` or `git show corne-6b-verified:HANDOFF.md`.
-The existing left authorization was specific to 6B. No hardware operation
-is authorized here. Never touch the spare or install stock comparisons.
+**Installed on both confirmed halves.** The right runs `TPS43/6BR-mac1`
+and the left runs `TPS43/6BL-mac1` from 04c6771. Use the default client
+without `--baseline`. USB keyboard output was selected and touch inactive
+at the last check. See [operation and controls](README.md). The previous
+[gesture and typing trials](results/6b/README.md) belong to
+`corne-6b-verified` (86fa1a4). Obtain fresh board-specific permission for
+future hardware work. Never touch the spare or install stock comparisons.
+
+## Installation and recovery record
+
+On 2 January 2027 both roles passed the full offline suite before installation.
+Both candidate hashes below and the two tagged rollback hashes matched.
+With both halves USB powered, the right was updated and verified first,
+then the left. The starting versions were 6BR and 6BL, respectively.
+For each of the four transfers, the software UF2 ACK was followed by one
+boot volume at the pinned location. Finder Quick Look confirmed
+nRF52840-nicenano, UF2 0.6.0 and S140 6.1.1 in the same session.
+The installer rechecked the metadata and linked image before each Finder
+copy. Finder reported −36 as the volumes disappeared. Each board returned
+on its original USB port with the expected hardware pin, CRC and version.
+No independent flash readback, settings erase or new pairing was performed.
+
+| Role | Initial install | Software warm restart | Direct UF2 from mac1 and reinstall |
+| --- | --- | --- | --- |
+| Right | 6BR-mac1 confirmed | ACK, new USB session, uptime 15816 → 3643 ms | 6BR-mac1 confirmed |
+| Left | 6BL-mac1 confirmed | ACK, new USB session, uptime 10796 → 2918 ms | 6BL-mac1 confirmed |
+
+Both halves reported split security 2 with zero key drops or failures at
+the final check. The Mac link was encrypted and subscribed with MTU 247
+and 15 ms interval. The right reported valid scans, no faults, no contacts
+and `ble=0 armed=0 sync=0`. A read-only Studio lock-state request on USB
+interfaces 3/4 returned locked while the recovery CDC on 0/1 answered the
+version command. No Studio edits or generated input. Local evidence stays
+in ignored `.work/mac1-install/`.
 
 ## mac1 changes
 
@@ -46,8 +72,7 @@ automatic touch, fresh clear scans, endpoint transitions, split releases,
 sensor faults, key chords and consumer reports. Framed Studio RPC tests
 checked locking, physical layout, three layers, a temporary remap and save
 using simulated UART and settings. A stalled reply timed out and both
-linked reset commands still worked. Actual USB enumeration, flash persistence
-and the Studio application are untested.
+linked reset commands still worked. The live USB checks are recorded above.
 
 ## Mandatory recovery for both halves and every future image
 
@@ -69,18 +94,14 @@ single-bond builds may fail to restore the host after split enrollment.
 
 ## Pending hardware checks
 
-At separately authorized installs, one board at a time, test and record
-**both** software paths on **each** confirmed target. Recheck the pinned
-return, USB interfaces and encrypted bonds. Use a USB data connection on
-the right. Expect wired keys and silent touch. Before controlled tests,
-explicitly disarm over CDC and verify status. Keep the pad clear. Never
-generate automatic input. Verify both CDC functions independently, a
-reversible Studio edit across a restart and Studio relock. Release all
-keys and contacts before normal switches. Check BLE touch startup with
-held fingers, USB priority on replug, typing with gestures, fault cancellation
-without clicks, split loss, all switches and actual media bindings. The
-existing CANCEL fallback can still disconnect the shared Mac link. Do not
-use Lower+Ctrl on earlier firmware.
+Before controlled trials, keep both halves on USB power and explicitly
+disarm over CDC. Keep the pad clear and never generate automatic input.
+Pending checks include a reversible Studio edit across a restart, Studio
+relock, held fingers during BLE startup, USB priority on replug, typing
+with gestures, cancellation without clicks, split loss, all switches and
+physical media keys. Release all keys and contacts before normal switches.
+The current CANCEL fallback can still disconnect the shared Mac link.
+Avoid Lower+Ctrl on earlier firmware.
 
 On tagged 6B, the Mac and split recovered both bonds. Both halves typed
 during scrolling. Consumer reports were tested offline only. Full switch
