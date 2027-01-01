@@ -1,0 +1,103 @@
+{
+  "probe": {
+    "rc": 0,
+    "period_us": 10000,
+    "vcc_enabled_by_lab": false,
+    "retries": 0,
+    "ack_reset": false,
+    "product": 58,
+    "project": 15,
+    "version": [
+      2,
+      1
+    ],
+    "bootloader": 165,
+    "rates_ms": [
+      13,
+      50,
+      50,
+      80,
+      160
+    ],
+    "timeout_ms": 100,
+    "config": "6c06",
+    "event_mode": false,
+    "xy_config": 12,
+    "max_contacts": 4,
+    "xy_limits": [
+      1024,
+      1024
+    ],
+    "status": "0400"
+  },
+  "stop": "complete",
+  "scheduled_polls": 1200,
+  "skipped_deadlines": 0,
+  "read_attempts": 2375,
+  "retries": 1175,
+  "states": {
+    "read": 1175,
+    "ok": 1175,
+    "alignment": 25
+  },
+  "valid_samples": 1175,
+  "poll_hz": 99.999,
+  "attempt_hz": 197.99,
+  "valid_hz": 97.914,
+  "poll_intervals_us": {
+    "n": 1199,
+    "min": 7476,
+    "median": 10010,
+    "p95": 10010,
+    "max": 12513,
+    "sd": 511.853
+  },
+  "valid_intervals_us": {
+    "n": 1174,
+    "min": 7568,
+    "median": 10010.0,
+    "p95": 10010,
+    "max": 22431,
+    "sd": 1833.56
+  },
+  "schedule_error_us": {
+    "n": 1200,
+    "min": 0,
+    "median": 76.0,
+    "p95": 91,
+    "max": 2603,
+    "sd": 358.901
+  },
+  "read_and_close_us": {
+    "n": 1175,
+    "min": 6592,
+    "median": 6622,
+    "p95": 6623,
+    "max": 6959,
+    "sd": 48.455
+  },
+  "cycle_ms_by_mode": {
+    "4": {
+      "n": 1175,
+      "min": 160,
+      "median": 160,
+      "p95": 160,
+      "max": 160,
+      "sd": 0.0
+    }
+  },
+  "sensor_hz_by_mode": {
+    "4": 6.25
+  },
+  "rr_missed": 0,
+  "adjacent_equal_reports": 1149,
+  "observed_xy_or_phase_changes": 0,
+  "change_intervals_us": null,
+  "sensor_drops": null,
+  "duplicate_sensor_cycles": null,
+  "counts": {
+    "0": 1175
+  },
+  "partial_lifts": [],
+  "contacts": {}
+}

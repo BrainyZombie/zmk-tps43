@@ -1,0 +1,52 @@
+baseline polls 1200 skipped 0 attempts 2375 {'read': 1175, 'ok': 1175, 'alignment': 25} counts {0: 1175} equal adjacent reports 1149
+touch-1 polls 1200 skipped 0 attempts 2375 {'read': 1175, 'ok': 1175, 'alignment': 25} counts {0: 1175} equal adjacent reports 1149
+touch-2 polls 1200 skipped 0 attempts 2375 {'read': 1175, 'ok': 1175, 'alignment': 25} counts {0: 1175} equal adjacent reports 1149
+touch-3 polls 963 skipped 237 attempts 963 {'ok': 963} counts {1: 869, 2: 13, 0: 81} equal adjacent reports 104
+  1 contact(s) 868 samples. Consecutive read intervals us {'n': 864, 'min': 11261, 'median': 12543.0, 'p95': 13519, 'max': 16053, 'sd': 687.338} cycle ms {'n': 868, 'min': 13, 'median': 13.0, 'p95': 13, 'max': 36, 'sd': 0.789} RR_MISSED 363
+  2 contact(s) 13 samples. Consecutive read intervals us {'n': 11, 'min': 12696, 'median': 13031, 'p95': 15441, 'max': 15441, 'sd': 725.027} cycle ms {'n': 13, 'min': 13, 'median': 13, 'p95': 14, 'max': 14, 'sd': 0.266} RR_MISSED 7
+  Longest stable 1 contact interval 697 frames 5706 8765533 us. IDs and XY spans {1: (1002, 1005)}
+  Longest stable 2 contact interval 11 frames 8777862 8907501 us. IDs and XY spans {1: (3, 10), 2: (9, 2)}
+  First three seconds, ID 1 {'x': {'n': 225, 'min': 481, 'median': 481, 'p95': 485, 'max': 485, 'sd': 1.333}, 'y': {'n': 225, 'min': 610, 'median': 614, 'p95': 615, 'max': 615, 'sd': 1.437}, 'area': {'n': 225, 'min': 3, 'median': 3, 'p95': 4, 'max': 4, 'sd': 0.32}, 'strength': {'n': 225, 'min': 2233, 'median': 2270, 'p95': 2300, 'max': 2312, 'sd': 17.348}}
+touch-4 polls 892 skipped 308 attempts 896 {'ok': 892, 'read': 4} counts {1: 213, 0: 346, 2: 243, 3: 62, 4: 28} equal adjacent reports 326
+  1 contact(s) 212 samples. Consecutive read intervals us {'n': 204, 'min': 11627, 'median': 13337.0, 'p95': 15564, 'max': 15808, 'sd': 934.505} cycle ms {'n': 212, 'min': 13, 'median': 13.0, 'p95': 15, 'max': 36, 'sd': 1.73} RR_MISSED 195
+  2 contact(s) 242 samples. Consecutive read intervals us {'n': 231, 'min': 14190, 'median': 15869, 'p95': 18036, 'max': 18067, 'sd': 1086.941} cycle ms {'n': 242, 'min': 13, 'median': 15.0, 'p95': 18, 'max': 18, 'sd': 1.262} RR_MISSED 241
+  3 contact(s) 62 samples. Consecutive read intervals us {'n': 51, 'min': 14953, 'median': 17792, 'p95': 17884, 'max': 18463, 'sd': 866.67} cycle ms {'n': 62, 'min': 13, 'median': 17.0, 'p95': 18, 'max': 18, 'sd': 1.087} RR_MISSED 61
+  4 contact(s) 28 samples. Consecutive read intervals us {'n': 23, 'min': 17731, 'median': 18036, 'p95': 18464, 'max': 18494, 'sd': 236.503} cycle ms {'n': 28, 'min': 16, 'median': 17.0, 'p95': 18, 'max': 18, 'sd': 0.562} RR_MISSED 28
+  First ID lifted at 9388336 us, IDs [9, 10] -> [10] slots [1] run lengths 24 29 subsequent moves {10: 16}
+  Longest stable 1 contact interval 135 frames 5706 1784210 us. IDs and XY spans {1: (37, 26)}
+  Longest stable 3 contact interval 24 frames 7202423 7612762 us. IDs and XY spans {9: (1, 8), 10: (21, 49), 12: (1, 2)}
+  Longest stable 2 contact interval 75 frames 4663177 5775756 us. IDs and XY spans {7: (137, 145), 8: (77, 63)}
+  Longest stable 4 contact interval 23 frames 6551849 6950500 us. IDs and XY spans {9: (3, 20), 10: (26, 36), 11: (93, 9), 12: (1, 3)}
+touch-5 polls 952 skipped 248 attempts 952 {'ok': 952} counts {1: 664, 0: 193, 2: 95} equal adjacent reports 192
+  1 contact(s) 662 samples. Consecutive read intervals us {'n': 658, 'min': 11322, 'median': 12817.0, 'p95': 13367, 'max': 16327, 'sd': 588.191} cycle ms {'n': 662, 'min': 13, 'median': 13.0, 'p95': 13, 'max': 36, 'sd': 0.904} RR_MISSED 286
+  2 contact(s) 95 samples. Consecutive read intervals us {'n': 94, 'min': 14984, 'median': 16174.0, 'p95': 16265, 'max': 16266, 'sd': 346.825} cycle ms {'n': 95, 'min': 13, 'median': 16, 'p95': 16, 'max': 16, 'sd': 0.551} RR_MISSED 94
+  Longest stable 1 contact interval 479 frames 3083648 9073364 us. IDs and XY spans {2: (992, 1007)}
+  Longest stable 2 contact interval 95 frames 9669372 11173004 us. IDs and XY spans {3: (11, 4), 4: (18, 6)}
+touch-6 polls 765 skipped 435 attempts 765 {'ok': 765} counts {1: 197, 2: 202, 0: 102, 3: 210, 4: 54} equal adjacent reports 90
+  1 contact(s) 196 samples. Consecutive read intervals us {'n': 186, 'min': 11962, 'median': 15335.5, 'p95': 17395, 'max': 17426, 'sd': 1697.361} cycle ms {'n': 196, 'min': 13, 'median': 15.0, 'p95': 17, 'max': 40, 'sd': 2.309} RR_MISSED 151
+  2 contact(s) 201 samples. Consecutive read intervals us {'n': 190, 'min': 13275, 'median': 15243.0, 'p95': 17151, 'max': 17457, 'sd': 909.949} cycle ms {'n': 201, 'min': 13, 'median': 15, 'p95': 17, 'max': 18, 'sd': 1.096} RR_MISSED 198
+  3 contact(s) 210 samples. Consecutive read intervals us {'n': 205, 'min': 16480, 'median': 18432, 'p95': 18799, 'max': 18860, 'sd': 266.862} cycle ms {'n': 210, 'min': 13, 'median': 18.0, 'p95': 18, 'max': 18, 'sd': 0.5} RR_MISSED 210
+  4 contact(s) 54 samples. Consecutive read intervals us {'n': 52, 'min': 17731, 'median': 18586.0, 'p95': 18707, 'max': 18708, 'sd': 149.236} cycle ms {'n': 54, 'min': 14, 'median': 18.0, 'p95': 18, 'max': 18, 'sd': 0.61} RR_MISSED 54
+  First ID lifted at 9135620 us, IDs [5, 9] -> [9] slots [3] run lengths 39 42 subsequent moves {9: 5}
+  First ID lifted at 10937072 us, IDs [13, 14] -> [14] slots [2] run lengths 4 13 subsequent moves {14: 12}
+  Longest stable 1 contact interval 49 frames 5706 838653 us. IDs and XY spans {1: (3, 1)}
+  Longest stable 2 contact interval 77 frames 1798370 2931854 us. IDs and XY spans {4: (59, 24), 3: (58, 107)}
+  Longest stable 3 contact interval 164 frames 3799896 6795593 us. IDs and XY spans {5: (29, 106), 7: (23, 59), 9: (35, 77)}
+  Longest stable 4 contact interval 52 frames 6813842 7761993 us. IDs and XY spans {5: (20, 8), 7: (44, 26), 10: (9, 14), 9: (14, 89)}
+triangle-1 polls 1487 skipped 13 attempts 2798 {'ok': 1461, 'read': 1311, 'alignment': 26} counts {0: 1461} equal adjacent reports 1417
+triangle-2 polls 1500 skipped 0 attempts 2850 {'read': 1350, 'ok': 1470, 'alignment': 30} counts {0: 1470} equal adjacent reports 1439
+triangle-3 polls 785 skipped 715 attempts 788 {'ok': 785, 'read': 3} counts {0: 137, 2: 502, 1: 52, 3: 94} equal adjacent reports 91
+  1 contact(s) 51 samples. Consecutive read intervals us {'n': 46, 'min': 14648, 'median': 15076.0, 'p95': 15198, 'max': 15716, 'sd': 197.248} cycle ms {'n': 51, 'min': 14, 'median': 15, 'p95': 15, 'max': 16, 'sd': 0.518} RR_MISSED 51
+  2 contact(s) 501 samples. Consecutive read intervals us {'n': 491, 'min': 13855, 'median': 15777, 'p95': 18250, 'max': 18402, 'sd': 1454.265} cycle ms {'n': 501, 'min': 13, 'median': 15, 'p95': 18, 'max': 18, 'sd': 1.578} RR_MISSED 501
+  3 contact(s) 93 samples. Consecutive read intervals us {'n': 89, 'min': 16357, 'median': 17334, 'p95': 18341, 'max': 18585, 'sd': 414.601} cycle ms {'n': 93, 'min': 13, 'median': 17, 'p95': 18, 'max': 18, 'sd': 0.655} RR_MISSED 92
+  First ID lifted at 2090881 us, IDs [3, 4] -> [4] slots [0] run lengths 3 10 subsequent moves {4: 10}
+  First ID lifted at 6942016 us, IDs [9, 11, 12] -> [11, 12] slots [1, 2] run lengths 5 15 subsequent moves {12: 11, 11: 14}
+  First ID lifted at 7733856 us, IDs [11, 12, 13] -> [12, 13] slots [0, 1] run lengths 30 191 subsequent moves {13: 191, 12: 191}
+  Longest stable 2 contact interval 191 frames 7733856 10588989 us. IDs and XY spans {13: (438, 271), 12: (439, 374)}
+  Longest stable 1 contact interval 32 frames 1253662 1720489 us. IDs and XY spans {1: (10, 11)}
+  Longest stable 3 contact interval 38 frames 11372283 12009735 us. IDs and XY spans {14: (24, 8), 15: (72, 54), 16: (66, 64)}
+triangle-4 polls 1382 skipped 118 attempts 2397 {'ok': 1362, 'read': 1015, 'alignment': 20} counts {2: 66, 0: 1296} equal adjacent reports 1209
+  2 contact(s) 66 samples. Consecutive read intervals us {'n': 65, 'min': 13184, 'median': 14953, 'p95': 15808, 'max': 16235, 'sd': 519.746} cycle ms {'n': 66, 'min': 13, 'median': 14.0, 'p95': 15, 'max': 38, 'sd': 2.938} RR_MISSED 65
+  Longest stable 2 contact interval 66 frames 5706 978790 us. IDs and XY spans {1: (289, 262), 2: (360, 308)}
+triangle-5 polls 1500 skipped 0 attempts 2849 {'read': 1349, 'ok': 1469, 'alignment': 31} counts {0: 1469} equal adjacent reports 1437
+Hardware only. Idle10 excluded as a preliminary unguarded recording.

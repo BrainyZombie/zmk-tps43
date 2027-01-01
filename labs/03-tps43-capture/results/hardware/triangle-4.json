@@ -1,0 +1,215 @@
+{
+  "probe": {
+    "rc": 0,
+    "period_us": 8000,
+    "vcc_enabled_by_lab": false,
+    "retries": 0,
+    "ack_reset": false,
+    "product": 58,
+    "project": 15,
+    "version": [
+      2,
+      1
+    ],
+    "bootloader": 165,
+    "rates_ms": [
+      13,
+      50,
+      50,
+      80,
+      160
+    ],
+    "timeout_ms": 100,
+    "config": "6c06",
+    "event_mode": false,
+    "xy_config": 12,
+    "max_contacts": 4,
+    "xy_limits": [
+      1024,
+      1024
+    ],
+    "status": "0000"
+  },
+  "stop": "complete",
+  "scheduled_polls": 1382,
+  "skipped_deadlines": 118,
+  "read_attempts": 2397,
+  "retries": 1015,
+  "states": {
+    "ok": 1362,
+    "read": 1015,
+    "alignment": 20
+  },
+  "valid_samples": 1362,
+  "poll_hz": 115.136,
+  "attempt_hz": 199.758,
+  "valid_hz": 113.462,
+  "poll_intervals_us": {
+    "n": 1381,
+    "min": 6928,
+    "median": 7996,
+    "p95": 12512,
+    "max": 16205,
+    "sd": 1752.393
+  },
+  "valid_intervals_us": {
+    "n": 1361,
+    "min": 6897,
+    "median": 7996,
+    "p95": 14618,
+    "max": 20447,
+    "sd": 2215.877
+  },
+  "schedule_error_us": {
+    "n": 1382,
+    "min": 0,
+    "median": 82.0,
+    "p95": 5969,
+    "max": 7997,
+    "sd": 1927.364
+  },
+  "read_and_close_us": {
+    "n": 1362,
+    "min": 6195,
+    "median": 6622.5,
+    "p95": 10499,
+    "max": 16205,
+    "sd": 2129.803
+  },
+  "cycle_ms_by_mode": {
+    "0": {
+      "n": 67,
+      "min": 13,
+      "median": 14,
+      "p95": 15,
+      "max": 38,
+      "sd": 2.925
+    },
+    "2": {
+      "n": 198,
+      "min": 13,
+      "median": 50.0,
+      "p95": 50,
+      "max": 50,
+      "sd": 5.805
+    },
+    "3": {
+      "n": 254,
+      "min": 40,
+      "median": 80.0,
+      "p95": 80,
+      "max": 80,
+      "sd": 9.429
+    },
+    "4": {
+      "n": 843,
+      "min": 160,
+      "median": 160,
+      "p95": 160,
+      "max": 160,
+      "sd": 0.0
+    }
+  },
+  "sensor_hz_by_mode": {
+    "0": 67.608,
+    "2": 20.381,
+    "3": 12.88,
+    "4": 6.25
+  },
+  "rr_missed": 66,
+  "adjacent_equal_reports": 1209,
+  "observed_xy_or_phase_changes": 10,
+  "change_intervals_us": {
+    "n": 9,
+    "min": 14129,
+    "median": 88807,
+    "p95": 214905,
+    "max": 214905,
+    "sd": 60322.935
+  },
+  "sensor_drops": null,
+  "duplicate_sensor_cycles": null,
+  "counts": {
+    "2": 66,
+    "0": 1296
+  },
+  "partial_lifts": [],
+  "contacts": {
+    "1": {
+      "slot": 0,
+      "first_us": 5706,
+      "last_us": 978790,
+      "moves": 65,
+      "x": {
+        "n": 66,
+        "min": 212,
+        "median": 319.0,
+        "p95": 496,
+        "max": 501,
+        "sd": 92.775
+      },
+      "y": {
+        "n": 66,
+        "min": 18,
+        "median": 159.0,
+        "p95": 276,
+        "max": 280,
+        "sd": 88.844
+      },
+      "strength": {
+        "n": 66,
+        "min": 1316,
+        "median": 1494.5,
+        "p95": 1633,
+        "max": 1641,
+        "sd": 104.297
+      },
+      "area": {
+        "n": 66,
+        "min": 2,
+        "median": 3.0,
+        "p95": 4,
+        "max": 4,
+        "sd": 0.649
+      }
+    },
+    "2": {
+      "slot": 1,
+      "first_us": 5706,
+      "last_us": 978790,
+      "moves": 65,
+      "x": {
+        "n": 66,
+        "min": 357,
+        "median": 520.5,
+        "p95": 713,
+        "max": 717,
+        "sd": 114.792
+      },
+      "y": {
+        "n": 66,
+        "min": 518,
+        "median": 704.5,
+        "p95": 824,
+        "max": 826,
+        "sd": 101.962
+      },
+      "strength": {
+        "n": 66,
+        "min": 2104,
+        "median": 2330.0,
+        "p95": 2457,
+        "max": 2465,
+        "sd": 71.273
+      },
+      "area": {
+        "n": 66,
+        "min": 2,
+        "median": 4.0,
+        "p95": 5,
+        "max": 5,
+        "sd": 0.507
+      }
+    }
+  }
+}

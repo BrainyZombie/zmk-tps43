@@ -1,0 +1,20 @@
+&code_partition { reg = <0x26000 0x20000>; };
+&reg0 { status = "disabled"; };
+&adc { status = "disabled"; };
+&uart0 { status = "disabled"; };
+&zephyr_udc0 {
+    capture: cdc_acm_uart0 {
+        compatible = "zephyr,cdc-acm-uart";
+        hw-flow-control;
+        tx-fifo-size = <8192>;
+    };
+};
+&i2c0_default {
+    group1 { bias-pull-up; };
+};
+&i2c0 {
+    compatible = "nordic,nrf-twim";
+    clock-frequency = <100000>;
+    zephyr,deferred-init;
+    status = "okay";
+};

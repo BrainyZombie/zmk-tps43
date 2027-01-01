@@ -1,0 +1,129 @@
+{
+  "probe": {
+    "rc": 0,
+    "period_us": 10000,
+    "vcc_enabled_by_lab": false,
+    "retries": 0,
+    "ack_reset": true,
+    "product": 58,
+    "project": 15,
+    "version": [
+      2,
+      1
+    ],
+    "bootloader": 165,
+    "rates_ms": [
+      13,
+      50,
+      50,
+      80,
+      160
+    ],
+    "timeout_ms": 100,
+    "config": "6c06",
+    "event_mode": false,
+    "xy_config": 12,
+    "max_contacts": 4,
+    "xy_limits": [
+      1024,
+      1024
+    ],
+    "status": "8200"
+  },
+  "stop": "complete",
+  "scheduled_polls": 1200,
+  "skipped_deadlines": 0,
+  "read_attempts": 2379,
+  "retries": 1179,
+  "states": {
+    "ok": 1200,
+    "read": 1179
+  },
+  "valid_samples": 1200,
+  "poll_hz": 99.999,
+  "attempt_hz": 198.324,
+  "valid_hz": 99.992,
+  "poll_intervals_us": {
+    "n": 1199,
+    "min": 8575,
+    "median": 10010,
+    "p95": 10040,
+    "max": 11384,
+    "sd": 247.854
+  },
+  "valid_intervals_us": {
+    "n": 1199,
+    "min": 5859,
+    "median": 10009,
+    "p95": 10040,
+    "max": 15472,
+    "sd": 890.304
+  },
+  "schedule_error_us": {
+    "n": 1200,
+    "min": 0,
+    "median": 80.0,
+    "p95": 117,
+    "max": 1505,
+    "sd": 173.998
+  },
+  "read_and_close_us": {
+    "n": 1200,
+    "min": 5126,
+    "median": 5554.0,
+    "p95": 9033,
+    "max": 10956,
+    "sd": 1143.487
+  },
+  "cycle_ms_by_mode": {
+    "2": {
+      "n": 99,
+      "min": 50,
+      "median": 50,
+      "p95": 50,
+      "max": 62,
+      "sd": 1.2
+    },
+    "3": {
+      "n": 254,
+      "min": 40,
+      "median": 80.0,
+      "p95": 80,
+      "max": 80,
+      "sd": 9.429
+    },
+    "0": {
+      "n": 19,
+      "min": 0,
+      "median": 0,
+      "p95": 0,
+      "max": 0,
+      "sd": 0.0
+    },
+    "4": {
+      "n": 828,
+      "min": 160,
+      "median": 160.0,
+      "p95": 160,
+      "max": 160,
+      "sd": 0.0
+    }
+  },
+  "sensor_hz_by_mode": {
+    "2": 19.952,
+    "3": 12.88,
+    "0": null,
+    "4": 6.25
+  },
+  "rr_missed": 1,
+  "adjacent_equal_reports": 0,
+  "observed_xy_or_phase_changes": 0,
+  "change_intervals_us": null,
+  "sensor_drops": null,
+  "duplicate_sensor_cycles": null,
+  "counts": {
+    "0": 1200
+  },
+  "partial_lifts": [],
+  "contacts": {}
+}

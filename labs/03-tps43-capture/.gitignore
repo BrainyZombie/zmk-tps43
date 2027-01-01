@@ -1,0 +1,11 @@
+.local/
+.venv/
+build/
+__pycache__/
+private/
+.DS_Store
+
+# Host-derived full streams are regenerated from the checksummed wire files.
+*.partial
+*.jsonl
+results/hardware/*.log

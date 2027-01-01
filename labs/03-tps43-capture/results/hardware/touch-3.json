@@ -1,0 +1,295 @@
+{
+  "probe": {
+    "rc": 0,
+    "period_us": 10000,
+    "vcc_enabled_by_lab": false,
+    "retries": 0,
+    "ack_reset": false,
+    "product": 58,
+    "project": 15,
+    "version": [
+      2,
+      1
+    ],
+    "bootloader": 165,
+    "rates_ms": [
+      13,
+      50,
+      50,
+      80,
+      160
+    ],
+    "timeout_ms": 100,
+    "config": "6c06",
+    "event_mode": false,
+    "xy_config": 12,
+    "max_contacts": 4,
+    "xy_limits": [
+      1024,
+      1024
+    ],
+    "status": "0200"
+  },
+  "stop": "complete",
+  "scheduled_polls": 963,
+  "skipped_deadlines": 237,
+  "read_attempts": 963,
+  "retries": 0,
+  "states": {
+    "ok": 963
+  },
+  "valid_samples": 963,
+  "poll_hz": 80.206,
+  "attempt_hz": 80.206,
+  "valid_hz": 80.147,
+  "poll_intervals_us": {
+    "n": 962,
+    "min": 10010,
+    "median": 12421.0,
+    "p95": 13519,
+    "max": 16022,
+    "sd": 897.081
+  },
+  "valid_intervals_us": {
+    "n": 962,
+    "min": 10498,
+    "median": 12451.0,
+    "p95": 13519,
+    "max": 16053,
+    "sd": 895.558
+  },
+  "schedule_error_us": {
+    "n": 963,
+    "min": 0,
+    "median": 4824,
+    "p95": 9493,
+    "max": 9982,
+    "sd": 2894.733
+  },
+  "read_and_close_us": {
+    "n": 963,
+    "min": 6195,
+    "median": 12421,
+    "p95": 13519,
+    "max": 16022,
+    "sd": 920.75
+  },
+  "cycle_ms_by_mode": {
+    "0": {
+      "n": 882,
+      "min": 13,
+      "median": 13.0,
+      "p95": 13,
+      "max": 36,
+      "sd": 0.783
+    },
+    "2": {
+      "n": 81,
+      "min": 13,
+      "median": 50,
+      "p95": 50,
+      "max": 50,
+      "sd": 8.904
+    }
+  },
+  "sensor_hz_by_mode": {
+    "0": 76.722,
+    "2": 20.957
+  },
+  "rr_missed": 370,
+  "adjacent_equal_reports": 104,
+  "observed_xy_or_phase_changes": 468,
+  "change_intervals_us": {
+    "n": 467,
+    "min": 10590,
+    "median": 12421,
+    "p95": 39154,
+    "max": 1146209,
+    "sd": 78070.181
+  },
+  "sensor_drops": null,
+  "duplicate_sensor_cycles": null,
+  "counts": {
+    "1": 869,
+    "2": 13,
+    "0": 81
+  },
+  "partial_lifts": [
+    {
+      "time_us": 8919494,
+      "lifted": [
+        2
+      ],
+      "survivors": [
+        1
+      ],
+      "first_lifted": false,
+      "gap": false
+    },
+    {
+      "time_us": 11993530,
+      "lifted": [
+        4
+      ],
+      "survivors": [
+        3
+      ],
+      "first_lifted": false,
+      "gap": false
+    }
+  ],
+  "contacts": {
+    "1": {
+      "slot": 0,
+      "first_us": 5706,
+      "last_us": 10497283,
+      "moves": 573,
+      "x": {
+        "n": 833,
+        "min": 14,
+        "median": 481,
+        "p95": 1013,
+        "max": 1016,
+        "sd": 320.43
+      },
+      "y": {
+        "n": 833,
+        "min": 7,
+        "median": 614,
+        "p95": 1012,
+        "max": 1015,
+        "sd": 348.901
+      },
+      "strength": {
+        "n": 833,
+        "min": 236,
+        "median": 1829,
+        "p95": 2391,
+        "max": 3005,
+        "sd": 655.275
+      },
+      "area": {
+        "n": 833,
+        "min": 1,
+        "median": 2,
+        "p95": 4,
+        "max": 5,
+        "sd": 0.847
+      }
+    },
+    "2": {
+      "slot": 1,
+      "first_us": 8777862,
+      "last_us": 8907501,
+      "moves": 8,
+      "x": {
+        "n": 11,
+        "min": 23,
+        "median": 27,
+        "p95": 32,
+        "max": 32,
+        "sd": 3.25
+      },
+      "y": {
+        "n": 11,
+        "min": 856,
+        "median": 857,
+        "p95": 858,
+        "max": 858,
+        "sd": 0.668
+      },
+      "strength": {
+        "n": 11,
+        "min": 191,
+        "median": 306,
+        "p95": 447,
+        "max": 447,
+        "sd": 94.799
+      },
+      "area": {
+        "n": 11,
+        "min": 1,
+        "median": 1,
+        "p95": 1,
+        "max": 1,
+        "sd": 0.0
+      }
+    },
+    "3": {
+      "slot": 0,
+      "first_us": 11360198,
+      "last_us": 12008666,
+      "moves": 32,
+      "x": {
+        "n": 49,
+        "min": 374,
+        "median": 506,
+        "p95": 509,
+        "max": 511,
+        "sd": 20.607
+      },
+      "y": {
+        "n": 49,
+        "min": 678,
+        "median": 786,
+        "p95": 815,
+        "max": 818,
+        "sd": 20.834
+      },
+      "strength": {
+        "n": 49,
+        "min": 579,
+        "median": 2296,
+        "p95": 2790,
+        "max": 3118,
+        "sd": 672.773
+      },
+      "area": {
+        "n": 49,
+        "min": 2,
+        "median": 5,
+        "p95": 6,
+        "max": 10,
+        "sd": 1.261
+      }
+    },
+    "4": {
+      "slot": 1,
+      "first_us": 11962738,
+      "last_us": 11978179,
+      "moves": 1,
+      "x": {
+        "n": 2,
+        "min": 113,
+        "median": 113.0,
+        "p95": 113,
+        "max": 113,
+        "sd": 0.0
+      },
+      "y": {
+        "n": 2,
+        "min": 511,
+        "median": 511.5,
+        "p95": 512,
+        "max": 512,
+        "sd": 0.5
+      },
+      "strength": {
+        "n": 2,
+        "min": 449,
+        "median": 498.5,
+        "p95": 548,
+        "max": 548,
+        "sd": 49.5
+      },
+      "area": {
+        "n": 2,
+        "min": 2,
+        "median": 2.5,
+        "p95": 3,
+        "max": 3,
+        "sd": 0.5
+      }
+    }
+  }
+}

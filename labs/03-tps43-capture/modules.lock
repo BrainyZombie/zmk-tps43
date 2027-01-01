@@ -1,0 +1,5 @@
+zephyr zephyr https://github.com/zmkfirmware/zephyr 10ba6d0cb38bc3d258775d27982f707599320085
+cmsis modules/hal/cmsis https://github.com/zephyrproject-rtos/cmsis d1b8b20b6278615b00e136374540eb1c00dcabe7
+cmsis_6 modules/lib/cmsis_6 https://github.com/zephyrproject-rtos/CMSIS_6 783317a3072554acbac86cca2ff24928cbf98d30
+hal_nordic modules/hal/nordic https://github.com/zephyrproject-rtos/hal_nordic 37ca068d7b013fb65a2acc9306bffa48a3e72839
+segger modules/debug/segger https://github.com/zephyrproject-rtos/segger cf56b1d9c80f81a26e2ac5727c9cf177116a4692
