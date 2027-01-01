@@ -1,21 +1,7 @@
-"""Compare foreground AppKit activity with continuous two-contact intervals on CDC."""
+"""Compare foreground AppKit activity with sampled two-contact intervals on CDC."""
 
 import argparse
-import sys
-import time
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from control import exchange, opened
-
-
-def capture(seconds, path):
-    with opened() as (port, _), path.open("x") as out:
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            line = exchange(port, "status")
-            print(f"{time.monotonic():.5f}", line, file=out, flush=True)
-            time.sleep(0.018)
 
 
 def windows(rows):
@@ -27,10 +13,7 @@ def windows(rows):
         d["t"] = float(stamp)
         if prev and (
             d["t"] - prev["t"] > 0.10
-            or any(
-                d[x] != prev[x]
-                for x in ("contacts", "down", "lift", "sync", "resets", "armed")
-            )
+            or any(d[x] != prev[x] for x in ("contacts", "sync", "armed", "faults"))
         ):
             yield window
             window = []
@@ -51,7 +34,7 @@ def analyze(rows, events):
             continue
         if not prior or start - prior[-1]["t"] > 0.10:
             continue
-        if last["sent"] <= first["sent"]:
+        if last["valid"] <= first["valid"]:
             continue
         host = [e for e in events if start + 0.08 <= float(e[0]) <= end]
         scroll = [
@@ -80,10 +63,7 @@ def analyze(rows, events):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
-    parser.add_argument("--seconds", type=int, choices=range(1, 121), metavar="1..120")
     args = parser.parse_args()
-    if args.seconds:
-        capture(args.seconds, args.log)
     analyze(
         args.log.read_text().splitlines(),
         [l.split() for l in Path("build/events.log").read_text().splitlines()],

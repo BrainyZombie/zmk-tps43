@@ -6,11 +6,10 @@ import subprocess
 import time
 from pathlib import Path
 
-from control import exchange, opened, require
-from hold import guide
+from control import exchange, fields, opened, require
 from image_config import IMAGE
-from link_watch import fields
-from recognition import inspect
+from .guide import guide
+from .recognition import inspect
 
 BUILD = Path("build")
 
@@ -81,24 +80,15 @@ def test(both, routes):
                 guide("Release all keys. Checking " + route.upper() + " routing.")
                 require(exchange(port, route) == "ROUTE requested", "Route rejected")
                 time.sleep(1)
-                initial = check(port, route)
+                check(port, route)
                 then = time.monotonic()
                 while time.monotonic() - then < seconds:
-                    last = check(port, route)
+                    check(port, route)
                     guide(
                         f"[keys]   {route.upper()}   ·   {seconds - int(time.monotonic() - then)} seconds left\n{text}"
                     )
                     time.sleep(0.09)
-                print(
-                    route,
-                    then,
-                    time.monotonic(),
-                    "local edges",
-                    last["local"] - initial["local"],
-                    "remote edges",
-                    last["remote"] - initial["remote"],
-                    flush=True,
-                )
+                print(route, then, time.monotonic(), flush=True)
                 guide("Release all keys and wait.")
                 time.sleep(2)
         finally:

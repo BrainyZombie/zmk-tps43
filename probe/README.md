@@ -1,0 +1,41 @@
+# Optional Mac diagnostics
+
+These tools are separate from the firmware. Build from the repository root
+after setup. Only the offline analysis tests run as part of ./test.sh.
+
+```sh
+source env.sh
+./probe/build.sh
+clang -O2 -Wall -Werror -F/System/Library/PrivateFrameworks -framework CoreFoundation -framework MultitouchSupport probe/contacts.c -o build/contacts
+```
+
+Use live tools only for coordinated, authorized trials of the clean pair.
+Select 6BR. Keep both halves on USB, with BLE selected, touch disarmed,
+the sensor clear and both links encrypted. Avoid Lower+Ctrl. Use only test
+keys. AppKit records local events without device attribution. Save any
+existing build/events.log before reopening the app. Keep all logs private.
+
+- `python -m probe.recognition` checks the native driver and four BLE
+  interfaces at one location. The contact observer uses a private Mac ABI.
+  Disconnect other external trackpads. Restart the observer after reconnect.
+- `python -m probe.keys_trial --view` shows the focused key map without
+  switching routes or arming. Lower and Raise alone produce no HID report.
+  Use `--both` for cross-half chords or `--routes` for USB and BLE typing.
+- `python -m probe.trial --seated` arms for simultaneous scrolling and
+  typing. Analyze with `python probe/seated.py <directory>`.
+  For `--split`, first open the app with
+  `open "build/TPS43 Probe.app" --args --spaces`. Exclude setup changes.
+  Run `python probe/gestures.py <directory>` and check delayed Space
+  events separately. CDC windows sample contact counts and can miss brief
+  changes between polls.
+- `python -m probe.motion --condition idle` arms for two rounds of motion.
+  Use `busy` for left typing or `host` only if the split is already absent.
+  Never clear a bond for a comparison. Use `python probe/windows.py <directory>`
+  and `python probe/overlap.py <directory>`. Arrival groups and AppKit
+  timing cannot establish radio delivery or one-way latency.
+
+Use ⌘Tab to stop and verify disarm after any interruption. The original
+timing histograms, link histories, held-contact, forced left restart,
+battery and single-purpose zoom trials remain at tag `corne-6b-verified`.
+Those scripts depend on historical hardware or telemetry. Do not run them
+against clean firmware.
