@@ -227,7 +227,6 @@ void sensor_read(struct reading *r) {
     *r = (struct reading){0};
     r->read_rc = bus_read(REG_REPORT_START, r->data, sizeof r->data);
     if (r->read_rc) {
-        r->retried = true;
         wait_retry();
         r->read_rc = bus_read(REG_REPORT_START, r->data, sizeof r->data);
     }

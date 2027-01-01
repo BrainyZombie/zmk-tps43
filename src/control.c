@@ -63,16 +63,7 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         nrf_power_gpregret_set(NRF_POWER, 0, dfu ? 0x57 : 0x00);
         sys_reboot(SYS_REBOOT_WARM);
     } else if (!strcmp(cmd, "e5 version")) {
-        reply(IS_ENABLED(CONFIG_TPS43_LEFT) ? "TPS43/6BL" : "TPS43/6BR");
-    } else if ((!strncmp(cmd, "e5 link ", 8) || !strncmp(cmd, "e5 half ", 8)) && cmd[8] && !cmd[9] &&
-               strchr("0123456789abcdef", cmd[8])) {
-        unsigned back = cmd[8] <= '9' ? cmd[8] - '0' : cmd[8] - 'a' + 10;
-        struct link_event e = link_history(cmd[3] == 'h', back);
-        char s[224];
-        snprintk(s, sizeof s, "seq=%u session=%u up=%u kind=%u interval=%u latency=%u "
-                 "timeout=%u mtu=%u reason=%u", e.seq, e.session, e.up, e.kind,
-                 e.interval, e.latency, e.timeout, e.mtu, e.reason);
-        reply(s);
+        reply(IS_ENABLED(CONFIG_TPS43_LEFT) ? "TPS43/6BL-clean" : "TPS43/6BR-clean");
     } else if (!strcmp(cmd, "e5 identity")) {
         char id[13];
         reply(local_identity(id) ? id : "NOT READY");
@@ -81,9 +72,8 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
     } else if (!strcmp(cmd, "e5 keys") ||
                (IS_ENABLED(CONFIG_TPS43_LEFT) && !strcmp(cmd, "e5 status"))) {
         char s[192];
-        snprintk(s, sizeof s, "split_sec=%u local=%u remote=%u drops=%u failed=%u up=%u",
-                 (unsigned)atomic_get(&split_security), (unsigned)atomic_get(&local_edges),
-                 (unsigned)atomic_get(&split_edges), (unsigned)atomic_get(&key_drops),
+        snprintk(s, sizeof s, "split_sec=%u drops=%u failed=%u up=%u",
+                 (unsigned)atomic_get(&split_security), (unsigned)atomic_get(&key_drops),
                  (unsigned)atomic_get(&key_failures), k_uptime_get_32());
         reply(s);
 #ifdef CONFIG_TPS43
@@ -94,27 +84,15 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         }
         k_work_submit(cmd[3] == 'u' ? &usb_work : &select_work);
         reply("ROUTE requested");
-    } else if (!strcmp(cmd, "e5 metrics")) {
-        struct delivery d = delivery_snapshot();
-        char s[360];
-        snprintk(s, sizeof s, "replaced=%u late=%u skipped=%u overflow=%u stale=%u failed=%u "
-                 "peak_depth=%u frames=%u max_us=%u over5=%u over10=%u over15=%u "
-                 "latency=%u timeout=%u budget=%u",
-                 d.replaced, d.late, d.skipped, d.overflow, d.stale, d.failed, d.peak_depth,
-                 d.frames, d.max_us, d.over5, d.over10, d.over15, (unsigned)atomic_get(&stats.latency),
-                 (unsigned)atomic_get(&stats.timeout), (unsigned)atomic_get(&stats.budget));
-        reply(s);
     } else if (!strcmp(cmd, "e5 status")) {
         char s[360];
 #define V(x) ((unsigned)atomic_get(&stats.x))
         snprintk(s, sizeof s,
                  "armed=%u sync=%u paired=%u pairing=%u sec=%u mtu=%u interval=%u sub=%u ble=%u "
-                 "valid=%u age=%u mode=%u contacts=%u down=%u lift=%u cancel=%u faults=%u "
-                 "sent=%u dropped=%u resets=%u pressure=%u err=%u up=%u",
+                 "valid=%u age=%u contacts=%u faults=%u dropped=%u err=%u up=%u",
                  V(armed), V(synced), V(paired), tps43_pairing_open(), V(sec), V(mtu), V(interval),
-                 V(subscribed), V(selected), V(valid), k_uptime_get_32() - V(last_ms), V(mode),
-                 V(contacts), V(downs), V(lifts), V(cancelled), V(faults), V(sent), V(dropped),
-                 V(resets), V(pressure), V(error), k_uptime_get_32());
+                 V(subscribed), V(selected), V(valid), k_uptime_get_32() - V(last_ms),
+                 V(contacts), V(faults), V(dropped), V(error), k_uptime_get_32());
         reply(s);
     } else if (!strcmp(cmd, "e5 pair")) {
         k_work_submit(&open_work);

@@ -87,7 +87,6 @@ def ticks(*_):
 
 for name in (
     "z_impl_k_mutex_init",
-    "k_work_cancel_delayable_sync",
     "z_impl_k_mutex_lock",
     "z_impl_k_mutex_unlock",
     "bus_init",
@@ -113,11 +112,10 @@ hook("k_work_reschedule", reschedule)
 hook("bus_read", lambda *args: scenario.read(*args))
 hook("bus_write", lambda a, b, c: scenario.write(a, b))
 hook("z_impl_k_uptime_ticks", ticks)
-hook("running", lambda *_: int(not scenario.done))
 
 
-def capture(_, ptr, __):
-    b = m.mem_read(ptr, 112)
+def capture(ptr, *_):
+    b = m.mem_read(ptr, 96)
     points = [
         (i, struct.unpack_from("<I", b, 16 + 16 * i)[0], b[28 + 16 * i])
         for i in range(b[12])
@@ -127,7 +125,6 @@ def capture(_, ptr, __):
             "points": points,
             "error": {3: "reset", 11: "stale"}.get(b[8]),
             "health": b[9],
-            "bus": b[105],
         }
     )
 
@@ -153,6 +150,11 @@ class Scenario:
         self.failed_close = False
         self.reset = False
 
+    def stop(self):
+        # The worker is permanent. Stop simulation only at a scripted bus boundary.
+        self.done = True
+        m.emu_stop()
+
     def read(self, reg, ptr, n):
         global t
         if reg == 0 and n == 7:
@@ -161,10 +163,10 @@ class Scenario:
                 self.missing -= 1
                 return -5
             if self.legacy == "persistent" and self.probes > 9:
-                self.done = True
+                return self.stop()
             if self.bad_id:
                 if self.probes >= 5:
-                    self.done = True
+                    return self.stop()
                 return m.mem_write(ptr, bytes(7))
         if reg == 0x000F:
             if self.reset_in_setup and self.probes == 2:
@@ -180,7 +182,7 @@ class Scenario:
         state = next(self.frames)
         t += 260
         if state == "stop":
-            self.done = True
+            return self.stop()
         if state == "bus":
             return -5
         data = bytearray(57)
@@ -273,7 +275,7 @@ def replay(frames, stall=False, **kwargs):
         assert len(rows) == 2
         m.context_restore(saved)
         m.emu_start(symbols["sensor_read"] | 1, 0x20000, count=4000000)
-    assert m.reg_read(UC_ARM_REG_PC) == 0x20000
+    assert scenario.done, "Worker did not reach the end of the scenario"
     if scenario.legacy == "persistent":
         assert not rows and scenario.reset_writes == 1
         return []
@@ -298,11 +300,7 @@ assert (
     and rows[1]["health"] == 0x78
 )
 rows = replay(["a", "reset", "b", "up"])
-assert (
-    phases(rows) == [(1, 0), (1, 4), (2, 0), (2, 3)]
-    and rows[1]["error"] == "reset"
-    and rows[1]["bus"] == 1
-)
+assert phases(rows) == [(1, 0), (1, 4), (2, 0), (2, 3)] and rows[1]["error"] == "reset"
 assert scenario.writes == [(0x431, 128), (0x583, cfg["LP2_MS"])]
 rows = replay(["a"] + ["bus"] * (cfg["MAX_FAULTS"] * 2) + ["b", "up"])
 assert phases(rows) == [(1, 0), (1, 4), (2, 0), (2, 3)]

@@ -5,9 +5,8 @@ import re
 import subprocess
 import sys
 
-from control import exchange, opened, require
+from control import exchange, fields, opened, require
 from image_config import IMAGE
-from link_watch import fields
 
 
 def identity(port):

@@ -4,9 +4,8 @@ import time
 
 from serial import SerialException
 
-from control import PRODUCT, exchange, inventory, opened, require
+from control import PRODUCT, exchange, fields, inventory, opened, require
 from image_config import LEFT, VERSION
-from link_watch import fields, watch
 
 
 def session(location):
@@ -56,5 +55,3 @@ def restart():
 
 if __name__ == "__main__":
     restart()
-    if not LEFT:
-        watch(10)

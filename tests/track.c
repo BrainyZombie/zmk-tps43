@@ -123,8 +123,8 @@ int main(void) {
     assert(!expire_contacts(&tr, &f, now + 100000, 50000));
     track(&tr, &f, lim, now + 105000, 0, 0, raw);
     assert(f.gap && f.events[0].phase == DOWN && f.events[0].id == 6);
-    assert(cancel_contacts(&tr, &f, now + 105001, STOPPED));
-    assert(!cancel_contacts(&tr, &f, now + 105002, STOPPED));
+    assert(cancel_contacts(&tr, &f, now + 105001, OFFLINE));
+    assert(!cancel_contacts(&tr, &f, now + 105002, OFFLINE));
     tr.next_id = UINT32_MAX;
     step(OK);
     assert(f.events[0].id == 1);

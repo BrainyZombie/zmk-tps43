@@ -16,8 +16,7 @@ enum validity {
     MODE,
     ALIGNMENT,
     STALE,
-    OFFLINE,
-    STOPPED
+    OFFLINE
 };
 enum phase { DOWN, MOVE, HOLD, LIFT, CANCEL };
 

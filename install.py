@@ -1,7 +1,6 @@
 """Install only the verified application for the selected side. Requires a live, pinned CDC predecessor."""
 
 import argparse
-import hashlib
 import plistlib
 import subprocess
 import sys
@@ -98,28 +97,18 @@ def resume():
     copy(image, location)
 
 
-def run(previous, predecessor=None):
+def run(from_6b):
     require(unlocked(), "Unlock macOS before entering UF2")
     require(
         not bootloader() and not list(VOLUME.parent.glob("NICENANO*")),
         "An existing boot volume is present",
     )
     image = checked_build()
-    if predecessor == "combo":
-        require(
-            LEFT
-            and hashlib.sha256(
-                SESSION.with_name("left-combo.uf2").read_bytes()
-            ).hexdigest()
-            == "942f3a690b0c332d1fd448d9f36d76dab590faaa25f4a10d7ba678012ef604c0",
-            "Check left rollback",
-        )
-    with opened(previous, predecessor=predecessor) as (port, location):
-        if not previous and not LEFT:
+    with opened(baseline=from_6b) as (port, location):
+        if not LEFT:
             require("armed=0 " in exchange(port, "status"), "Disarm first")
         require(
-            exchange(port, "bootloader")
-            == ("bootloader" if predecessor == "combo" else "UF2"),
+            exchange(port, "bootloader") == "UF2",
             "Bootloader acknowledgement failed",
         )
     print("UF2 acknowledged", flush=True)
@@ -130,9 +119,9 @@ def run(previous, predecessor=None):
                 len(devices) == 1 and devices[0]["locationID"] == location,
                 "Unexpected UF2 device",
             )
-            SESSION.with_name(
-                "observed-info-left" if LEFT else "observed-info"
-            ).unlink(missing_ok=True)
+            SESSION.with_name("observed-info-left" if LEFT else "observed-info").unlink(
+                missing_ok=True
+            )
             SESSION.write_text(str(devices[0]["IORegistryEntryID"]))
             break
         time.sleep(0.2)
@@ -208,14 +197,11 @@ def copy(image, location):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    for version in ("combo", "6BR", "5A1", "5A2", "5A3", "5A4", "5A5", "6A9", "6A6"):
-        mode.add_argument(
-            f"--from-{version.lower()}",
-            dest="predecessor",
-            action="store_const",
-            const=version,
-        )
-    mode.add_argument("--from-4b4", action="store_true")
+    mode.add_argument(
+        "--from-6b",
+        action="store_true",
+        help="Require the tagged version for the selected role",
+    )
     mode.add_argument(
         "--resume",
         action="store_true",
@@ -225,4 +211,4 @@ if __name__ == "__main__":
     if args.resume:
         resume()
     else:
-        run(args.from_4b4, args.predecessor)
+        run(args.from_6b)

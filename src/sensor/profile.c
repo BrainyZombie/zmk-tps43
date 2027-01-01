@@ -34,8 +34,3 @@ const struct sensor_config default_profile = {
             .lp1_units = CONFIG_TPS43_LP1_SECONDS / 20,
         },
 };
-
-bool valid_profile(const struct sensor_config *p) {
-    return p->speed <= BUS_390 && p->cadence <= FOLLOW && allowed_idle(p->idle) &&
-           valid_touch(p->touch);
-}

@@ -3,7 +3,6 @@
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/gatt.h>
 #include <zephyr/sys/byteorder.h>
-#include <zephyr/sys/printk.h>
 #include <zephyr/drivers/hwinfo.h>
 #include <zmk/ble.h>
 #include <zmk/hog.h>
@@ -54,7 +53,6 @@ static ssize_t read_report(struct bt_conn *c, const struct bt_gatt_attr *a, void
     uint8_t data[MAX_FEATURE] = {0};
     size_t n = 0;
     if (ref[1] == 3) {
-
         n = feature_read(&features, ref[0], data);
     } else if (ref[0] == 0x90) {
         data[0] = 5;
@@ -73,7 +71,6 @@ static ssize_t write_report(struct bt_conn *c, const struct bt_gatt_attr *a, con
         return BT_GATT_ERR(BT_ATT_ERR_INVALID_OFFSET);
     const uint8_t *ref = a->user_data;
     if (ref && ref[1] == 3 && len) {
-
         feature_write(&features, ref[0], *(const uint8_t *)buf);
     }
     return len; // No physical actuator.

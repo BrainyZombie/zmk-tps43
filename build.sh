@@ -5,7 +5,7 @@ source env.sh
 cfg="$ROOT/examples/corne"
 image=${TPS43_IMAGE:-6BR}
 case "$image" in
-  6BR) side=right; conf="$cfg/right.conf;$cfg/sensor.conf" ;;
+  6BR) side=right; conf="$cfg/sensor.conf" ;;
   6BL) side=left; conf="" ;;
   *) echo "Build 6BR or 6BL only. Preserve rollback images." >&2; exit 1 ;;
 esac
@@ -19,7 +19,7 @@ cd .work/zmk
 git diff --exit-code HEAD -- app
 git apply "$ROOT/zmk.patch"
 trap 'git apply -R "$ROOT/zmk.patch"' EXIT
-west build -s app -d "$ROOT/build/$side-$image" -b nice_nano@2.0.0/nrf52840/zmk -- \
+west build -s app -d "$ROOT/build/clean/$image" -b nice_nano@2.0.0/nrf52840/zmk -- \
   -DSHIELD=corne_$side -DZMK_CONFIG="$cfg/config" -DZMK_EXTRA_MODULES="$ROOT" \
   -DEXTRA_DTC_OVERLAY_FILE="$cfg/6b-$side.overlay" \
   -DEXTRA_CONF_FILE="$conf"

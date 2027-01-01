@@ -5,7 +5,28 @@
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/sys/util.h>
 
-atomic_t split_security, key_drops, local_edges, split_edges, key_failures;
+atomic_t split_security, key_drops, key_failures;
+// The pairing gate needs the current split security level even without a host.
+static bool split_connection(struct bt_conn *conn) {
+    struct bt_conn_info info;
+    return IS_ENABLED(CONFIG_TPS43_LEFT) ||
+           (!bt_conn_get_info(conn, &info) && info.role == BT_CONN_ROLE_CENTRAL);
+}
+
+static void split_disconnected(struct bt_conn *conn, uint8_t reason) {
+    if (split_connection(conn))
+        atomic_clear(&split_security);
+}
+
+static void split_security_changed(struct bt_conn *conn, bt_security_t level,
+                                   enum bt_security_err err) {
+    if (split_connection(conn))
+        atomic_set(&split_security, err ? 0 : level);
+}
+
+BT_CONN_CB_DEFINE(split_link) = {.security_changed = split_security_changed,
+                                 .disconnected = split_disconnected};
+
 static struct k_spinlock permit_lock;
 static bt_addr_le_t expected;
 static int64_t until;

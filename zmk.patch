@@ -77,95 +77,65 @@ index 51b172b..ad5219f 100644
          LOG_WRN("Rejecting pairing request to taken profile %d", active_profile);
          return BT_SECURITY_ERR_PAIR_NOT_ALLOWED;
 diff --git a/app/src/hog.c b/app/src/hog.c
-index c7d9b86..3d1bd18 100644
+index c7d9b86..66dc6b4 100644
 --- a/app/src/hog.c
 +++ b/app/src/hog.c
-@@ -322,7 +322,23 @@ void send_keyboard_report_callback(struct k_work *work) {
+@@ -307,6 +307,26 @@ struct k_work_q hog_work_q;
+ K_MSGQ_DEFINE(zmk_hog_keyboard_msgq, sizeof(struct zmk_hid_keyboard_report_body),
+               CONFIG_ZMK_BLE_KEYBOARD_REPORT_QUEUE_SIZE, 4);
+
++// The dedicated HOG queue retains the same peer and report across retries.
++static int notify_with_retry(struct bt_conn *conn, struct bt_gatt_notify_params *params) {
++    extern atomic_t key_failures;
++    for (int attempt = 0; ; attempt++) {
++        int err = bt_gatt_notify_cb(conn, params);
++        if (!err) {
++            return 0;
++        }
++        atomic_inc(&key_failures);
++        if (err != -ENOMEM && err != -EAGAIN) {
++            return err;
++        }
++        if (attempt == 4) {
++            bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
++            return err;
++        }
++        k_msleep(3);
++    }
++}
++
+ void send_keyboard_report_callback(struct k_work *work) {
+     struct zmk_hid_keyboard_report_body report;
+
+@@ -322,7 +342,7 @@ void send_keyboard_report_callback(struct k_work *work) {
              .len = sizeof(report),
          };
 
 -        int err = bt_gatt_notify_cb(conn, &notify_params);
-+        extern atomic_t key_failures;
-+        int err;
-+        // This is the dedicated HOG queue. Keep the same peer and report on retry.
-+        for (int attempt = 0; ; attempt++) {
-+            err = bt_gatt_notify_cb(conn, &notify_params);
-+            if (!err) {
-+                break;
-+            }
-+            atomic_inc(&key_failures);
-+            if ((err != -ENOMEM && err != -EAGAIN) || attempt == 4) {
-+                if (err == -ENOMEM || err == -EAGAIN) {
-+                    bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
-+                }
-+                break;
-+            }
-+            k_msleep(3);
-+        }
++        int err = notify_with_retry(conn, &notify_params);
          if (err == -EPERM) {
              bt_conn_set_security(conn, BT_SECURITY_L2);
          } else if (err) {
-@@ -374,7 +390,23 @@ void send_consumer_report_callback(struct k_work *work) {
+@@ -374,7 +394,7 @@ void send_consumer_report_callback(struct k_work *work) {
              .len = sizeof(report),
          };
 
 -        int err = bt_gatt_notify_cb(conn, &notify_params);
-+        extern atomic_t key_failures;
-+        int err;
-+        // This is the dedicated HOG queue. Keep the same peer and report on retry.
-+        for (int attempt = 0; ; attempt++) {
-+            err = bt_gatt_notify_cb(conn, &notify_params);
-+            if (!err) {
-+                break;
-+            }
-+            atomic_inc(&key_failures);
-+            if ((err != -ENOMEM && err != -EAGAIN) || attempt == 4) {
-+                if (err == -ENOMEM || err == -EAGAIN) {
-+                    bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
-+                }
-+                break;
-+            }
-+            k_msleep(3);
-+        }
-         if (err == -EPERM) {
-             bt_conn_set_security(conn, BT_SECURITY_L2);
-         } else if (err) {
-@@ -427,7 +459,23 @@ void send_mouse_report_callback(struct k_work *work) {
-             .len = sizeof(report),
-         };
-
--        int err = bt_gatt_notify_cb(conn, &notify_params);
-+        extern atomic_t key_failures;
-+        int err;
-+        // This is the dedicated HOG queue. Keep the same peer and report on retry.
-+        for (int attempt = 0; ; attempt++) {
-+            err = bt_gatt_notify_cb(conn, &notify_params);
-+            if (!err) {
-+                break;
-+            }
-+            atomic_inc(&key_failures);
-+            if ((err != -ENOMEM && err != -EAGAIN) || attempt == 4) {
-+                if (err == -ENOMEM || err == -EAGAIN) {
-+                    bt_conn_disconnect(conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
-+                }
-+                break;
-+            }
-+            k_msleep(3);
-+        }
++        int err = notify_with_retry(conn, &notify_params);
          if (err == -EPERM) {
              bt_conn_set_security(conn, BT_SECURITY_L2);
          } else if (err) {
 diff --git a/app/src/physical_layouts.c b/app/src/physical_layouts.c
-index ba21ae3..a3e388f 100644
+index ba21ae3..80619e3 100644
 --- a/app/src/physical_layouts.c
 +++ b/app/src/physical_layouts.c
-@@ -274,7 +274,20 @@ static void zmk_physical_layout_kscan_callback(const struct device *dev, uint32_
+@@ -274,7 +274,19 @@ static void zmk_physical_layout_kscan_callback(const struct device *dev, uint32_
          .column = column,
          .state = (pressed ? ZMK_KSCAN_EVENT_STATE_PRESSED : ZMK_KSCAN_EVENT_STATE_RELEASED)};
 
 -    k_msgq_put(&physical_layouts_kscan_msgq, &ev, K_NO_WAIT);
 +    // Single 4x6 scanner per half. Keep a release slot for every admitted press.
-+    extern atomic_t local_edges, key_drops;
++    extern atomic_t key_drops;
 +    static uint32_t held;
 +    uint32_t bit = BIT(row * 6 + column);
 +    if (pressed == !!(held & bit)) {
@@ -177,12 +147,11 @@ index ba21ae3..a3e388f 100644
 +        return;
 +    }
 +    held ^= bit;
-+    atomic_inc(&local_edges);
      k_work_submit(&msg_processor.work);
  }
 
 diff --git a/app/src/split/bluetooth/central.c b/app/src/split/bluetooth/central.c
-index b4b61ce..386ec6e 100644
+index b4b61ce..cc0669b 100644
 --- a/app/src/split/bluetooth/central.c
 +++ b/app/src/split/bluetooth/central.c
 @@ -35,6 +35,11 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
@@ -191,26 +160,24 @@ index b4b61ce..386ec6e 100644
  static int start_scanning(void);
 +extern bool tps43_split_known(void);
 +extern bool tps43_split_permitted(const bt_addr_le_t *addr);
-+extern atomic_t key_drops, split_edges;
++extern atomic_t key_drops;
 +
 +void tps43_split_start(void) { start_scanning(); }
 
  #define POSITION_STATE_DATA_LEN 16
 
-@@ -201,7 +206,11 @@ int release_peripheral_slot(int index) {
+@@ -201,7 +206,9 @@ int release_peripheral_slot(int index) {
                                             .pressed = false,
                                         }}}};
 
 -                k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
 +                if (k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT)) {
 +                    atomic_inc(&key_drops);
-+                } else {
-+                    atomic_inc(&split_edges);
 +                }
                  k_work_submit(&peripheral_event_work);
              }
          }
-@@ -362,6 +371,9 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
+@@ -362,6 +369,9 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
          return BT_GATT_ITER_STOP;
      }
 
@@ -220,7 +187,7 @@ index b4b61ce..386ec6e 100644
      LOG_DBG("[NOTIFICATION] data %p length %u", data, length);
 
      for (int i = 0; i < POSITION_STATE_DATA_LEN; i++) {
-@@ -375,6 +387,14 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
+@@ -375,6 +385,14 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
              if (slot->changed_positions[i] & BIT(j)) {
                  uint32_t position = (i * 8) + j;
                  bool pressed = slot->position_state[i] & BIT(j);
@@ -235,20 +202,18 @@ index b4b61ce..386ec6e 100644
                  struct peripheral_event_wrapper ev = {
                      .source = peripheral_slot_index_for_conn(conn),
                      .event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT,
-@@ -382,7 +402,11 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
+@@ -382,7 +400,9 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
                                             .position = position,
                                             .pressed = pressed,
                                         }}}};
 -                k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
 +                if (k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT)) {
 +                    atomic_inc(&key_drops);
-+                } else {
-+                    atomic_inc(&split_edges);
 +                }
                  k_work_submit(&peripheral_event_work);
              }
          }
-@@ -883,6 +907,9 @@ static void split_central_device_found(const bt_addr_le_t *addr, int8_t rssi, ui
+@@ -883,6 +903,9 @@ static void split_central_device_found(const bt_addr_le_t *addr, int8_t rssi, ui
  }
 
  static int start_scanning(void) {
@@ -258,7 +223,7 @@ index b4b61ce..386ec6e 100644
      if (!is_enabled) {
          LOG_DBG("Not scanning, we're disabled");
          return 0;
-@@ -911,6 +938,7 @@ static int start_scanning(void) {
+@@ -911,6 +934,7 @@ static int start_scanning(void) {
      is_scanning = true;
      int err = bt_le_scan_start(BT_LE_SCAN_PASSIVE, split_central_device_found);
      if (err < 0) {
@@ -266,7 +231,7 @@ index b4b61ce..386ec6e 100644
          LOG_ERR("Scanning failed to start (err %d)", err);
          return err;
      }
-@@ -949,6 +977,9 @@ static void split_central_connected(struct bt_conn *conn, uint8_t conn_err) {
+@@ -949,6 +973,9 @@ static void split_central_connected(struct bt_conn *conn, uint8_t conn_err) {
  }
 
  static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {

@@ -9,8 +9,8 @@ from arm import (
     UC_ARM_REG_R1,
     UC_ARM_REG_R2,
     UC_ARM_REG_SP,
-    VERSION,
     execute,
+    delays,
     hook,
     m,
     symbols,
@@ -52,11 +52,17 @@ def info(c, p, _):
     m.mem_write(p + 1, bytes([int(c == peer)]))
     m.mem_write(p + 20, struct.pack("<HHH", interval, latency, timeout))
     # 6B enables the extra PHY pointer in bt_conn_le_info for split BLE.
-    m.mem_write(p + (32 if VERSION.endswith("6BR") else 28), b"\x02")
+    m.mem_write(p + 32, b"\x02")
+
+
+hog_results = []
 
 
 def notify(c, p, _):
     global busy
+    if hog_results:
+        assert (c, p) == (peer, sample)
+        return hog_results.pop(0)
     assert c == peer and security >= 2 and subscribed and endpoint == 2
     _, attr, data, n, cb, generation = struct.unpack("<IIIH2xII", m.mem_read(p, 24))
     assert (
@@ -93,7 +99,7 @@ hook("later", lambda *_: 0)
 def publish(*phases, error=0, measurements=None, positions=None):
     global now
     now += 8000
-    data = bytearray(112)
+    data = bytearray(96)
     struct.pack_into("<QB3xI", data, 0, now - 50, error, len(phases))
     for slot, phase in enumerate(phases):
         strength, area = measurements[slot] if measurements else (100, 4)
@@ -111,7 +117,7 @@ def publish(*phases, error=0, measurements=None, positions=None):
             phase,
         )
     m.mem_write(sample, bytes(data))
-    call("publish", 0, sample)
+    call("publish", sample)
 
 
 def pump(t=0):
@@ -123,6 +129,21 @@ def pump(t=0):
         call("completed", peer, sent[-1][1])
         return sent[-1][0]
 
+
+# The keyboard and consumer queue shares this bounded retry path.
+for errors, sleeps, teardown in [
+    ([-12, -11, 0], 2, False),
+    ([-1], 0, False),
+    ([-12] * 5, 4, True),
+]:
+    hog_results[:] = errors
+    delays.clear()
+    call("notify_with_retry", peer, sample)
+    assert not hog_results and len(delays) == sleeps
+    assert m.reg_read(UC_ARM_REG_R0) == errors[-1] & 0xFFFFFFFF
+    assert disconnect == ([(peer, 19)] if teardown else [])
+    disconnect.clear()
+print("Linked keyboard and consumer retry, error propagation and exhaustion passed")
 
 call("output_arm", 0)
 pump()
@@ -254,157 +275,88 @@ publish(3, 3, 3, positions=corners)
 assert coords(pump()) == expected
 print("Linked 43 x 40 mm centered corners, midpoint, direct down and lift passed")
 
-if VERSION.startswith("TPS43/6"):
-    from arm import output
+split = peer + 128
+call("split_security_changed", split, 2)
+call("split_disconnected", peer, 19)
+assert m.mem_read(symbols["split_security"], 4) == struct.pack("<I", 2)
+execute("permit 0102030405c0", b"DENIED")
+call("split_disconnected", split, 8)
+assert m.mem_read(symbols["split_security"], 4) == bytes(4)
+epoch = bytes(m.mem_read(symbols["epoch"], 4))
+call("reset_session", split, 8)
+assert m.mem_read(symbols["epoch"], 4) == epoch
+call("reset_session", peer, 8)
+assert m.mem_read(symbols["epoch"], 4) != epoch
+print("Split security and disconnect isolated from host touch session")
 
-    from link_watch import decoded, fields
-
-    def metrics():
-        # Execute the real CDC handler with an independently reconstructed reply.
-        from zlib import crc32
-
-        output.clear()
-        m.mem_write(0x2003E000, b"e5 metrics\0")
-        call("tps43_command", 0x2003E000)
-        body, crc = output.rstrip().rsplit(b" ", 1)
-        assert crc == b"%08x" % crc32(body)
-        return fields(body.decode())
-
-    now = 4000000
-    interval = 24
-    mtu = 23
-    call("link_connected", peer)
-    mtu = 247
-    call("link_mtu", peer, 527, mtu)
-    now += 5000000
-    interval = 6
-    call("link_updated", peer, 6, 0, 400)
-    interval = 24
-    call("link_disconnected", peer, 19)
-    call("link_connected", peer)
-    execute(
-        "link 0",
-        b"seq=5 session=2 up=9000 kind=1 interval=24 latency=0 timeout=400 mtu=247 reason=0",
-    )
-    execute(
-        "link 1",
-        b"seq=4 session=1 up=9000 kind=4 interval=0 latency=0 timeout=0 mtu=0 reason=19",
-    )
-    execute(
-        "link 2",
-        b"seq=3 session=1 up=9000 kind=2 interval=6 latency=0 timeout=400 mtu=247 reason=0",
-    )
-    execute(
-        "link 3",
-        b"seq=2 session=1 up=4000 kind=3 interval=24 latency=0 timeout=400 mtu=527 reason=0",
-    )
-    execute(
-        "link 4",
-        b"seq=1 session=1 up=4000 kind=1 interval=24 latency=0 timeout=400 mtu=23 reason=0",
-    )
-    setup, _, exchange = decoded(
-        [
-            {"session": 0, "kind": 3, "mtu": 23},
-            {"session": 1, "kind": 1, "mtu": 23},
-            {"session": 1, "kind": 3, "mtu": 527},
-        ]
-    )
-    assert setup["session"] == 1 and setup["mtu"] == 23
-    assert exchange["peer_rx"] == 527 and exchange["mtu"] == 247
-    execute("link 10", b"ERR command")
-    if VERSION.endswith("6BR"):
-        split = peer + 128
-        call("link_connected", split)
-        call("link_disconnected", split, 8)
-        execute(
-            "half 0",
-            b"seq=2 session=1 up=9000 kind=4 interval=0 latency=0 timeout=0 mtu=0 reason=8",
-        )
-        epoch = bytes(m.mem_read(symbols["epoch"], 4))
-        call("reset_session", split, 8)
-        assert m.mem_read(symbols["epoch"], 4) == epoch
-        call("reset_session", peer, 8)
-        assert m.mem_read(symbols["epoch"], 4) != epoch
-        print("Split history and disconnect isolated from Mac touch session")
-    latency, timeout = 3, 401
-    interval = 9
-    for _ in range(20):
-        call("link_updated", peer, 9, 3, 401)
-    execute(
-        "link f",
-        b"seq=10 session=2 up=9000 kind=2 interval=9 latency=3 timeout=401 mtu=247 reason=0",
-    )
-    print(
-        "Linked CDC simulated initial link, MTU, delayed parameters, disconnect, reconnect and ring wrap passed"
-    )
-    latency, timeout = 0, 400
-    for interval, budget in [
-        (6, 15000),
-        (9, 15000),
-        (12, 15000),
-        (16, 20000),
-        (40, 30000),
-    ]:
-        pump()
-        d = metrics()
-        assert (d["budget"], d["latency"], d["timeout"]) == (budget, 0, 400)
-    interval = 6
-    call("output_arm", 1)
+for interval, budget in [
+    (6, 15000),
+    (9, 15000),
+    (12, 15000),
+    (16, 20000),
+    (40, 30000),
+]:
     pump()
-    pump()
-    publish()
-    assert len(pump()) == 11
-    publish(0)
-    assert pump(16000)[14] >> 5 == 3  # priority over motion budget
-    publish(1)
-    assert pump(11000)
-    publish(1)
-    assert not pump(16000)
-    publish(1)
-    publish(1)
-    assert pump()
-    publish(3)
-    assert not pump(51000)
-    d = metrics()
-    assert d["replaced"] == d["late"] == d["stale"] == 1, d
-    assert d["frames"] == 4 and d["over10"] == 2 and d["over15"] == 1
-    assert 16000 <= d["max_us"] <= 16100
-    print(
-        "Linked 7.5/11.25/15/20/50 ms intervals, 15–30 ms budget, age bins, coalescing, late motion, protected down and stale lift passed"
-    )
+    assert struct.unpack("<I", m.mem_read(symbols["budget"], 4))[0] == budget
+interval = 6
+execute("arm", b"ARM requested")
+execute("usb", b"DISARM FIRST")
+execute("ble", b"DISARM FIRST")
+pump()
+pump()
+publish()
+assert len(pump()) == 11
+publish(0)
+assert pump(16000)[14] >> 5 == 3  # priority over motion budget
+publish(1)
+assert pump(11000)
+publish(1)
+assert not pump(16000)
+publish(1, positions=[(0, 0)])
+publish(1, positions=[(1024, 1024)])
+assert coords(pump()) == [expected[1]]
+assert not pump()
+publish(3)
+before = len(disconnect)
+assert not pump(51000) and len(disconnect) == before + 1
+assert not pump()  # stale lift invalidated the session
+print(
+    "Linked 15–30 ms budget, protected down, late motion, coalescing and stale lift passed"
+)
 
-if VERSION.endswith("6BR"):
-    # Stub only the kernel enqueue. Run actual bitmap parsing, admission and lost-link releases.
-    events = []
-    q = symbols["peripheral_event_msgq"]
-    slot = symbols["peripherals"]
-    m.mem_write(slot, struct.pack("<II", 2, split))
-    assert struct.unpack("<I", m.mem_read(q + 12, 4))[0] == 96
+# Stub only the kernel enqueue. Run actual bitmap parsing, admission and lost-link releases.
+events = []
+q = symbols["peripheral_event_msgq"]
+slot = symbols["peripherals"]
+m.mem_write(slot, struct.pack("<II", 2, split))
+assert struct.unpack("<I", m.mem_read(q + 12, 4))[0] == 96
 
-    def enqueue(queue, item, timeout):
-        assert queue == q and timeout == 0
-        source, kind, position, pressed = m.mem_read(item, 4)
-        assert source == kind == 0
-        used = struct.unpack("<I", m.mem_read(q + 32, 4))[0]
-        assert used < 96
-        m.mem_write(q + 32, struct.pack("<I", used + 1))
-        events.append((position, pressed))
 
-    hook("z_impl_k_msgq_put", enqueue)
-    positions = [*range(6), *range(12, 18), *range(24, 30), 36, 37, 38]
-    m.mem_write(sample, sum(1 << p for p in positions).to_bytes(16, "little"))
-    security = 1
-    call("split_central_notify_func", split, 0, sample, 16)
-    security = 2
-    call("split_central_notify_func", split, 0, sample, 15)
-    call("split_central_notify_func", peer, 0, sample, 16)
-    assert not events
-    m.mem_write(q + 32, struct.pack("<I", 54))
-    call("split_central_notify_func", split, 0, sample, 16)
-    assert events == [(p, 1) for p in positions]
-    call("release_peripheral_slot", 0)
-    assert events[21:] == [(p, 0) for p in positions]
-    assert struct.unpack("<I", m.mem_read(q + 32, 4))[0] == 96
-    print(
-        "Linked split ignored insecure, malformed and host packets. All 21 lost-link releases fit under pressure."
-    )
+def enqueue(queue, item, timeout):
+    assert queue == q and timeout == 0
+    source, kind, position, pressed = m.mem_read(item, 4)
+    assert source == kind == 0
+    used = struct.unpack("<I", m.mem_read(q + 32, 4))[0]
+    assert used < 96
+    m.mem_write(q + 32, struct.pack("<I", used + 1))
+    events.append((position, pressed))
+
+
+hook("z_impl_k_msgq_put", enqueue)
+positions = [*range(6), *range(12, 18), *range(24, 30), 36, 37, 38]
+m.mem_write(sample, sum(1 << p for p in positions).to_bytes(16, "little"))
+security = 1
+call("split_central_notify_func", split, 0, sample, 16)
+security = 2
+call("split_central_notify_func", split, 0, sample, 15)
+call("split_central_notify_func", peer, 0, sample, 16)
+assert not events
+m.mem_write(q + 32, struct.pack("<I", 54))
+call("split_central_notify_func", split, 0, sample, 16)
+assert events == [(p, 1) for p in positions]
+call("release_peripheral_slot", 0)
+assert events[21:] == [(p, 0) for p in positions]
+assert struct.unpack("<I", m.mem_read(q + 32, 4))[0] == 96
+print(
+    "Linked split ignored insecure, malformed and host packets. All 21 lost-link releases fit under pressure."
+)

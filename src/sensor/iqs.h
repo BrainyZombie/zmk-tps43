@@ -13,7 +13,6 @@ struct reading {
     uint64_t time_us;
     uint8_t data[REPORT_BYTES];
     int read_rc, close_rc;
-    bool retried;
 };
 
 int sensor_prepare(struct sensor *sensor, struct touch_config touch, struct idle_config idle);

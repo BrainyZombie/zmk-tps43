@@ -48,11 +48,12 @@ def hook(name, fn):
 
 output = bytearray()
 delays = []
+short_write = False
 
 
 def fifo(dev, buf, n):
     output.extend(m.mem_read(buf, n))
-    return n
+    return n - int(short_write)
 
 
 hook("cdc_acm_fifo_fill", fifo)
@@ -98,37 +99,52 @@ if not __debug__:
 
 if __name__ == "__main__":
     execute("version", VERSION.encode())
-    execute("bootloader extra", b"ERR command")
-    if VERSION.startswith("TPS43/6B"):
-        for row in range(4):
-            for col in range(6):
-                m.reg_write(UC_ARM_REG_SP, 0x20040000)
-                m.reg_write(
-                    UC_ARM_REG_R0,
-                    symbols["zmk_matrix_transform_DT_N_S_keymap_transform_0"],
-                )
-                m.reg_write(UC_ARM_REG_R1, row)
-                m.reg_write(UC_ARM_REG_R2, col)
-                m.reg_write(UC_ARM_REG_LR, 0x20001)
-                m.emu_start(
-                    symbols["zmk_matrix_transform_row_column_to_position"] | 1,
-                    0x20000,
-                    count=500,
-                )
-                pos = m.reg_read(UC_ARM_REG_R0)
-                global_col = col + (0 if LEFT else 6)
-                expected = (
-                    row * 12 + global_col
-                    if row < 3
-                    else (33 + global_col if 3 <= global_col <= 8 else 0xFFFFFFEA)
-                )
-                assert m.reg_read(UC_ARM_REG_PC) == 0x20000 and pos == expected, (
-                    row,
-                    col,
-                    pos,
-                    expected,
-                )
-        print(VERSION, "linked transform passed 21 keys and three unused locations")
+    for invalid in ("bootloader extra", "restart extra", "metrics", "link 0", "half 0"):
+        execute(invalid, b"ERR command")
+    if LEFT:
+        execute("arm", b"ERR command")
+    else:
+        execute("arm", b"NOT READY")
+    hook("z_impl_k_uptime_ticks", lambda *_: m.reg_write(UC_ARM_REG_R1, 0))
+    keys = b"split_sec=0 drops=0 failed=0 up=0"
+    execute("keys", keys)
+    if LEFT:
+        execute("status", keys)
+    else:
+        execute(
+            "status",
+            b"armed=0 sync=0 paired=0 pairing=0 sec=0 mtu=0 interval=0 sub=0 ble=0 "
+            b"valid=0 age=0 contacts=0 faults=0 dropped=0 err=0 up=0",
+        )
+    for row in range(4):
+        for col in range(6):
+            m.reg_write(UC_ARM_REG_SP, 0x20040000)
+            m.reg_write(
+                UC_ARM_REG_R0,
+                symbols["zmk_matrix_transform_DT_N_S_keymap_transform_0"],
+            )
+            m.reg_write(UC_ARM_REG_R1, row)
+            m.reg_write(UC_ARM_REG_R2, col)
+            m.reg_write(UC_ARM_REG_LR, 0x20001)
+            m.emu_start(
+                symbols["zmk_matrix_transform_row_column_to_position"] | 1,
+                0x20000,
+                count=500,
+            )
+            pos = m.reg_read(UC_ARM_REG_R0)
+            global_col = col + (0 if LEFT else 6)
+            expected = (
+                row * 12 + global_col
+                if row < 3
+                else (33 + global_col if 3 <= global_col <= 8 else 0xFFFFFFEA)
+            )
+            assert m.reg_read(UC_ARM_REG_PC) == 0x20000 and pos == expected, (
+                row,
+                col,
+                pos,
+                expected,
+            )
+    print(VERSION, "linked transform passed 21 keys and three unused locations")
     for armed in [None] if LEFT else [0, 1]:
         if not LEFT:
             m.mem_write(symbols["stats"], struct.pack("<I", armed))
@@ -136,6 +152,10 @@ if __name__ == "__main__":
             ("bootloader", 87, b"UF2"),
             ("restart", 0, b"RESTART"),
         ]:
+            # Without a complete ACK the handler must return without resetting.
+            short_write = True
+            execute(cmd, reply)
+            short_write = False
             execute(cmd, reply, magic)
             print(
                 f"Linked ARM simulated armed={armed} {cmd} -> {reply.decode()} + CRC, 250 ms, GPREGRET[0]={magic:#04x}, sys_reboot(WARM)"
