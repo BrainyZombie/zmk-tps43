@@ -6,6 +6,8 @@
 
 Replay the three-finger trial · Raw trial · [Measurements](results/measurements.txt) · [Reproduction and recovery](README.md)
 
+**For the next experiment**, see the [Bluetooth brief and mandatory software recovery checklist](BLUETOOTH.md#required-recovery-in-every-experiment). Retain USB warm restart and direct UF2 entry in every experimental image. The preferred settings in that brief supersede the earlier test profiles.
+
 ## What the physical trials showed
 
 - The user confirmed the wiring had not changed since the earlier one-finger experiment. TWIM at 100 kHz with internal pull-ups on SDA P0.17 and SCL P0.20 reached 7-bit address 0x74. The module identified as IQS572, product 58, project 15, v2.1, bootloader status A5. No reset, RDY or power GPIO was required. The actual reset connection, PCB manufacturer, rail voltage, bus rise times and battery draw remain unmeasured.
