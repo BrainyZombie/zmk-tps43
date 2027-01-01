@@ -17,5 +17,11 @@
  points=blue;overlay=blue;lastOK=lastRx=blueOK=now;
  render(now,true);set('state','Fixture');set('link','Simulated notifications');
  assert($('split').value==='8'&&$('palm').value==='15');
+ assert($('cadence').selectedIndex===3);
+ stats.totals={samples:21,retries:5,retry_failed:1,immediate:4};retryCounts(stats.totals);
+ assert($('retry').textContent==='5'&&$('recovered').textContent==='4'&&$('failed').textContent==='1');
+ $('clearRetries').click();assert($('reads').textContent==='0'&&$('retry').textContent==='0');
+ retryCounts({samples:24,retries:7,retry_failed:2,immediate:6});
+ assert($('retry').textContent==='2'&&$('immediate').textContent==='2'&&$('failed').textContent==='1');
  return "overlay passed";
 })()

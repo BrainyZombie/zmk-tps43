@@ -20,10 +20,6 @@ int bus_write(uint16_t reg, uint8_t value) {
     uint8_t b[] = {reg >> 8, reg, value};
     return i2c_write(twim, b, sizeof b, ADDR);
 }
-int bus_lp2(uint16_t ms) {
-    uint8_t b[] = {0x05, 0x82, ms >> 8, ms};
-    return i2c_write(twim, b, sizeof b, ADDR);
-}
 void wait_retry(void) { k_busy_wait(220); }
 static bool connected(void) {
     uint32_t dtr = 0;
@@ -125,7 +121,7 @@ static void acquire(struct request *r) {
     send_line(msg);
     speed(r->speed);
     struct tracker tr = {0};
-    struct packet p = {.tag = {'T', '4', 'B', '2'},
+    struct packet p = {.tag = {'T', '4', 'B', '3'},
                        .run = r->run,
                        .cadence = r->cadence,
                        .lp2 = be16(probe.rates + 8)};
@@ -153,6 +149,7 @@ static void acquire(struct request *r) {
         p.valid += !f.error;
         p.missed += missed;
         p.retries += retry;
+        p.retry_failed += retry && rc != 0;
         p.palms += f.error == PALM;
         p.bus += !!(rc || close);
         memset(p.slot, 0, sizeof p.slot);
@@ -173,6 +170,8 @@ static void acquire(struct request *r) {
         uint32_t elapsed = now_us() - start;
         if (elapsed < p.period_us)
             k_usleep(p.period_us - elapsed);
+        else
+            p.immediate++;
     }
     speed(0);
 }
@@ -199,7 +198,7 @@ __attribute__((noinline)) void command(const char *cmd) {
         sys_reboot(SYS_REBOOT_WARM);
     }
     if (!strcmp(cmd, "lab4 status")) {
-        send_line("TPS43/4B2");
+        send_line("TPS43/4B3");
         return;
     }
     if (!strcmp(cmd, "lab4 stop")) {
@@ -218,7 +217,7 @@ __attribute__((noinline)) void command(const char *cmd) {
     struct request r;
     if (strncmp(cmd, "lab4 start ", 11) || strlen(cmd) != 11 + 2 * sizeof r ||
         hex2bin(cmd + 11, 2 * sizeof r, (uint8_t *)&r, sizeof r) != sizeof r || !r.run ||
-        r.mode > COMPARE || r.cadence > SLEEP_300 || r.policy > ADAPTIVE || r.speed > 2) {
+        r.mode > COMPARE || r.cadence > SLEEP_250 || r.policy > ADAPTIVE || r.speed > 2) {
         send_line("ERR command");
         return;
     }

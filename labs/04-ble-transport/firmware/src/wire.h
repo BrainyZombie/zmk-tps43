@@ -21,9 +21,10 @@ struct __attribute__((packed)) packet {
     uint32_t period_us, expired, switches;
     uint16_t lp2;
     uint8_t cadence, reason;
+    uint32_t retry_failed, immediate;
     uint32_t crc;
 };
-_Static_assert(sizeof(struct packet) == 168, "wire size");
+_Static_assert(sizeof(struct packet) == 176, "wire size");
 enum { RETRY = 8, MISSED = 16, GAP = 32, SYNC = 64 };
 enum mode { USB, BLE, COMPARE };
 enum policy { ALL, LATEST, COALESCE, ADAPTIVE };

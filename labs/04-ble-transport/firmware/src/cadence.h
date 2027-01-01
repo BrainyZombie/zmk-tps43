@@ -1,9 +1,9 @@
 #pragma once
 #include "track.h"
 
-enum cadence { FIXED, FOLLOW, SLEEP_150, SLEEP_300 };
+enum cadence { FIXED, FOLLOW, SLEEP_150, SLEEP_250 };
 static inline unsigned lp2_period(enum cadence c) {
-    return c == SLEEP_300 ? 300 : c == SLEEP_150 ? 150 : 160;
+    return c == SLEEP_250 ? 250 : c == SLEEP_150 ? 150 : 160;
 }
 
 // Start-to-start budget, not a delay after I2C. A previous-cycle measurement
@@ -19,12 +19,9 @@ static inline uint32_t poll_period(enum cadence c, unsigned mode, unsigned previ
     }
     if (contact)
         return 8000;
-    unsigned target = be16(rates + 2 * mode);
-    // Previous cycle is one byte. Do not infer a 300 ms interval from a
-    // truncated value. Trust only near-target readings in the current mode.
-    if (target < 8 || target > 300)
-        return 8000;
-    if (target <= 255 && previous + 3 >= target && previous <= target + 3)
+    unsigned target = rates[2 * mode + 1];
+    // A newly entered mode may still report the previous mode's period.
+    if (previous + 3 >= target && previous <= target + 3)
         target = previous;
     return target * 1000;
 }

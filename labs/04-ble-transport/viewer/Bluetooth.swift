@@ -23,7 +23,7 @@ final class Radio: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
   var target = ""
   var secret = Data()
   var send: (([String: Any]) -> Void)?
-  func status(_ s: String) { send?(["link": s, "target": target]) }
+  func status(_ s: String) { print("BLE",s); fflush(stdout); send?(["link": s, "target": target]) }
   func set(_ name: String, key: Data) {
     queue.async {
       self.target = name

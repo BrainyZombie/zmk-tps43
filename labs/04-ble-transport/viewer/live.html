@@ -90,6 +90,9 @@ header button{padding-inline:10px}#start{background:var(--mint);color:#0d211a;fo
 @media(max-width:1150px){.title small{display:none}.tools button{padding:6px 8px}aside,#diagnostics{padding-inline:14px}#profile{display:none}}
 #testFallback{font-size:11px;padding:5px 7px}#testFallback[hidden]{display:none}
 #diagnostics{gap:9px}#diagnostics .graph{height:52px}
+footer{padding-inline:14px;gap:12px}.trial{display:flex;align-items:center;gap:16px;font-variant-numeric:tabular-nums}
+.trial b{color:var(--mint)}#clearRetries{font-size:11px;padding:5px 8px}
+@media(max-width:1150px){footer{font-size:11px}.trial{gap:9px}#info{max-width:137px}}
 </style>
 </head>
 <body>
@@ -125,7 +128,7 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 <div class="row"><h2>Timing</h2><span id="mode">—</span></div>
 <div id="metrics">
 <div class="metric" title="Time reported by the sensor for its previous sensing cycle"><span>Sensor cycle</span><b id="cycle">—</b></div>
-<div class="metric" title="Valid read completions on the controller in the last second"><span>Valid reads</span><b id="rate">—</b></div>
+<div class="metric" title="Valid read completions on the controller in the last two seconds"><span>Valid reads</span><b id="rate">—</b></div>
 </div>
 <div class="signal">
 <div class="row"><span class="caption">Read interval · last 2 s</span><span class="caption" id="latest">—</span></div>
@@ -136,7 +139,7 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 <div id="tuner" hidden>
 <div class="row"><button id="fastPreset">Fast</button><button id="basePreset">Baseline</button><button id="savedPreset">Saved</button></div>
 <label><span>Polling · LP2<small>Longer sleep can delay wake</small></span><select id="cadence">
-<option>Fixed · 160 ms</option><option selected>Follow · 160 ms</option><option>Follow · 150 ms</option><option>Follow · 300 ms</option></select></label>
+<option>Fixed · 160 ms</option><option>Follow · 160 ms</option><option>Follow · 150 ms</option><option selected>Follow · 250 ms</option></select></label>
 <label>I²C bus<select id="bus"></select></label>
 <label><span>Active target<small>Actual cycle can be longer</small></span><select id="target"></select></label>
 <label><span>Finger split<small>Higher may split one finger in two</small></span><select id="split"></select></label>
@@ -186,7 +189,14 @@ TPS43 Live <small>Right Corne</small><span id="profile"></span>
 </aside>
 </main>
 <footer><span id="info">IQS572 <span class="sep">/</span> USB CDC</span>
-<span title="Cumulative counters since stream start. Gaps are missing USB records, not sensor drops.">Retries <b id="retry">0</b><span class="sep">·</span>Invalid <b id="invalid">0</b><span class="sep">·</span>USB gaps <b id="lost">0</b><span class="sep">·</span>UI skipped <b id="skipped">0</b></span></footer>
+<div class="trial">
+<span title="Extra addressed I²C read after a failed first attempt, including low-power wake">Manual retries <b id="retry">0</b> / <b id="reads">0</b> polls</span>
+<span title="Retry returned data. Validation is separate.">Recovered <b id="recovered">0</b></span>
+<span title="Both read attempts failed">Failed <b id="failed">0</b></span>
+<span title="Processing consumed the poll budget, so the next poll began without a sleep">Immediate polls <b id="immediate">0</b></span>
+<button id="clearRetries" title="Zero these counters without changing the connection or saved run">Reset counters</button>
+</div>
+<span>Invalid <b id="invalid">0</b> · UI skipped <b id="skipped">0</b></span></footer>
 <script>
 const $=s=>document.getElementById(s);
 const green='#65e2ba',blue='#78baff';
@@ -208,8 +218,8 @@ $('start').onclick=()=>{
 };
 const modes=['Active','Idle touch','Idle','Low power 1','Low power 2'];
 let online=false,frozen=false,showTrail=true,turns=2,mirrored=false;
-let coords=[1024,1024],limit=4,points=[],paths=new Map(),history=[],last=null,lastOK=0,lastRx=0;
-let retry=0,invalid=0,lost=0,skipped=0,skipBase=0,frames=0,latest=null,message='',dirty=true,rendered=0;
+let coords=[1024,1024],limit=4,points=[],paths=new Map(),lastOK=0,lastRx=0;
+let invalid=0,lost=0,skipped=0,skipBase=0,frames=0,latest=null,message='',dirty=true,rendered=0;
 let fixture=false;
 const contacts=$('contacts'),surface=$('surface'),chart=$('chart');
 function resize(c){
@@ -221,9 +231,17 @@ function resize(c){
  return [g,w,h];
 }
 const set=(id,str)=>{if($(id).textContent!==String(str))$(id).textContent=str};
+let baseline={};
+function retryCounts(t){
+ const delta=k=>Math.max(0,(t[k]||0)-(baseline[k]||0));
+ set('reads',delta('samples'));set('retry',delta('retries'));set('failed',delta('retry_failed'));
+ set('recovered',delta('retries')-delta('retry_failed'));set('immediate',delta('immediate'));
+}
+$('clearRetries').onclick=()=>{baseline={...stats.totals};retryCounts(baseline)};
 function reset(){
- points=[];overlay=[];blueOK=0;stats={};paths.clear();history=[];last=null;latest=null;lastOK=0;
- retry=invalid=lost=0;skipBase=skipped;dirty=true;
+ baseline={};
+ points=[];overlay=[];blueOK=0;stats={};paths.clear();latest=null;lastOK=0;
+ invalid=lost=0;skipBase=skipped;dirty=true;
 }
 let current=null,saved=null;
 const params=['bus','target','split','filter','threshold','palm'];
@@ -268,9 +286,9 @@ $('save').onclick=()=>{if(current)change([...current,1,1])};
 function accept(f,now){
  if(f.link){link=f.link;if(link.includes('disconnected')){overlay=[];blueOK=0;if(transport==='ble')points=[];dirty=true}return}
  if(f.stats){stats=f.stats;return}
- if(f.transport){$('cadence').selectedIndex=f.cadence??1;transport=f.transport;controls(true);colors.fill(transport==='ble'?blue:green);contacts.replaceChildren();link=transport==='usb'?'Radio off':'Waiting for the link'}
+ if(f.transport){$('cadence').selectedIndex=f.cadence??3;transport=f.transport;controls(true);colors.fill(transport==='ble'?blue:green);contacts.replaceChildren();link=transport==='usb'?'Radio off':'Waiting for the link'}
  if(f.separation&&!frozen)axisReport(f.separation);
- if(f.saved){saved=f.saved;set('notice','Touch profile saved. Polling resets to Follow · 160 ms on launch.');return}
+ if(f.saved){saved=f.saved;set('notice','Touch profile saved. Polling resets to Follow · 250 ms on launch.');return}
  if(f.profile){
   if(!$('axes').hidden)window.webkit.messageHandlers.tune.postMessage([1]);
   current=f.profile;saved=f.favorite||saved;
@@ -288,13 +306,9 @@ function accept(f,now){
   if(!f.error){overlay=f.points.filter(p=>p[2]!==3);blueOK=now;dirty=true}
   if(transport==='compare')return;
  }
- lastRx=now;online=true;frames++;retry+=f.retry;lost+=f.lost;
+ lastRx=now;online=true;frames++;lost+=f.lost;
  if(f.error){invalid++;message=f.error;return}
  message='';lastOK=now;latest=f;
- const dt=last===null?null:((f.us-last)>>>0)/1000;
- last=f.us;
- if(dt!==null&&dt<2000)history.push([now,dt]);
- while(history.length&&history[0][0]<now-2000)history.shift();
  points=f.points.filter(e=>e[2]!==3);
  for(const p of points){
   const id=p[1];if(!paths.has(id))paths.set(id,[]);
@@ -307,6 +321,8 @@ window.receive=(rows,drop)=>{
  skipped=drop;
  const now=performance.now();
  for(const row of rows)accept(JSON.parse(row),now);
+ // WebKit may pause requestAnimationFrame in an occluded window.
+ if(now-rendered>150)render(now);
 };
 function project(x,y,w,h){
  let u=x/coords[0],v=y/coords[1];
@@ -399,7 +415,7 @@ function timing(now){
  plot('chart',read,green);plot('latency',s.plot||[],blue,false,true);plot('hist',s.hist||[],blue,true);
  set('p95',read.length?'p95 '+sorted[Math.ceil(sorted.length*.95)-1].toFixed(1)+' ms':'Waiting for adjacent reads');
  set('latest',read.length?read.at(-1).toFixed(1)+' ms':'—');
- set('cycle',latest?(latest.mode===4&&latest.lp2>255?'8-bit limit':latest.cycle+' ms'):'—');set('rate',s.rate!=null?s.rate+' Hz':'—');
+ set('cycle',latest?latest.cycle+' ms':'—');set('rate',s.rate!=null?s.rate+' Hz':'—');
  set('mode',latest?modes[latest.mode]:'—');
  set('usbSeq',seq.usb?'#'+seq.usb:'—');set('bleSeq',seq.ble?'#'+seq.ble:'—');
  set('delivery',s.bleHz!=null?s.bleHz+' Hz':'—');
@@ -418,21 +434,21 @@ function timing(now){
  $('testFallback').disabled=!l.mtu;
  set('errors',pair(t.rejected,(t.usb_bad||0)+(t.ble_bad||0)));set('faults',pair(t.palms,t.bus));
  set('misses',t.missedTotal||0);set('lifts',pair(t.sync,transport==='usb'?t.usb_partial:t.ble_partial));
- set('retry',t.retries||0);set('invalid',(t.samples||0)-(t.valid||0));set('lost',t.usb_lost||0);set('skipped',skipped-skipBase);
+ retryCounts(t);set('invalid',(t.samples||0)-(t.valid||0));set('skipped',skipped-skipBase);
  set('info','IQS572   /   '+coords.join(' × ')+'   /   '+turns*90+'°'+(mirrored?' mirrored':'')+'   /   '+transport.toUpperCase());
 }
 function staleDelay(){return latest?.mode===4&&!points.length?Math.max(250,(latest.lp2||0)+120):250}
 function render(now,force=false){
  if(overlay.length&&now-blueOK>250){overlay=[];dirty=true}
  if(online&&now-lastRx>500){online=false;message='No recent '+transport.toUpperCase()+' data';points=[];paths.clear();dirty=true}
- if(online&&now-lastOK>staleDelay()){points=[];paths.clear();latest=null;last=null;dirty=true}
+ if(online&&now-lastOK>staleDelay()){points=[];paths.clear();latest=null;dirty=true}
  set('state',frozen?'Frozen':!online?(running?'Waiting':'Stopped'):now-lastOK>staleDelay()?'Waiting':'Live');
  $('state').classList.toggle('warn',frozen||!online||now-lastOK>staleDelay());
  if(frozen&&!force)return;
  if(force||dirty||paths.size||!online||now-lastOK>staleDelay()){drawPad(now);slots();dirty=false}
  if(force||now-rendered>100){timing(now);rendered=now}
 }
-function animate(){if(!fixture)render(performance.now());requestAnimationFrame(animate)}
+function animate(){requestAnimationFrame(animate);if(!fixture)render(performance.now())}
 function freeze(){frozen=!frozen;set('freeze',frozen?'▶  Resume':'Ⅱ  Freeze');dirty=true}
 $('freeze').onclick=freeze;
 document.onkeydown=e=>{if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='SELECT'){e.preventDefault();freeze()}};

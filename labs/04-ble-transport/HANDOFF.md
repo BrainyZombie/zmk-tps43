@@ -2,7 +2,9 @@
 
 > **Archived experiment.** This record describes the original bench setup. See the [experiment index](../../docs/experiments.md) for omitted files and recovery requirements. Use the [current firmware](../../README.md) for the keyboard.
 
-**Passed on the right Corne, 1 January 2027.** The Mac displayed real contacts over a custom encrypted GATT service in TPS43 Live. The right link negotiated **15 ms, ATT MTU 247**. This is an independent right-side measurement. The installed image is right-4b1.uf2. The left and spare were untouched. No HID, keyboard, OS input, split or PCB changes.
+**Current hardware** runs right-4b3.uf2 with Adaptive delivery and a 250 ms deep-idle option selected by default. See [the update, audit and recovery checks](ADAPTIVE.md). All measurements below are the original 4B1 reference.
+
+**Passed on the right Corne, 1 January 2027.** The Mac displayed real contacts over a custom encrypted GATT service in TPS43 Live. The right link negotiated **15 ms, ATT MTU 247**. This is an independent right-side measurement. The original test image was right-4b1.uf2. The left and spare were untouched. No HID, keyboard, OS input, split or PCB changes.
 
 **Keep All frames for this diagnostic link.** Latest replaced no motion in its trial. The 12 ms coalescing rule reduced notification volume but increased queue time and relative arrival delay. The trials included different hand movements and idle periods.
 

@@ -89,7 +89,7 @@ def execute(cmd, reply, magic=None):
         assert m.mem_read(0x4000051C, 8) == b"\xaa" * 8
 
 
-execute("status", b"TPS43/4B2")
+execute("status", b"TPS43/4B3")
 execute("bootloader extra", b"ERR command")
 for state in [0, 1]:
     for cmd, magic, reply in [("bootloader", 87, b"UF2"), ("restart", 0, b"RESTART")]:
@@ -266,6 +266,7 @@ for mode, policy in [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)]:
         3,
     ]
     assert [rows[i]["error"] for i in [7, 8, 9]] == ["palm", "read", "alignment"]
+    assert rows[8]["retry_failed"] == 1 and rows[8]["retries"] == 1
     assert rows[10]["gap"] and rows[10]["points"][1][1] == 3 and not rows[13]["points"]
     if mode:
         assert rows[1]["sync"] and tracker.totals["ble_lost"] == 0

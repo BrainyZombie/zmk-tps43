@@ -16,8 +16,8 @@ ERRORS = [
     "mode",
     "alignment",
 ]
-MAGIC = b"T4B2"
-SIZE = 168
+MAGIC = b"T4B3"
+SIZE = 176
 META = [
     "valid",
     "missedTotal",
@@ -69,11 +69,17 @@ def decode(packet, source, ns, run):
     require(
         cadence <= 3
         and reason <= 3
-        and lp2 in (150, 160, 300)
-        and 3500 <= period <= 300000,
+        and lp2 in (150, 160, 250)
+        and 3500 <= period <= 255000,
         "Invalid timing fields",
     )
+    failed, immediate = struct.unpack_from("<II", packet, 164)
+    require(
+        failed <= fields["retries"] <= seq and immediate < seq, "Invalid retry counts"
+    )
     fields.update(
+        retry_failed=failed,
+        immediate=immediate,
         period=period,
         expired=expired,
         switches=switches,

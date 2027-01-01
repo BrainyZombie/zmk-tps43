@@ -1,0 +1,64 @@
+{
+  "profile": [
+    390,
+    6,
+    8,
+    9,
+    13,
+    9,
+    15
+  ],
+  "mode": "usb",
+  "policy": "all",
+  "totals": {
+    "usb": 35,
+    "usb_lost": 0,
+    "palms": 0,
+    "bus": 0,
+    "retries": 1,
+    "retry_failed": 0,
+    "immediate": 0,
+    "missedTotal": 0,
+    "valid": 35,
+    "short": 0,
+    "samples": 35
+  },
+  "last_link": {},
+  "poll": {
+    "cadence": 2,
+    "lp2": 150,
+    "period_ms": 150.0
+  },
+  "adaptive_packets": {},
+  "link_packets": {},
+  "ble_minus_usb_by_count_ms": {},
+  "active": {},
+  "distributions": {
+    "usb_interval_ms": {
+      "n": 34,
+      "median": 150.102,
+      "p95": 150.181,
+      "sd": 0.729,
+      "maximum": 153.279,
+      "rate_hz": 6.66
+    },
+    "mode_4_interval_ms": {
+      "n": 34,
+      "median": 150.116,
+      "p95": 150.177,
+      "sd": 0.752,
+      "maximum": 153.412,
+      "rate_hz": 6.66
+    },
+    "read_ms": {
+      "n": 34,
+      "median": 150.116,
+      "p95": 150.177,
+      "sd": 0.752,
+      "maximum": 153.412
+    }
+  },
+  "mode_rawCycle_counts": {
+    "4/150": 35
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "profile": [
+    390,
+    6,
+    8,
+    9,
+    13,
+    9,
+    15
+  ],
+  "mode": "compare",
+  "policy": "adaptive",
+  "totals": {
+    "usb": 194,
+    "usb_lost": 0,
+    "palms": 0,
+    "bus": 0,
+    "retries": 11,
+    "retry_failed": 0,
+    "immediate": 0,
+    "missedTotal": 0,
+    "valid": 194,
+    "short": 0,
+    "samples": 194,
+    "epochs": 1,
+    "sync": 1,
+    "missing_sync": 0,
+    "ble": 119,
+    "ble_lost": 0,
+    "replaced": 0,
+    "overflow": 0,
+    "rejected": 0,
+    "expired": 0,
+    "switches": 2,
+    "matched": 119,
+    "manual_test": 1
+  },
+  "last_link": {
+    "reason": "All",
+    "interval_ms": 15.0,
+    "mtu": 247,
+    "depth": 1,
+    "epoch": 3
+  },
+  "poll": {
+    "cadence": 3,
+    "lp2": 250,
+    "period_ms": 250.0
+  },
+  "adaptive_packets": {
+    "All": 111,
+    "Mac delay": 8
+  },
+  "link_packets": {
+    "30.0ms/247": 2,
+    "15.0ms/247": 117
+  },
+  "ble_minus_usb_by_count_ms": {},
+  "active": {},
+  "distributions": {
+    "usb_interval_ms": {
+      "n": 193,
+      "median": 250.069,
+      "p95": 250.315,
+      "sd": 1.359,
+      "maximum": 255.844,
+      "rate_hz": 4.0
+    },
+    "mode_4_interval_ms": {
+      "n": 193,
+      "median": 250.091,
+      "p95": 250.214,
+      "sd": 1.338,
+      "maximum": 255.86,
+      "rate_hz": 4.0
+    },
+    "read_ms": {
+      "n": 193,
+      "median": 250.091,
+      "p95": 250.214,
+      "sd": 1.338,
+      "maximum": 255.86
+    },
+    "depth": {
+      "n": 119,
+      "median": 1,
+      "p95": 1,
+      "sd": 0.0,
+      "maximum": 1
+    },
+    "read_to_enqueue_ms": {
+      "n": 119,
+      "median": 0.275,
+      "p95": 0.336,
+      "sd": 0.026,
+      "maximum": 0.397
+    },
+    "queue_ms": {
+      "n": 119,
+      "median": 0.244,
+      "p95": 0.367,
+      "sd": 0.038,
+      "maximum": 0.428
+    },
+    "ble_minus_usb_ms": {
+      "n": 119,
+      "median": 10.493,
+      "p95": 21.804,
+      "sd": 6.319,
+      "maximum": 41.867
+    },
+    "ble_interval_ms": {
+      "n": 118,
+      "median": 254.949,
+      "p95": 255.218,
+      "sd": 8.785,
+      "maximum": 270.069,
+      "rate_hz": 4.0
+    },
+    "submit_to_callback_ms": {
+      "n": 118,
+      "median": 0.305,
+      "p95": 0.428,
+      "sd": 0.051,
+      "maximum": 0.549
+    }
+  }
+}

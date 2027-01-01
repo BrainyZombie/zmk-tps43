@@ -22,7 +22,7 @@ SAVE = Path(".local/preferred-profile.json")
 DEFAULT = [390, 6, 8, 9, 13, 9, 15]
 MODES = ("usb", "ble", "compare")
 POLICIES = ("all", "latest", "coalesced", "adaptive")
-LP2 = (160, 160, 150, 300)
+LP2 = (160, 160, 150, 250)
 
 
 def allowed(values):
@@ -56,7 +56,7 @@ def emit(**fields):
     print(json.dumps(fields, separators=(",", ":")), flush=True)
 
 
-def start(port, profile, mode, policy, cadence=1):
+def start(port, profile, mode, policy, cadence=3):
     run = secrets.randbelow(0xFFFFFFFF) + 1
     token = secrets.token_bytes(16)
     request = struct.pack(
@@ -119,7 +119,7 @@ def inputs(port):
         yield "tick"
 
 
-def session(port, profile, mode, policy, cadence=1):
+def session(port, profile, mode, policy, cadence=3):
     run = start(port, profile, mode, policy, cadence)
     target = f"T4{run:08x}"
     tracker = Timing(profile, MODES[mode], POLICIES[policy])
@@ -222,7 +222,7 @@ def main():
         time.get_clock_info("monotonic").implementation == "mach_absolute_time()",
         "Expected Darwin absolute clock",
     )
-    config = (favorite() or DEFAULT, -1, 3, 1)
+    config = (favorite() or DEFAULT, -1, 3, 3)
     notice = "Select a mode and press Start"
     while config:
         profile, mode, policy, cadence = config

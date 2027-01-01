@@ -154,23 +154,11 @@ int tuning(uint8_t out[PARAMS], const uint8_t *requested) {
     return memcmp(out, v, PARAMS) ? -EIO : 0;
 }
 
-// LP2 is a single big-endian word. Avoid transient intermediate values when
-// crossing 255 ms. The identity, modes and neighboring fields were checked by setup.
-int set_lp2(struct probe *p, uint16_t wanted) {
-    uint8_t value[2];
+// All test profiles keep the LP2 high byte zero.
+int set_lp2(struct probe *p, uint8_t wanted) {
     unsigned before = be16(p->rates + 8);
-    if ((before != 150 && before != 160 && before != 300) ||
-        (wanted != 150 && wanted != 160 && wanted != 300))
+    if ((before != 150 && before != 160 && before != 250) ||
+        (wanted != 150 && wanted != 160 && wanted != 250))
         return -EINVAL;
-    if (before == wanted)
-        return 0;
-    int rc = fetch(p, 0x0582, value, 2);
-    if (rc)
-        return rc;
-    rc = be16(value) == before ? bus_lp2(wanted) : -EIO;
-    int end = close_window();
-    if (rc || end)
-        return rc ? rc : end;
-    rc = closed_read(p, 0x0582, value, 2);
-    return rc ? rc : be16(value) == wanted ? 0 : -EIO;
+    return write_checked(p, 0x0583, before, wanted);
 }

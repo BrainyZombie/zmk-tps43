@@ -80,9 +80,9 @@ def opened(v6=False, recovery=False):
         time.sleep(0.18)
         port.reset_input_buffer()
         send(port, "status", v6)
-        expect = [["TPS43/6"]] if v6 else [["TPS43/4B2"]]
+        expect = [["TPS43/6"]] if v6 else [["TPS43/4B3"]]
         if recovery and not v6:
-            expect.append(["TPS43/4B1"])
+            expect.extend([["TPS43/4B1"], ["TPS43/4B2"]])
         version = checked(port.read_until(b"\n", 512))
         require(version in expect, "Unexpected image")
         port.lab_version = version[0]

@@ -62,5 +62,5 @@ if __name__ == "__main__":
                 json.dumps(doc, indent=2) + "\n"
             )
     finally:
-        doc = run(1, opt.seconds)
+        doc = run(3, opt.seconds)
         (opt.out / "restored.json").write_text(json.dumps(doc, indent=2) + "\n")

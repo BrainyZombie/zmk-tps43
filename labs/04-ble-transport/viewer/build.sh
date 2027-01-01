@@ -15,4 +15,7 @@ cat > "$dest/Info.plist" <<'PLIST'
 <key>NSBluetoothAlwaysUsageDescription</key><string>Receive TPS43 diagnostic notifications in BLE and comparison modes.</string>
 </dict></plist>
 PLIST
+if [[ "${1:-}" == --check ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier local.corne.tps43.fixture" "$dest/Info.plist"
+fi
 swiftc -O -module-cache-path .local/swift-cache viewer/main.swift viewer/Bluetooth.swift -o "$dest/MacOS/TPS43Live"

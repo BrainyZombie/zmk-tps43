@@ -178,7 +178,16 @@ class Timing:
                     self.spans["observed_wake_gap_ms"].append(
                         (r["us"] - p["us"]) / 1000
                     )
-            for k in ("palms", "bus", "retries", "missedTotal", "valid", "short"):
+            for k in (
+                "palms",
+                "bus",
+                "retries",
+                "retry_failed",
+                "immediate",
+                "missedTotal",
+                "valid",
+                "short",
+            ):
                 c[k] = r[k]
             c["samples"] = r["seq"]
             if r["error"]:
