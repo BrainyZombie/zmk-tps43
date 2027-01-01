@@ -5,7 +5,7 @@ sends keys over the encrypted split and exposes only USB recovery. A single
 Mac pairing carries keyboard, consumer reports and native Apple multitouch.
 No companion app or serial command is required for daily use.
 
-**Right mac2 and unchanged left mac1 on 2 January 2027.** See the [handoff](HANDOFF.md)
+**Both halves installed on mac2 on 2 January 2027.** See the [handoff](HANDOFF.md)
 for USB trials, recovery and Studio checks. The [earlier gesture and typing trials](results/6b/README.md)
 belong to `corne-6b-verified`.
 
@@ -85,7 +85,7 @@ location, CRC and firmware version. Never enroll an unknown device or
 substitute the other side's pin.
 
 `TPS43_IMAGE=6BR` and `TPS43_IMAGE=6BL` select mac2 by default.
-Use `--mac1` for the installed left or a mac1 predecessor.
+Use `--mac1` only for a mac1 predecessor.
 Use `--baseline` only for a board still on the older tagged 6B firmware.
 For example, `TPS43_IMAGE=6BR python control.py --baseline status` expects
 `TPS43/6BR`. Without the flag it expects `TPS43/6BR-mac2`.
