@@ -49,6 +49,20 @@ There were no current or runtime measurements.
 Battery reporting is disabled and the displayed percentage is synthetic.
 After repair, use the focused battery trial in README.md.
 
+[Held test timing](results/5a5/battery-cadence.txt) uses the interval
+between consecutive delivered frames with the same active count (states
+3 and 4). Counts exclude lift records. Device timestamps gave 101.59 Hz
+for one and 81.73 Hz for two. Host receipt averaged 98.07 reports/s
+overall. Using a 3 ms gap threshold, the Mac received 720 groups at
+66.21 groups/s. This is consistent with the 15 ms BLE interval reported
+before unplugging. The worst callback gap was 30.511 ms. These are
+delivered reports, not unique scans or direct counts of I²C attempts.
+No common clock or physical onset reference was available. Delay above
+the fastest observed sample includes clock drift and host scheduling.
+The observation ends with the last callback, excluding the interruption.
+Recompute with `python probe/cadence.py <trial-directory>/contacts.log`
+on this continuous, unwrapped trace.
+
 ## 5A5 · measured contacts at corrected spacing
 
 Firmware commit ddbc912. Returns to the 5A2 single-report landing and

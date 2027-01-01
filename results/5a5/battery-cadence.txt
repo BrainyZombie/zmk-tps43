@@ -1,0 +1,11 @@
+1066 callbacks, 10.860 s host, 10.866 s device
+Callback sequence discontinuities 0
+all device: 1065 intervals, 98.01 Hz, median 10.000 ms, p95 12.000 ms, max 13.000 ms
+all host: 1065 intervals, 98.07 Hz, median 14.438 ms, p95 15.467 ms, max 30.511 ms
+1 device: 900 intervals, 101.59 Hz, median 10.000 ms, p95 11.000 ms, max 11.000 ms
+1 host: 900 intervals, 101.53 Hz, median 14.414 ms, p95 15.467 ms, max 30.511 ms
+2 device: 157 intervals, 81.73 Hz, median 12.000 ms, p95 13.000 ms, max 13.000 ms
+2 host: 157 intervals, 81.79 Hz, median 14.936 ms, p95 15.442 ms, max 17.135 ms
+Arrivals grouped at gaps under 3 ms: 720 groups, 66.21 groups/s
+Gaps under 1 ms 341 over 25 ms 5
+Delay relative to best observed sample: median 6.60 ms, p95 13.88 ms, max 28.92 ms
