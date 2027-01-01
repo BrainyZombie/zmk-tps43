@@ -11,7 +11,7 @@ import zlib
 import serial
 from serial.tools import list_ports
 
-from image_config import BASELINE, LEFT, MAC1, ROOT, VERSION
+from image_config import BASELINE, LEFT, MAC1, MAC2, ROOT, VERSION
 
 PIN = ROOT / ".work" / ("left.sha256" if LEFT else "right.sha256")
 PRODUCT = "Corne 6B Left" if LEFT else "Corne TPS43 E5"
@@ -129,14 +129,15 @@ def exchange(port, command):
 
 
 @contextlib.contextmanager
-def opened(*, baseline=False, mac1=False):
+def opened(*, baseline=False, mac1=False, mac2=False):
+    require(sum((baseline, mac1, mac2)) <= 1, "Select one predecessor")
     name, location = identify(baseline=baseline, mac1=mac1)
     with serial.Serial(
         name, 115200, timeout=1, write_timeout=0.5, exclusive=True
     ) as port:
         time.sleep(0.18)
         port.reset_input_buffer()
-        expected = BASELINE if baseline else MAC1 if mac1 else VERSION
+        expected = BASELINE if baseline else MAC1 if mac1 else MAC2 if mac2 else VERSION
         require(exchange(port, "version") == expected, "Unexpected firmware")
         require(
             identify(baseline=baseline, mac1=mac1) == (name, location),

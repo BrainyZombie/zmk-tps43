@@ -5,7 +5,7 @@ sends keys over the encrypted split and exposes only USB recovery. A single
 Mac pairing carries keyboard, consumer reports and native Apple multitouch.
 No companion app or serial command is required for daily use.
 
-**Both halves installed on mac2 on 2 January 2027.** See the [handoff](HANDOFF.md)
+**Right press1 and left mac2 installed on 2 January 2027.** The [click calibration trial](PRESSURE.md) previews a single button and leaves daily HID reports unchanged. See the [handoff](HANDOFF.md)
 for USB trials, recovery and Studio checks. The [earlier gesture and typing trials](results/6b/README.md)
 belong to `corne-6b-verified`.
 
@@ -61,7 +61,7 @@ for image in 6BR 6BL; do
 done
 ```
 
-The default is 6BR. Output goes to `build/mac2/<image>/zephyr/`, separate
+The default is 6BR. Output goes to `build/press1/6BR/zephyr/` or `build/mac2/6BL/zephyr/`, separate
 from the tagged and rollback files. Always rebuild with `./build.sh`. It
 checks dependency revisions, applies `zmk.patch` and `zephyr.patch` to the
 pinned checkouts and reverses them on exit. Direct Ninja misses the patch. The optional
@@ -84,11 +84,12 @@ hash, interface classes, the recovery interface, exclusive port access,
 location, CRC and firmware version. Never enroll an unknown device or
 substitute the other side's pin.
 
-`TPS43_IMAGE=6BR` and `TPS43_IMAGE=6BL` select mac2 by default.
+`TPS43_IMAGE=6BR` and `TPS43_IMAGE=6BL` select press1 and mac2 respectively.
+Set `TPS43_PRESSURE=0` for the right mac2 predecessor only.
 Use `--mac1` only for a mac1 predecessor.
 Use `--baseline` only for a board still on the older tagged 6B firmware.
 For example, `TPS43_IMAGE=6BR python control.py --baseline status` expects
-`TPS43/6BR`. Without the flag it expects `TPS43/6BR-mac2`.
+`TPS43/6BR`. Without the flag it expects `TPS43/6BR-press1`.
 
 | `python control.py` command | Effect |
 | --- | --- |
@@ -138,7 +139,8 @@ The IQS sensor reset is separate.
    Confirm a clear, disarmed right, release all keys and unlock macOS.
    `python install.py --from-6b` requires the tagged predecessor on that side.
    Use `python install.py --from-mac1` for the mac1 predecessor.
-   `python install.py` alone requires mac2 for a reinstall.
+   Use `--from-mac2` for an installed mac2 predecessor.
+   `python install.py` alone requires the selected version for a reinstall.
    It rechecks the image and both handlers, requests CDC UF2 entry and checks
    the sole associated boot volume at the same location and its metadata.
 3. Use `--resume` only for that uninterrupted installer session. A standalone

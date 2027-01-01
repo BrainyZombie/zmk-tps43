@@ -8,7 +8,7 @@ import subprocess
 
 from elftools.elf.elffile import ELFFile
 
-from image_config import IMAGE, LEFT, Z
+from image_config import IMAGE, LEFT, VARIANT, Z
 
 START, LIMIT, FAMILY = 0x26000, 0x6E000, 0xADA52840
 
@@ -72,6 +72,10 @@ def verify():
             BT_GAP_PERIPHERAL_PREF_PARAMS ZMK_SPLIT_ROLE_CENTRAL BT_CENTRAL BT_GATT_CLIENT
         """
         disabled += " TPS43_LEFT"
+    check(
+        (cfg.get("TPS43_PRESSURE_PROBE") == "y") == (VARIANT == "press1"),
+        "pressure variant",
+    )
     for key in enabled.split():
         check(cfg.get(key) == "y", key)
     for key in disabled.split():

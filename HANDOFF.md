@@ -1,9 +1,19 @@
-# Corne TPS43 · mac2 USB · 2 January 2027
+# Corne TPS43 · right press1, left mac2 · 2 January 2027
 
-Both halves run mac2 from 344a66e. The right finished on USB with
+The confirmed right now runs [press1](PRESSURE.md), a recording-only
+diagnostic built on mac2. The user found contact footprint dominated
+intentional pressure. Keep pressure clicks disabled. Ordinary touch was
+restored and verified after the trials. Both software
+recovery paths passed on the right. The left remains on mac2. The normal
+client now selects these versions. Preserve both independent software
+recovery commands in every new build and follow the checklist below.
+
+## Previous mac2 installation
+
+Both halves previously ran mac2 from 344a66e. The right finished on USB with
 touch armed and synced, zero contacts, faults, drops and key failures, Mac
-and split security 2. No pairing, settings edits or bond erase. Select
-`TPS43_IMAGE=6BR` or `6BL` with the default client for either half.
+and split security 2. No pairing, settings edits or bond erase. For the
+previous right version only, select `TPS43_PRESSURE=0`.
 Keep both powered. Obtain fresh board-specific permission for further tests.
 
 ## Hardware evidence

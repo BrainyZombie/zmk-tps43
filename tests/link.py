@@ -15,6 +15,7 @@ from arm import (
     m,
     symbols,
 )
+from image_config import VARIANT
 from unicorn.arm_const import UC_ARM_REG_R3
 
 interval = 12
@@ -180,11 +181,52 @@ assert not pump() and not sent
 publish()
 assert len(pump()) == 11
 assert m.mem_read(symbols["stats"], 1)[0]
+if VARIANT == "press1":
+    execute("pressure-start", b"DISARM FIRST")
+    execute("pressure", b"DISARM FIRST")
+else:
+    execute("pressure-start", b"ERR command")
 execute("disarm", b"DISARM")
 for endpoint in (1, 2):
     pump()
     publish()
     assert not pump() and not m.mem_read(symbols["stats"], 1)[0]
+if VARIANT == "press1":
+    execute("pressure", b"EXPIRED")
+    execute("pressure-start", b"P")
+    batch = bytearray()
+    for seq, phases in enumerate([(0,), (2,), (3, 0), (1, 0), (3,), (), (), ()]):
+        error = 5 if seq == 6 else 0
+        publish(*phases, error=error, measurements=[(2345, 3), (65535, 7)])
+        active = [slot + 1 for slot, phase in enumerate(phases) if phase < 3]
+        values = (0, 0, 0, 0, 0)
+        if len(active) == 1:
+            ident = active[0]
+            values = (
+                ident,
+                512,
+                512,
+                2345 if ident == 1 else 65535,
+                3 if ident == 1 else 7,
+            )
+        batch.extend(
+            struct.pack("<IIIHHHBB", seq, now - 50, *values, len(active) | error << 3)
+        )
+    execute("pressure", b"P" + batch.hex().encode())
+    execute("pressure", b"P")
+    for _ in range(33):
+        publish()
+    batch = b"".join(
+        struct.pack("<II12x", i, now - 50 - (40 - i) * 8000) for i in range(9, 17)
+    )
+    execute("pressure", b"P" + batch.hex().encode())
+    for _ in range(128):
+        publish()
+    execute("pressure", b"EXPIRED")
+    execute("pressure-start", b"P")
+    execute("bootloader", b"UF2", 0x57)
+    execute("restart", b"RESTART", 0)
+    print("Linked disarmed pressure batches, overflow, expiry and recovery passed")
 execute("arm", b"ARM requested")
 pump()
 publish()

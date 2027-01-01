@@ -5,7 +5,7 @@ import zlib
 from unittest.mock import patch
 
 import control
-from image_config import BASELINE, LEFT, MAC1, VERSION
+from image_config import BASELINE, LEFT, MAC1, MAC2, VERSION
 
 
 def reply(body):
@@ -85,6 +85,17 @@ class Client(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected firmware"):
             control.request("restart")
         self.port.write.assert_called_with(b"e5 version\n")
+
+    def test_mac2_predecessor(self):
+        self.port.read_until.return_value = reply(MAC2)
+        with control.opened(mac2=True):
+            pass
+        with self.assertRaises(ValueError), control.opened(mac1=True, mac2=True):
+            pass
+        if VERSION != MAC2:
+            with self.assertRaisesRegex(ValueError, "Unexpected firmware"):
+                control.request("restart")
+            self.port.write.assert_called_with(b"e5 version\n")
 
     def test_reject_corruption_or_changed_port(self):
         self.port.read_until.return_value = reply(VERSION)[:-2] + b"x\n"

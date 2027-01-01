@@ -6,6 +6,9 @@ menuconfig TPS43
 
 if TPS43
 
+config TPS43_PRESSURE_PROBE
+    bool "Expose single-contact samples on request while disarmed"
+
 menu "Right sensor profile"
 
 config TPS43_BUS_KHZ

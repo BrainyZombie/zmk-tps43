@@ -7,6 +7,7 @@
 #include "profile.h"
 #include "queue.h"
 #include "supervisor.h"
+#include <string.h>
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zmk/endpoints.h>
 #include <zmk/event_manager.h>
@@ -51,8 +52,86 @@ static void link_changed(bool usb) {
 void output_usb_changed(void) { link_changed(true); }
 void output_ble_changed(void) { link_changed(false); }
 
+#ifdef CONFIG_TPS43_PRESSURE_PROBE
+// Only an explicit disarm allows recording. Polls drain at most eight records
+// and renew a bounded sample budget. Nothing writes unsolicited CDC traffic.
+struct observation {
+    uint32_t seq, us, id;
+    uint16_t x, y, strength;
+    uint8_t area, flags; // gap | error (4 bits) | active count (3 bits)
+};
+BUILD_ASSERT(sizeof(struct observation) == 20 && OFFLINE < 16);
+static struct observation samples[32];
+static uint32_t sequence;
+static unsigned buffered, remaining;
+
+static void observe(const struct frame *f) {
+    struct observation s = {.us = (uint32_t)f->time_us,
+                            .flags = (f->gap ? 128 : 0) | (f->error << 3)};
+    const struct point *point = NULL;
+    for (unsigned i = 0; !f->error && i < f->n; i++) {
+        if (f->events[i].phase < LIFT) {
+            point = &f->events[i];
+            s.flags++;
+        }
+    }
+    if ((s.flags & 7) == 1) {
+        s.id = point->id;
+        s.x = point->x;
+        s.y = point->y;
+        s.strength = point->strength;
+        s.area = point->area;
+    }
+    K_SPINLOCK(&lock) {
+        if (remaining) {
+            remaining--;
+            s.seq = sequence++;
+            samples[s.seq % ARRAY_SIZE(samples)] = s;
+            buffered = MIN(buffered + 1, ARRAY_SIZE(samples));
+        }
+    }
+}
+
+void pressure_read(char line[360], bool start) {
+    struct observation batch[8];
+    unsigned n = 0;
+    const char *error = NULL;
+    K_SPINLOCK(&lock) {
+        if (!inhibited) {
+            error = "DISARM FIRST";
+        } else if (!start && !remaining) {
+            error = "EXPIRED";
+        } else {
+            if (start)
+                buffered = sequence = 0;
+            remaining = 128;
+            while (buffered && n < ARRAY_SIZE(batch)) {
+                batch[n++] = samples[(sequence - buffered) % ARRAY_SIZE(samples)];
+                buffered--;
+            }
+        }
+    }
+    if (error) {
+        strcpy(line, error);
+        return;
+    }
+    // nRF52840 little endian. Encode after releasing the sensor lock.
+    static const char hex[] = "0123456789abcdef";
+    const uint8_t *bytes = (const uint8_t *)batch;
+    *line++ = 'P';
+    for (unsigned i = 0; i < n * sizeof(batch[0]); i++) {
+        *line++ = hex[bytes[i] >> 4];
+        *line++ = hex[bytes[i] & 15];
+    }
+    *line = 0;
+}
+#endif
+
 void output_arm(bool enabled) {
     K_SPINLOCK(&lock) {
+#ifdef CONFIG_TPS43_PRESSURE_PROBE
+        remaining = buffered = 0;
+#endif
         inhibited = !enabled;
         atomic_set(&stats.armed,
                    enabled && (atomic_get(&stats.selected) || atomic_get(&stats.feature)));
@@ -68,6 +147,9 @@ ZMK_LISTENER(tps43_endpoint, changed);
 ZMK_SUBSCRIPTION(tps43_endpoint, zmk_endpoint_changed);
 
 static void publish(const struct frame *f) {
+#ifdef CONFIG_TPS43_PRESSURE_PROBE
+    observe(f);
+#endif
     atomic_set(&stats.error, f->error);
     if (f->error) {
         atomic_inc(&stats.faults);

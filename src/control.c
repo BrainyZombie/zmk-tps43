@@ -65,7 +65,15 @@ __attribute__((noinline)) void tps43_command(const char *cmd) {
         nrf_power_gpregret_set(NRF_POWER, 0, dfu ? 0x57 : 0x00);
         sys_reboot(SYS_REBOOT_WARM);
     } else if (!strcmp(cmd, "e5 version")) {
+#ifdef CONFIG_TPS43_PRESSURE_PROBE
+        reply("TPS43/6BR-press1");
+    } else if (!strcmp(cmd, "e5 pressure-start") || !strcmp(cmd, "e5 pressure")) {
+        char s[360];
+        pressure_read(s, !strcmp(cmd, "e5 pressure-start"));
+        reply(s);
+#else
         reply(IS_ENABLED(CONFIG_TPS43_LEFT) ? "TPS43/6BL-mac2" : "TPS43/6BR-mac2");
+#endif
     } else if (!strcmp(cmd, "e5 identity")) {
         char id[13];
         reply(local_identity(id) ? id : "NOT READY");
