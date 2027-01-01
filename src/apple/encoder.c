@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "encoder.h"
-#include <string.h>
 
 static void stamp(struct report *r, uint32_t ms) {
     r->data[6] = r->active ? 3 : 2;
@@ -20,6 +19,20 @@ static uint8_t allocate(struct encoder *e) {
         if (i == SLOTS)
             return e->next;
     }
+}
+
+// IQS572 reports a channel count, not independent axes or force. Blend
+// area and signal to soften one-channel steps without adding a frame of lag.
+// The wired median (4 channels, strength 2268) is near the 5A1 axes.
+// Bound broad contacts and keep a pressure floor for light touches.
+static void contact_shape(uint8_t *out, const struct point *p) {
+    unsigned strength = p->strength > 4800 ? 4800 : p->strength;
+    unsigned area = p->area > 8 ? 8 : p->area;
+    unsigned extent = area * 600 + strength;   // 0..9600
+    out[0] = 80 + (44 * extent + 4800) / 9600; // estimated major axis
+    out[1] = 72 + (32 * extent + 4800) / 9600; // estimated minor axis
+    out[2] = 8 + (20 * extent + 4800) / 9600;  // contact size
+    out[3] = 25 + (strength + 100) / 200;      // relative pressure
 }
 
 bool apple_frame(struct encoder *e, const struct frame *f, struct report *r) {
@@ -58,7 +71,7 @@ bool apple_frame(struct encoder *e, const struct frame *f, struct report *r) {
         for (unsigned k = 0; k < 4; k++)
             b[k] = packed >> (8 * k);
         if (!lift)
-            memcpy(b + 4, (uint8_t[]){0x66, 0x58, 0x17, 0x25}, 4);
+            contact_shape(b + 4, p);
         b[8] = 0x80 | s->id;
     }
     if (active > 4)

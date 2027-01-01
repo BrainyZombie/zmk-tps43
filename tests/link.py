@@ -80,14 +80,24 @@ hook("k_work_submit", lambda *_: 0)
 hook("later", lambda *_: 0)
 
 
-def publish(*phases, error=0):
+def publish(*phases, error=0, measurements=None):
     global now
     now += 8000
     data = bytearray(112)
     struct.pack_into("<QB3xI", data, 0, now - 50, error, len(phases))
     for slot, phase in enumerate(phases):
+        strength, area = measurements[slot] if measurements else (100, 4)
         struct.pack_into(
-            "<IHHHBBB", data, 16 + slot * 16, slot + 1, 512, 512, 100, 4, slot, phase
+            "<IHHHBBB",
+            data,
+            16 + slot * 16,
+            slot + 1,
+            512,
+            512,
+            strength,
+            area,
+            slot,
+            phase,
         )
     m.mem_write(sample, bytes(data))
     call("publish", 0, sample)
@@ -127,13 +137,24 @@ publish(2)
 assert not pump() and not sent
 publish()
 assert len(pump()) == 11
-publish(0, 0)
+publish(0, 0, measurements=[(580, 1), (2268, 4)])
 busy = 1
 assert not pump()
 down = pump(2000)
 assert len(down) == 29 and down[14] >> 5 == 3
+assert down[15:19] == bytes([85, 76, 10, 28]) and down[24:28] == bytes(
+    [101, 88, 18, 36]
+)
+publish(2, 2, measurements=[(940, 5), (65535, 255)])
+held = pump()
+assert held[15:19] == bytes([98, 85, 16, 30]) and held[24:28] == bytes(
+    [124, 104, 28, 49]
+)
+assert held[19] == down[19] and held[28] == down[28] and held[0] == 0
 publish(3, 1)
 mixed = pump()
+assert mixed[15:19] == bytes(4) and mixed[24:28] == bytes([91, 80, 13, 26])
+print("Linked per-finger shape, HOLD updates, saturation, IDs and partial lift passed")
 assert mixed[14] >> 5 == 7 and mixed[23] >> 5 == 4 and mixed[28] == down[28]
 publish(4, error=11)
 assert not pump() and disconnect == [(peer, 19)]
